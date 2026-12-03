@@ -38,6 +38,7 @@ type mediaPlayEvent struct {
 	providerGUID      string
 	providerSessionID string
 	artworkURL        string
+	artistArtworkURL  string
 	startedAt         time.Time
 	// coverageEnd is the real wall-clock end of the listen, when the provider knows it.
 	// It lets an item that started before the activity but played into it (a long
@@ -194,6 +195,7 @@ func mergeEvents(into, next mediaPlayEvent, nextEnd time.Time) mediaPlayEvent {
 	into.artist = firstNonEmpty(into.artist, next.artist)
 	into.album = firstNonEmpty(into.album, next.album)
 	into.artworkURL = firstNonEmpty(into.artworkURL, next.artworkURL)
+	into.artistArtworkURL = firstNonEmpty(into.artistArtworkURL, next.artistArtworkURL)
 	into.providerItemID = firstNonEmpty(into.providerItemID, next.providerItemID)
 	into.providerParentID = firstNonEmpty(into.providerParentID, next.providerParentID)
 	into.providerGUID = firstNonEmpty(into.providerGUID, next.providerGUID)
@@ -354,6 +356,9 @@ func playbackForWindow(events []mediaPlayEvent, start, end time.Time) []models.M
 		}
 		if art := strings.TrimSpace(event.artworkURL); art != "" {
 			row.ArtworkURL = &art
+		}
+		if art := strings.TrimSpace(event.artistArtworkURL); art != "" {
+			row.ArtistArtworkURL = &art
 		}
 
 		length := event.trackLengthSec

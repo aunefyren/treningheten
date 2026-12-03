@@ -1012,14 +1012,23 @@ func computeActionMediaStatistics(playback []models.MediaPlaybackObject) *models
 		if row.ArtworkURL != nil {
 			artwork = *row.ArtworkURL
 		}
+		// The artist tile prefers the artist's own image over one of their covers.
+		artistArtwork := artwork
+		if row.ArtistArtworkURL != nil && *row.ArtistArtworkURL != "" {
+			artistArtwork = *row.ArtistArtworkURL
+		}
 
 		switch row.MediaType {
 		case models.MediaTypePodcast:
 			stats.SpokenTime += span
 			stats.PodcastTime += span
-			// Group by show. Providers put the show in the artist (ABS DisplayAuthor,
-			// Plex GrandparentTitle); fall back to album, then the episode title.
+			// Group by show. Plex puts the show in the artist (GrandparentTitle);
+			// Audiobookshelf puts it in the album, its artist being the publisher, which
+			// is one name across many shows ("NRK"). Fall back to the episode title.
 			show := firstNonEmpty(artist, album, row.Title)
+			if row.Provider == models.MediaProviderAudiobookshelf {
+				show = firstNonEmpty(album, artist, row.Title)
+			}
 			podcastEpisodes[show+"\x00"+row.Title] = true
 			if item := podcastShows[show]; item != nil {
 				item.Count += 1
@@ -1063,10 +1072,10 @@ func computeActionMediaStatistics(playback []models.MediaPlaybackObject) *models
 			if item := artistCounts[artist]; item != nil {
 				item.Count += 1
 				if item.Artwork == "" {
-					item.Artwork = artwork
+					item.Artwork = artistArtwork
 				}
 			} else {
-				artistCounts[artist] = &models.MediaCountItem{Title: artist, Count: 1, Artwork: artwork}
+				artistCounts[artist] = &models.MediaCountItem{Title: artist, Count: 1, Artwork: artistArtwork}
 			}
 		}
 	}

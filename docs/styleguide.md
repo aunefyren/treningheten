@@ -422,7 +422,22 @@ column (`.stats-page`, capped at `62em` like `.stat-panel`). See
   history in a `.trm` modal: a stepped chart and a list of the days it was beaten, each a link.
   In Activity types the same tile shows a **period's best**: tagged "All-time record" when it is
   one, otherwise a quiet "Record 22:10 from 12 Aug" line in place of what it beat.
-- Empty tabs use `.user-stats-empty` with a reason and what to do.
+- **Records filters** (`.records-filters`) reuse the controls rather than inventing chips: the
+  category is a `.stats-segments` single choice, the muscle group a `--small` segment row that
+  appears only under Strength, and the search a plain `type="search"` field (the one field
+  skin). Single-choice filters are segments, not `.tag-chip`s (those are multi-select tags).
+- **Strength table** (`.records-table` in a `.records-table-scroll`): lifting types as rows,
+  their records as columns, inside one `.stat-panel`. Numbers are right-aligned so they line
+  up down a column, in the display font at a smaller size than a tile; the detail (the reps
+  behind a weight) sits under the value. "New" is **one** `.meta-tag--success` per row, after
+  the muscle group, when any of its records is under 30 days old: per cell it tagged nearly
+  every value of an active lifter. Each value is a
+  `.records-table-value` button with the tile's hover (inset fill, accent border) and opens the
+  same history modal. On a phone the table scrolls sideways with the name column sticky.
+  `base.css` still right-aligns every `th`/`td` with `!important` (legacy), so the name column
+  overrides it the same way.
+- Empty tabs use `.user-stats-empty` with a reason and what to do; a filter that matches
+  nothing says what was searched and offers a ghost "Show all records" button.
 
 ### Auth panel
 

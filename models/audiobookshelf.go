@@ -36,12 +36,16 @@ type AudiobookshelfListenSession struct {
 	// LibraryItemID is the *show* for a podcast, not the episode; EpisodeID is the
 	// per-episode identity and is empty for books. Keying on LibraryItemID alone would
 	// treat every episode of a series as the same item.
-	LibraryItemID string  `json:"libraryItemId"`
-	EpisodeID     string  `json:"episodeId"`
-	DisplayTitle  string  `json:"displayTitle"`
-	DisplayAuthor string  `json:"displayAuthor"`
-	MediaType     string  `json:"mediaType"`
-	Duration      float64 `json:"duration"`
+	LibraryItemID string `json:"libraryItemId"`
+	EpisodeID     string `json:"episodeId"`
+	DisplayTitle  string `json:"displayTitle"`
+	DisplayAuthor string `json:"displayAuthor"`
+	// MediaMetadata is the library item's metadata. For a podcast that is the *show*
+	// (DisplayTitle is the episode, DisplayAuthor the publisher — "NRK" for every NRK
+	// show), so its Title is what podcasts group by.
+	MediaMetadata AudiobookshelfMediaMetadata `json:"mediaMetadata"`
+	MediaType     string                      `json:"mediaType"`
+	Duration      float64                     `json:"duration"`
 	// TimeListening is null from some clients (the ABS iOS app sends it on only some
 	// sessions), which decodes as 0 — fall back to CurrentTime − StartTime.
 	TimeListening float64 `json:"timeListening"`
@@ -55,6 +59,12 @@ type AudiobookshelfListenSession struct {
 	// stopped: a session can hold a pause, and some clients close a paused session only
 	// when playback resumes — hours later.
 	UpdatedAt int64 `json:"updatedAt"`
+}
+
+// AudiobookshelfMediaMetadata is the part of a session's mediaMetadata Treningheten
+// reads: the podcast's or book's own title.
+type AudiobookshelfMediaMetadata struct {
+	Title string `json:"title"`
 }
 
 // AudiobookshelfConnectRequest is the account-page connect payload: the self-hosted

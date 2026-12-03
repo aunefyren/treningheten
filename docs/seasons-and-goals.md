@@ -183,7 +183,9 @@ missed still counts there, though they owe no spin). The leaderboards on the fro
 `/seasons` draw their icons from the same order through `weekStatusIcon` /
 `streakStatusIcon` (`web/js/functions.js`): sick leave first, then the goal (✅ on workouts,
 💾 made up with saved workouts), then a mid-week join. Each icon has a title saying what it
-means.
+means. On `/seasons`, a season the user joined and that has started also gets a
+**Statistics** button to `/statistics?tab=seasons&season=<id>`, their own weeks of it
+([statistics.md](statistics.md#seasons-and-body)).
 
 **Who can see a debt.** A wheel spin is a season-social event, not a private one: the week
 table on the front page and `/seasons` links every participant's debt, so

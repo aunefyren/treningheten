@@ -1,7 +1,8 @@
 // /statistics — five tabs over the user's own training: an Overview of a period, personal
 // Records, Activity types (one type in depth, with its soundtrack and GPS heatmap), Seasons
-// and Body (weight). The tab and the chosen activity type live in the URL (?tab=, ?action=)
-// so a view can be reloaded or linked. Every number is computed server-side; this file only
+// and Body (weight). The tab and what is chosen in it live in the URL (?tab=, ?action=,
+// ?season=, and the Records filters ?category=, ?muscle=, ?q=) so a view can be reloaded or
+// linked. Every number is computed server-side; this file only
 // lays them out. See docs/statistics.md.
 
 var statsTabs = [
@@ -45,8 +46,58 @@ var statsState = {
     typesStatistics: null,
     typesTrendMetric: "",
     seasons: [],
+    seasonID: "",
+    recordGroups: [],
+    recordsCategory: "",
+    recordsMuscle: "",
+    recordsQuery: "",
     charts: {}
 };
+
+// Activity type categories in display order (see models/action_category.go). An action
+// without one counts as general.
+var actionCategories = [
+    { key: "cardio", label: "Cardio" },
+    { key: "strength", label: "Strength" },
+    { key: "sport", label: "Sport" },
+    { key: "mobility", label: "Mobility" },
+    { key: "general", label: "General" }
+];
+
+function actionCategory(action) {
+    var key = action && action.category;
+    return actionCategories.some(function(c) { return c.key === key; }) ? key : "general";
+}
+
+function categoryLabel(key) {
+    var category = actionCategories.find(function(c) { return c.key === key; });
+    return category ? category.label : "General";
+}
+
+// Muscle groups split strength types. An action's body_part holds Hevy's primary muscle
+// group (or a curated seed's own word); the fine-grained values fold into a few groups a
+// list can be read by.
+var muscleGroups = [
+    { key: "chest", label: "Chest", parts: ["chest"] },
+    { key: "back", label: "Back", parts: ["back", "lats", "upper_back", "lower_back", "traps"] },
+    { key: "shoulders", label: "Shoulders", parts: ["shoulders", "neck"] },
+    { key: "arms", label: "Arms", parts: ["arms", "biceps", "triceps", "forearms"] },
+    { key: "legs", label: "Legs", parts: ["legs", "quadriceps", "hamstrings", "calves", "glutes", "abductors", "adductors"] },
+    { key: "core", label: "Core", parts: ["core", "abdominals"] },
+    { key: "full_body", label: "Full body", parts: ["full_body", "full body"] },
+    { key: "other", label: "Other", parts: [] }
+];
+
+function muscleGroup(action) {
+    var part = String((action && action.body_part) || "").trim().toLowerCase();
+    var group = muscleGroups.find(function(g) { return g.parts.indexOf(part) !== -1; });
+    return group ? group.key : "other";
+}
+
+function muscleGroupLabel(key) {
+    var group = muscleGroups.find(function(g) { return g.key === key; });
+    return group ? group.label : "Other";
+}
 
 function load_page(result) {
 
@@ -130,6 +181,16 @@ function statisticsPageHTML() {
             </section>
 
             <section class="stats-panel" role="tabpanel" id="stats-panel-records" aria-labelledby="stats-tab-records" hidden>
+                <div class="records-filters" id="records-filters" hidden>
+                    <div class="stats-controls">
+                        <div class="user-stat-tabs stats-segments" role="group" aria-label="Category" id="records-categories"></div>
+                        <div class="field records-search-field">
+                            <label for="records-search" class="field-label">Find an activity type</label>
+                            <input type="search" id="records-search" data-action="searchRecords" autocomplete="off" spellcheck="false">
+                        </div>
+                    </div>
+                    <div class="user-stat-tabs stats-segments stats-segments--small records-muscles" role="group" aria-label="Muscle group" id="records-muscles" hidden></div>
+                </div>
                 <div id="records-list"></div>
             </section>
 
@@ -227,7 +288,8 @@ function statisticsPageHTML() {
     `;
 }
 
-// readStatisticsURL restores the tab and the activity type from ?tab= and ?action=.
+// readStatisticsURL restores the tab and its choices: ?action= (Activity types), ?season=
+// (Seasons) and ?category=, ?muscle=, ?q= (Records).
 function readStatisticsURL() {
     var params = new URLSearchParams(window.location.search);
     var tab = params.get("tab");
@@ -235,16 +297,30 @@ function readStatisticsURL() {
         statsState.tab = tab;
     }
     statsState.typesActionID = params.get("action") || "";
+    statsState.seasonID = params.get("season") || "";
+    statsState.recordsCategory = params.get("category") || "";
+    statsState.recordsMuscle = params.get("muscle") || "";
+    statsState.recordsQuery = params.get("q") || "";
 }
 
+// writeStatisticsURL mirrors the open tab's choices into the URL; another tab's are dropped.
 function writeStatisticsURL() {
     var url = new URL(window.location.href);
     url.searchParams.set("tab", statsState.tab);
-    if (statsState.tab === "types" && statsState.typesActionID) {
-        url.searchParams.set("action", statsState.typesActionID);
-    } else {
-        url.searchParams.delete("action");
-    }
+    var values = {
+        action: statsState.tab === "types" ? statsState.typesActionID : "",
+        season: statsState.tab === "seasons" ? statsState.seasonID : "",
+        category: statsState.tab === "records" ? statsState.recordsCategory : "",
+        muscle: statsState.tab === "records" ? statsState.recordsMuscle : "",
+        q: statsState.tab === "records" ? statsState.recordsQuery.trim() : ""
+    };
+    Object.keys(values).forEach(function(name) {
+        if (values[name]) {
+            url.searchParams.set(name, values[name]);
+        } else {
+            url.searchParams.delete(name);
+        }
+    });
     window.history.replaceState({}, "", url);
 }
 
@@ -576,6 +652,215 @@ function loadRecords() {
     });
 }
 
+// The lifting records a strength type can have, as the compact table's columns. detail is
+// the quiet second line under a value.
+var liftingRecordColumns = [
+    { key: "heaviest_set", label: "Heaviest set", detail: function(entry) { return entry.reps ? formatNumber(entry.reps, 0) + " " + plural(entry.reps, "rep", "reps") : ""; } },
+    { key: "estimated_one_rep_max", label: "Estimated 1RM", detail: function(entry) { return entry.reps ? "from " + formatNumber(entry.reps, 0) + " " + plural(entry.reps, "rep", "reps") : ""; } },
+    { key: "most_reps", label: "Most reps", detail: function() { return ""; } },
+    { key: "most_volume", label: "Most volume", detail: function() { return ""; } }
+];
+
+// isLiftingGroup: a strength type whose records are all lifting records goes in the compact
+// table; anything else (a plank's longest hold) keeps its tiles.
+function isLiftingGroup(group) {
+    if (actionCategory(group.action) !== "strength" || !group.records.length) {
+        return false;
+    }
+    return group.records.every(function(record) {
+        return liftingRecordColumns.some(function(column) { return column.key === record.key; });
+    });
+}
+
+function recordGroupMatchesQuery(group, query) {
+    if (!query) {
+        return true;
+    }
+    var names = (group.action.name || "") + " " + (group.action.norwegian_name || "");
+    return names.toLowerCase().indexOf(query) !== -1;
+}
+
+// placeRecords keeps the groups (most logged first, as the API orders them) and draws the
+// filters and the list. Filtering is all client-side: every record is already here.
+function placeRecords(groups) {
+    statsState.recordGroups = groups || [];
+    document.getElementById("records-search").value = statsState.recordsQuery;
+    renderRecords();
+}
+
+// placeRecordFilters shows the category segments for the categories the user has records
+// in, and the muscle-group segments under Strength. A choice from the URL that matches
+// nothing falls back to All.
+function placeRecordFilters() {
+    var groups = statsState.recordGroups;
+    var filters = document.getElementById("records-filters");
+    filters.hidden = groups.length < 2;
+    if (filters.hidden) {
+        return;
+    }
+
+    var present = actionCategories.filter(function(category) {
+        return groups.some(function(group) { return actionCategory(group.action) === category.key; });
+    });
+    if (!present.some(function(c) { return c.key === statsState.recordsCategory; })) {
+        statsState.recordsCategory = "";
+    }
+    placeSegments("records-categories", [{ key: "", label: "All" }].concat(present), statsState.recordsCategory, "chooseRecordsCategory");
+
+    var muscles = document.getElementById("records-muscles");
+    var strengthGroups = groups.filter(function(group) { return actionCategory(group.action) === "strength"; });
+    var presentMuscles = muscleGroups.filter(function(muscle) {
+        return strengthGroups.some(function(group) { return muscleGroup(group.action) === muscle.key; });
+    });
+    if (statsState.recordsCategory !== "strength" || !presentMuscles.some(function(m) { return m.key === statsState.recordsMuscle; })) {
+        statsState.recordsMuscle = "";
+    }
+    muscles.hidden = statsState.recordsCategory !== "strength" || presentMuscles.length < 2;
+    if (!muscles.hidden) {
+        placeSegments("records-muscles", [{ key: "", label: "All muscles" }].concat(presentMuscles), statsState.recordsMuscle, "chooseRecordsMuscle");
+    }
+}
+
+function renderRecords() {
+    var list = document.getElementById("records-list");
+    var groups = statsState.recordGroups;
+    if (!groups.length) {
+        document.getElementById("records-filters").hidden = true;
+        list.innerHTML = `
+            <div class="user-stats-empty">
+                <div class="user-stats-empty-title">No records yet</div>
+                <div class="user-stats-empty-hint">Records appear as you log workouts: your longest, heaviest and fastest, per activity type.</div>
+            </div>`;
+        return;
+    }
+
+    placeRecordFilters();
+    writeStatisticsURL();
+
+    var query = statsState.recordsQuery.trim().toLowerCase();
+    var shown = groups.filter(function(group) {
+        if (statsState.recordsCategory && actionCategory(group.action) !== statsState.recordsCategory) {
+            return false;
+        }
+        if (statsState.recordsMuscle && muscleGroup(group.action) !== statsState.recordsMuscle) {
+            return false;
+        }
+        return recordGroupMatchesQuery(group, query);
+    });
+
+    if (!shown.length) {
+        var where = statsState.recordsMuscle ? muscleGroupLabel(statsState.recordsMuscle).toLowerCase() + " exercises"
+            : statsState.recordsCategory ? categoryLabel(statsState.recordsCategory).toLowerCase() + " types" : "your activity types";
+        list.innerHTML = `
+            <div class="user-stats-empty">
+                <div class="user-stats-empty-title">No records match</div>
+                <div class="user-stats-empty-hint">None of ${escapeStat(where)}${query ? ` is called “${escapeStat(statsState.recordsQuery.trim())}”` : ""}.</div>
+                <button type="button" class="btn btn--ghost btn--sm u-mt-sm records-reset" data-action="clearRecordFilters">Show all records</button>
+            </div>`;
+        return;
+    }
+
+    // Tiles first, then strength as one table: a long list of lifts no longer buries the
+    // runs and rides.
+    var tiles = shown.filter(function(group) { return !isLiftingGroup(group); });
+    var lifts = shown.filter(isLiftingGroup);
+    list.innerHTML = tiles.map(recordGroupHTML).join("") + (lifts.length ? liftingTableHTML(lifts) : "");
+}
+
+function recordGroupHTML(group) {
+    return `
+        <section class="stat-panel records-group">
+            <div class="stats-panel-head">
+                <h2 class="stats-heading">${escapeStat(group.action.name)}<span class="stats-heading-note">${group.activities} ${plural(group.activities, "time", "times")}</span></h2>
+                <div class="btn-group">
+                    <button type="button" class="btn btn--ghost btn--sm" data-action="openStatisticsType" data-action-id="${group.action.id}">Statistics</button>
+                    <a class="btn btn--ghost btn--sm" href="/exercises?action=${group.action.id}">Workouts</a>
+                </div>
+            </div>
+            <div class="records-grid">${group.records.map(function(record) { return recordTileHTML(record, group.action.id); }).join("")}</div>
+        </section>`;
+}
+
+// liftingTableHTML is every lifting type as one row, its records as columns. Each value is
+// a button into that record's history, like a tile; the name opens the type's statistics.
+function liftingTableHTML(groups) {
+    var head = liftingRecordColumns.map(function(column) {
+        return `<th scope="col">${column.label}</th>`;
+    }).join("");
+
+    var rows = groups.map(function(group) {
+        var action = group.action;
+        var cells = liftingRecordColumns.map(function(column) {
+            var record = group.records.find(function(r) { return r.key === column.key; });
+            if (!record) {
+                return `<td><span class="records-table-none" aria-label="No record">–</span></td>`;
+            }
+            recordCache[action.id + ":" + record.key] = record;
+            var parts = recordValueParts(record, record.current);
+            var detail = column.detail(record.current);
+            var label = action.name + ", " + record.label + ": " + recordValueText(record, record.current) + ", " + formatDay(record.current.set_at) + (record.fresh ? ", new" : "");
+            return `
+                <td>
+                    <button type="button" class="records-table-value" data-action="openRecordHistory" data-action-id="${action.id}" data-record="${record.key}" aria-label="${escapeStat(label)}. Show history">
+                        <span class="records-table-figure">${escapeStat(parts.value)}${parts.unit ? `<span class="record-unit">${escapeStat(parts.unit)}</span>` : ""}</span>
+                        ${detail ? `<span class="records-table-detail">${escapeStat(detail)}</span>` : ""}
+                    </button>
+                </td>`;
+        }).join("");
+
+        // One "New" per exercise, not per record: a lifter's records move together, and a
+        // tag in every cell would be the clutter this table replaces.
+        var fresh = group.records.some(function(record) { return record.fresh; })
+            ? ` <span class="meta-tag meta-tag--success">New</span>` : "";
+        return `
+            <tr>
+                <th scope="row">
+                    <button type="button" class="records-table-name" data-action="openStatisticsType" data-action-id="${action.id}">${escapeStat(action.name)}</button>
+                    <span class="records-table-meta">${escapeStat(muscleGroupLabel(muscleGroup(action)))}, ${group.activities} ${plural(group.activities, "time", "times")}${fresh}</span>
+                </th>
+                ${cells}
+            </tr>`;
+    }).join("");
+
+    return `
+        <section class="stat-panel records-lifts">
+            <div class="stats-panel-head">
+                <h2 class="stats-heading">Strength<span class="stats-heading-note">${groups.length} ${plural(groups.length, "exercise", "exercises")}</span></h2>
+            </div>
+            <div class="records-table-scroll">
+                <table class="records-table">
+                    <thead><tr><th scope="col">Exercise</th>${head}</tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+            <p class="stats-caption">Select a record to see how it improved. The estimated 1RM uses the Epley formula.</p>
+        </section>`;
+}
+
+function chooseRecordsCategory(key) {
+    statsState.recordsCategory = key || "";
+    statsState.recordsMuscle = "";
+    renderRecords();
+}
+
+function chooseRecordsMuscle(key) {
+    statsState.recordsMuscle = key || "";
+    renderRecords();
+}
+
+function searchRecords(value) {
+    statsState.recordsQuery = value || "";
+    renderRecords();
+}
+
+function clearRecordFilters() {
+    statsState.recordsCategory = "";
+    statsState.recordsMuscle = "";
+    statsState.recordsQuery = "";
+    document.getElementById("records-search").value = "";
+    renderRecords();
+}
+
 function effortDistance(key) {
     return key.indexOf("effort_") === 0 ? parseInt(key.substring(7), 10) : 0;
 }
@@ -655,31 +940,6 @@ function recordTileHTML(record, actionID, actionName, inPeriod, allTime) {
         </button>`;
 }
 
-function placeRecords(groups) {
-    var list = document.getElementById("records-list");
-    if (!groups.length) {
-        list.innerHTML = `
-            <div class="user-stats-empty">
-                <div class="user-stats-empty-title">No records yet</div>
-                <div class="user-stats-empty-hint">Records appear as you log workouts: your longest, heaviest and fastest, per activity type.</div>
-            </div>`;
-        return;
-    }
-    list.innerHTML = groups.map(function(group) {
-        return `
-            <section class="stat-panel records-group">
-                <div class="stats-panel-head">
-                    <h2 class="stats-heading">${escapeStat(group.action.name)}<span class="stats-heading-note">${group.activities} ${plural(group.activities, "time", "times")}</span></h2>
-                    <div class="btn-group">
-                        <button type="button" class="btn btn--ghost btn--sm" data-action="openStatisticsType" data-action-id="${group.action.id}">Statistics</button>
-                        <a class="btn btn--ghost btn--sm" href="/exercises?action=${group.action.id}">Workouts</a>
-                    </div>
-                </div>
-                <div class="records-grid">${group.records.map(function(record) { return recordTileHTML(record, group.action.id); }).join("")}</div>
-            </section>`;
-    }).join("");
-}
-
 // openRecordHistory shows how a record improved: a step chart and the list of days it was
 // beaten on, each linking to that day.
 function openRecordHistory(actionID, key) {
@@ -753,17 +1013,40 @@ function loadTypeOptions() {
         statsState.actions = result.actions || [];
         statsState.actions.sort(function(a, b) { return a.name.localeCompare(b.name); });
         var select = document.getElementById("types-action");
-        statsState.actions.forEach(function(action) {
-            var option = document.createElement("option");
-            option.value = action.id;
-            option.text = action.name;
-            select.add(option);
+        typeOptionGroups(statsState.actions).forEach(function(group) {
+            var optgroup = document.createElement("optgroup");
+            optgroup.label = group.label;
+            group.actions.forEach(function(action) {
+                var option = document.createElement("option");
+                option.value = action.id;
+                option.text = action.name;
+                optgroup.appendChild(option);
+            });
+            select.appendChild(optgroup);
         });
         if (statsState.typesActionID) {
             select.value = statsState.typesActionID;
             loadTypeStatistics();
         }
     });
+}
+
+// typeOptionGroups sorts the (name-sorted) types into the dropdown's groups: one per
+// category, with strength split by muscle group, since a lifter's list is mostly strength.
+function typeOptionGroups(actions) {
+    var groups = [];
+    actionCategories.forEach(function(category) {
+        var inCategory = actions.filter(function(action) { return actionCategory(action) === category.key; });
+        if (category.key !== "strength") {
+            if (inCategory.length) groups.push({ label: category.label, actions: inCategory });
+            return;
+        }
+        muscleGroups.forEach(function(muscle) {
+            var inMuscle = inCategory.filter(function(action) { return muscleGroup(action) === muscle.key; });
+            if (inMuscle.length) groups.push({ label: "Strength: " + muscle.label, actions: inMuscle });
+        });
+    });
+    return groups;
 }
 
 function chooseStatisticsType(actionID) {
@@ -1423,8 +1706,10 @@ function placeSeasonsInput(seasonsArray) {
         option.value = season.id;
         select.add(option);
     });
+    // A season from the URL (the Seasons page links here) wins over the running one.
+    var linked = seasons.find(function(season) { return season.id === statsState.seasonID; });
     var running = seasons.find(function(season) { return new Date(season.start) <= now && now <= new Date(season.end); });
-    select.value = (running || seasons[0]).id;
+    select.value = (linked || running || seasons[0]).id;
     chooseSeason();
 }
 
@@ -1433,6 +1718,8 @@ function chooseSeason() {
     if (!seasonID) {
         return;
     }
+    statsState.seasonID = seasonID;
+    writeStatisticsURL();
     statsGet("auth/seasons/" + seasonID + "/weeks-personal", function(result) {
         placeSeasonStatistics(result.leaderboard, result.weekdays, result.wheel_statistics);
     });
@@ -1707,6 +1994,9 @@ function bindStatisticsActions() {
         chooseTypeTrendMetric: function(element) { chooseTypeTrendMetric(element.dataset.key); },
         openStatisticsType: function(element) { openStatisticsType(element.dataset.actionId); },
         openRecordHistory: function(element) { openRecordHistory(element.dataset.actionId, element.dataset.record); },
+        chooseRecordsCategory: function(element) { chooseRecordsCategory(element.dataset.key); },
+        chooseRecordsMuscle: function(element) { chooseRecordsMuscle(element.dataset.key); },
+        clearRecordFilters: function() { clearRecordFilters(); },
         logWeight: function() { getWeights(true); },
         deleteWeight: function(element) { deleteWeight(element.dataset.weightId); },
         addWeight: function() { addWeight(); }
@@ -1721,6 +2011,9 @@ function bindStatisticsActions() {
         loadTypeStatistics: function() { loadTypeStatistics(); },
         chooseSeason: function() { chooseSeason(); }
     }, 'change');
+    on_action(body, {
+        searchRecords: function(element) { searchRecords(element.value); }
+    }, 'input');
 }
 
 document.addEventListener('DOMContentLoaded', function() {

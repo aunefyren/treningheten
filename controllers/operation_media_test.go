@@ -147,3 +147,59 @@ func TestComputeActionMediaStatisticsSpanFallback(t *testing.T) {
 		t.Errorf("ListeningTime = %d, want 180 seconds", int64(stats.ListeningTime))
 	}
 }
+
+// TestComputeActionMediaStatisticsPodcastShows: Audiobookshelf podcasts group by the show
+// (album), not the publisher in artist — two NRK shows are two podcasts, not one "NRK".
+// Plex keeps grouping by artist (its GrandparentTitle is the show).
+func TestComputeActionMediaStatisticsPodcastShows(t *testing.T) {
+	absEpisode := func(show, publisher, title string) models.MediaPlaybackObject {
+		row := mediaPlay(models.MediaTypePodcast, title, publisher, 600)
+		row.Provider = models.MediaProviderAudiobookshelf
+		row.Album = strPtrLocal(show)
+		return row
+	}
+	playback := []models.MediaPlaybackObject{
+		absEpisode("Både Erlend og Steinar", "NRK", "Ep 1"),
+		absEpisode("Både Erlend og Steinar", "NRK", "Ep 2"),
+		absEpisode("Tazte priv", "NRK", "Ep 9"),
+		// An ABS row from before the show was stored falls back to the publisher.
+		mediaPlay(models.MediaTypePodcast, "Old", "NRK", 600),
+	}
+	plex := mediaPlay(models.MediaTypePodcast, "Plex Ep", "Plex Show", 600)
+	plex.Provider = models.MediaProviderPlex
+	plex.Album = strPtrLocal("Season 1")
+	playback = append(playback, plex)
+
+	stats := computeActionMediaStatistics(playback)
+	if stats.TopPodcast == nil || stats.TopPodcast.Title != "Både Erlend og Steinar" || stats.TopPodcast.Count != 2 {
+		t.Errorf("TopPodcast = %+v, want Både Erlend og Steinar x2", stats.TopPodcast)
+	}
+	if stats.PodcastEpisodes != 5 {
+		t.Errorf("PodcastEpisodes = %d, want 5", stats.PodcastEpisodes)
+	}
+}
+
+// TestComputeActionMediaStatisticsArtistArtwork: the top artist shows the artist's own
+// image where one is stored, else one of their covers; an item without artwork picks it
+// up from a later play.
+func TestComputeActionMediaStatisticsArtistArtwork(t *testing.T) {
+	first := mediaPlay(models.MediaTypeSong, "One", "Metallica", 100)
+	second := mediaPlay(models.MediaTypeSong, "One", "Metallica", 100)
+	second.ArtworkURL = strPtrLocal("album-cover")
+	second.ArtistArtworkURL = strPtrLocal("artist-photo")
+	other := mediaPlay(models.MediaTypeSong, "Paranoid", "Black Sabbath", 60)
+	other.ArtworkURL = strPtrLocal("sabbath-cover")
+
+	stats := computeActionMediaStatistics([]models.MediaPlaybackObject{first, second, other})
+	if stats.TopTrack == nil || stats.TopTrack.Artwork != "album-cover" {
+		t.Errorf("TopTrack artwork = %+v, want album-cover filled from the later play", stats.TopTrack)
+	}
+	if stats.TopArtist == nil || stats.TopArtist.Artwork != "artist-photo" {
+		t.Errorf("TopArtist artwork = %+v, want artist-photo", stats.TopArtist)
+	}
+
+	only := computeActionMediaStatistics([]models.MediaPlaybackObject{other})
+	if only.TopArtist == nil || only.TopArtist.Artwork != "sabbath-cover" {
+		t.Errorf("TopArtist without an artist image = %+v, want the cover", only.TopArtist)
+	}
+}

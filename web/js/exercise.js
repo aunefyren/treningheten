@@ -740,8 +740,11 @@ function mediaTimelineHTML(exercise) {
         const it = t.it;
         // Artist line carries the secondary label plus, on cross-source sessions only,
         // a quiet source tag. It renders when either piece is present.
+        // A podcast names its show when the provider stores one (Audiobookshelf keeps it
+        // in album; its artist is only the publisher).
+        const secondary = it.media_type === "podcast" && it.album ? it.album : it.artist;
         const parts = [];
-        if (it.artist) parts.push(`<span class="name">${escapeHTML(it.artist)}</span>`);
+        if (secondary) parts.push(`<span class="name">${escapeHTML(secondary)}</span>`);
         if (crossSource) parts.push(`<span class="wv-src">${escapeHTML(mediaSourceLabel(it.provider))}</span>`);
         const artist = parts.length ? `<span class="wv-track-artist">${parts.join(" ")}</span>` : "";
         const isPeak = t.stat && t.stat.hr != null && t.stat.hr === peakHr && peakHr > 0;

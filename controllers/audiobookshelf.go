@@ -341,10 +341,21 @@ func buildAudiobookshelfPlaybackWithOthers(sessions []models.AudiobookshelfListe
 			}
 		}
 
+		mediaType := absClassifyMediaType(session.MediaType)
+		album := ""
+		if mediaType == models.MediaTypePodcast {
+			// The show; DisplayAuthor is only the publisher.
+			album = strings.TrimSpace(session.MediaMetadata.Title)
+		}
+
 		events = append(events, mediaPlayEvent{
-			mediaType: absClassifyMediaType(session.MediaType),
+			mediaType: mediaType,
 			title:     session.DisplayTitle,
 			artist:    session.DisplayAuthor,
+			album:     album,
+			// The cover belongs to the library item (the show or the book). It needs the
+			// user's token, so the read layer rewrites this to the cover proxy.
+			artworkURL: absCoverPath(session.LibraryItemID),
 			// For a podcast the library item is the *show*, so the episode id is the
 			// identity; books have no episode and are identified by the item itself.
 			// Without this every episode of a series shares one id and the overlap

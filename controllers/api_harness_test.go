@@ -166,6 +166,7 @@ func newAPIHarness(t *testing.T) *apiHarness {
 	images.GET("/users/:user_id/image", APIGetUserProfileImage)
 	images.GET("/achievements/:achievement_id/image", APIGetAchievementsImage)
 	images.GET("/media/plex/artwork", APIGetPlexArtwork)
+	images.GET("/media/audiobookshelf/cover", APIGetAudiobookshelfCover)
 
 	admin := api.Group("/admin").Use(middlewares.Auth(true))
 	admin.POST("/invites", RegisterInvite)

@@ -635,6 +635,90 @@
 
 .records-group .btn-group { margin: 0; }
 
+/* Records filters: category segments and a search on one row, muscle groups under it. */
+.records-filters { margin-bottom: var(--space-4); }
+.records-filters .stats-controls { margin-bottom: var(--space-2); }
+.records-search-field { width: auto; flex: 1 1 12rem; max-width: 18rem; margin: 0 0 0 auto; }
+.records-muscles { margin: 0; }
+
+/* Strength records as one table: a row per exercise, its lifting records as columns.
+   Numbers right-aligned so they line up down a column; the name column stays put when the
+   table scrolls sideways on a phone. */
+.records-table-scroll { overflow-x: auto; }
+.records-table { width: 100%; border: 0; border-collapse: collapse; font-size: 0.9rem; }
+.records-table th,
+.records-table td {
+    padding: var(--space-2) var(--space-2);
+    vertical-align: top;
+    border: 0;
+    border-top: 1px solid var(--grey);
+}
+.records-table thead th {
+    border-top: 0;
+    padding-top: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--mediumblue);
+    white-space: nowrap;
+}
+/* base.css right-aligns every cell with !important; the name column reads left to right. */
+.records-table th:first-child { text-align: left !important; padding-left: 0; }
+.records-table tbody th {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 9rem;
+    max-width: 15rem;
+    font-weight: 400;
+    background: var(--white);
+}
+.records-table-name {
+    display: block;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    color: var(--darkblue);
+    background: none;
+    border: 0;
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+}
+.records-table-name:hover { text-decoration: underline; }
+.records-table-meta { display: block; margin-top: 0.1rem; font-size: 0.72rem; color: var(--mediumblue); }
+.records-table-value {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.1rem;
+    margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
+    padding: var(--space-1) var(--space-2);
+    font: inherit;
+    color: var(--darkblue);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.records-table-value:hover { background: var(--inset-bg); border-color: var(--module-accent); }
+.records-table-figure {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25em;
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.1;
+}
+.records-table-detail { font-size: 0.72rem; color: var(--mediumblue); }
+.records-table-meta .meta-tag { margin: 0 0 0 var(--space-1); vertical-align: middle; }
+.records-reset { align-self: flex-start; }
+.records-table-none { color: var(--lightblue); }
+.records-table-name:focus-visible,
+.records-table-value:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
+
 /* Record history (in the modal): newest first. */
 .record-history { list-style: none; margin: 0; padding: 0; }
 .record-history-row {
@@ -657,6 +741,8 @@
     .stats-mix-figure { grid-area: figure; }
     .stats-chart { height: 13rem; }
     .stats-type-field { flex: 1 1 100%; }
+    .records-search-field { flex: 1 1 100%; max-width: none; margin: 0; }
+    .records-table tbody th { min-width: 7.5rem; max-width: 9rem; }
     .record-value { font-size: 1.5rem; }
 }
 

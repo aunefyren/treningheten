@@ -312,7 +312,13 @@ resolving. Fixed in the 2026-09-03 privacy pass:
   [data-model.md](data-model.md).
 - **S16 — the Plex artwork proxy rejects dot-segments.** `plexArtworkPathAllowed` matches
   `^/library/[A-Za-z0-9/._-]+$` and rejects any `..` outright, since Go's HTTP client doesn't
-  clean request paths.
+  clean request paths. The Audiobookshelf cover proxy (`APIGetAudiobookshelfCover`) takes only
+  an item id matching `^[A-Za-z0-9_-]{1,64}$` and builds the one path
+  `/api/items/{id}/cover` itself, so no path or query can be injected. Both proxies fetch
+  from the requesting user's own stored server through the media destination policy, and
+  relay only a `200` with an `image/*` content type (`streamProxiedImage`), with `nosniff`,
+  so a server's HTML or JSON is never served from our origin. Tests in
+  `controllers/media_api_test.go`.
 - **S10 — DB and SMTP passwords no longer travel as argv.** `parseFlags` reads the
   `dbpassword` / `smtppassword` environment variables (`resolveSecret`; precedence: explicit
   flag > env var > config file). `entrypoint.sh` builds its arguments with `set --` and

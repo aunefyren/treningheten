@@ -391,6 +391,7 @@ func initRouter(configFile models.ConfigStruct) *gin.Engine {
 			authImages.GET("/users/:user_id/image", controllers.APIGetUserProfileImage)
 			authImages.GET("/achievements/:achievement_id/image", controllers.APIGetAchievementsImage)
 			authImages.GET("/media/plex/artwork", controllers.APIGetPlexArtwork)
+			authImages.GET("/media/audiobookshelf/cover", controllers.APIGetAudiobookshelfCover)
 		}
 
 		admin := api.Group("/admin").Use(middlewares.Auth(true))

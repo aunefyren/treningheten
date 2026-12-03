@@ -115,19 +115,24 @@ type PlexHistoryMetadata struct {
 	// Guid is the metadata agent's stable identifier for the item (e.g.
 	// "plex://track/5d07…"). Unlike RatingKey it survives a library rebuild and is the
 	// same on any server, so it is the durable identity to keep.
-	Guid                 string         `json:"guid"`
-	ParentRatingKey      string         `json:"parentRatingKey"`
-	GrandparentRatingKey string         `json:"grandparentRatingKey"`
-	Key                  string         `json:"key"`
-	Title                string         `json:"title"`
-	GrandparentTitle     string         `json:"grandparentTitle"`
-	ParentTitle          string         `json:"parentTitle"`
-	Type                 string         `json:"type"`
-	Thumb                string         `json:"thumb"`
-	LibrarySectionID     PlexFlexString `json:"librarySectionID"`
-	ViewedAt             int64          `json:"viewedAt"`
-	AccountID            int64          `json:"accountID"`
-	Duration             int64          `json:"duration"`
+	Guid                 string `json:"guid"`
+	ParentRatingKey      string `json:"parentRatingKey"`
+	GrandparentRatingKey string `json:"grandparentRatingKey"`
+	Key                  string `json:"key"`
+	Title                string `json:"title"`
+	GrandparentTitle     string `json:"grandparentTitle"`
+	ParentTitle          string `json:"parentTitle"`
+	Type                 string `json:"type"`
+	// Thumb is the item's own image, which Plex usually leaves out of history for a
+	// track (tracks inherit their album's cover); ParentThumb is the album cover and
+	// GrandparentThumb the artist (or show) image.
+	Thumb            string         `json:"thumb"`
+	ParentThumb      string         `json:"parentThumb"`
+	GrandparentThumb string         `json:"grandparentThumb"`
+	LibrarySectionID PlexFlexString `json:"librarySectionID"`
+	ViewedAt         int64          `json:"viewedAt"`
+	AccountID        int64          `json:"accountID"`
+	Duration         int64          `json:"duration"`
 }
 
 // PlexLibrarySectionsResponse is the {server}/library/sections reply (Accept: json).

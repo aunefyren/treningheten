@@ -74,14 +74,22 @@ func fakeAudiobookshelf(t *testing.T, windowStart time.Time) *httptest.Server {
 		}
 		writer.Header().Set("Content-Type", "application/json")
 		switch request.URL.Path {
+		case "/api/items/show-1/cover":
+			writer.Header().Set("Content-Type", "image/webp")
+			_, _ = writer.Write([]byte("fake-cover-bytes"))
+		case "/api/items/book-1/cover":
+			// Not an image (an error or login page): the proxy must not relay it.
+			writer.Header().Set("Content-Type", "text/html")
+			_, _ = writer.Write([]byte("<script>alert(1)</script>"))
 		case "/api/me":
 			_ = json.NewEncoder(writer).Encode(models.AudiobookshelfUser{ID: "abs-user", Username: "listener"})
 		case "/api/me/listening-sessions":
 			_ = json.NewEncoder(writer).Encode(models.AudiobookshelfListeningSessionsResponse{Total: 2, Sessions: []models.AudiobookshelfListenSession{
 				{ID: "s1", LibraryItemID: "book-1", DisplayTitle: "A Long Book", DisplayAuthor: "Author", MediaType: "book",
 					Duration: 36000, TimeListening: 900, StartedAt: windowStart.Add(2 * time.Minute).UnixMilli(), UpdatedAt: windowStart.Add(17 * time.Minute).UnixMilli()},
-				{ID: "s2", LibraryItemID: "show-1", EpisodeID: "ep-9", DisplayTitle: "Episode 9", MediaType: "podcast",
-					Duration: 1800, TimeListening: 600, StartedAt: windowStart.Add(20 * time.Minute).UnixMilli(), UpdatedAt: windowStart.Add(30 * time.Minute).UnixMilli()},
+				{ID: "s2", LibraryItemID: "show-1", EpisodeID: "ep-9", DisplayTitle: "Episode 9", DisplayAuthor: "NRK", MediaType: "podcast",
+					MediaMetadata: models.AudiobookshelfMediaMetadata{Title: "The Show"},
+					Duration:      1800, TimeListening: 600, StartedAt: windowStart.Add(20 * time.Minute).UnixMilli(), UpdatedAt: windowStart.Add(30 * time.Minute).UnixMilli()},
 			}})
 		default:
 			writer.WriteHeader(http.StatusNotFound)
@@ -125,6 +133,31 @@ func TestAudiobookshelfConnectSyncAndDisconnect(t *testing.T) {
 	if !strings.Contains(kinds, "audiobook") || !strings.Contains(kinds, "podcast") {
 		t.Errorf("media types = %s, want audiobook and podcast", kinds)
 	}
+	for _, row := range rows {
+		if row.MediaType != "podcast" {
+			continue
+		}
+		// The show is kept apart from the publisher, and the cover is the show's.
+		if row.Album == nil || *row.Album != "The Show" || row.Artist == nil || *row.Artist != "NRK" {
+			t.Errorf("podcast album/artist = %v/%v, want The Show/NRK", row.Album, row.Artist)
+		}
+		if row.ArtworkURL == nil || *row.ArtworkURL != "/api/items/show-1/cover" {
+			t.Errorf("podcast artwork = %v, want the show's cover path", row.ArtworkURL)
+		}
+	}
+
+	// Covers are proxied with the user's own token; a non-image reply is refused.
+	coverRequest := httptest.NewRequest("GET", "/api/auth/media/audiobookshelf/cover?item=show-1", nil)
+	coverRequest.AddCookie(&http.Cookie{Name: "treningheten", Value: token})
+	cover := serve(h, coverRequest)
+	if cover.Code != http.StatusOK || cover.Body.String() != "fake-cover-bytes" || cover.Header().Get("Content-Type") != "image/webp" {
+		t.Errorf("cover: status %d, body %q, type %q", cover.Code, cover.Body.String(), cover.Header().Get("Content-Type"))
+	}
+	h.expect(http.StatusNotFound, "GET", "/api/auth/media/audiobookshelf/cover?item=book-1", token, nil)
+	h.expect(http.StatusNotFound, "GET", "/api/auth/media/audiobookshelf/cover?item=missing", token, nil)
+	h.expect(http.StatusBadRequest, "GET", "/api/auth/media/audiobookshelf/cover?item=../../api/me", token, nil)
+	h.expect(http.StatusBadRequest, "GET", "/api/auth/media/audiobookshelf/cover?item=a%3Fx%3D1", token, nil)
+	h.expect(http.StatusBadRequest, "GET", "/api/auth/media/audiobookshelf/cover", token, nil)
 
 	// The soundtrack is on the session read path.
 	day := h.ok("GET", "/api/auth/exercise-days/week?today=true", token, nil)
@@ -138,6 +171,7 @@ func TestAudiobookshelfConnectSyncAndDisconnect(t *testing.T) {
 		t.Errorf("stranger media sync: status = %d, want an error", code)
 	}
 	h.expect(http.StatusBadRequest, "POST", "/api/auth/exercises/nope/media-sync", token, nil)
+	h.expect(http.StatusNotFound, "GET", "/api/auth/media/audiobookshelf/cover?item=show-1", strangerToken, nil)
 
 	// Background paths: admin bulk sync and the hourly reconcile are idempotent.
 	h.expect(http.StatusAccepted, "POST", "/api/admin/media/sync-for-users", adminToken, models.MediaSyncForUsersRequest{UserIDs: []string{user.ID.String()}})

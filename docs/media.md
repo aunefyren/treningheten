@@ -241,7 +241,12 @@ maps each session via `buildAudiobookshelfPlaybackForWindow` (overlap match of t
 session's listening stretch — see [Reading an ABS session](#reading-an-abs-session) — through
 the shared `playbackForWindow`; `mediaType` `book`→`audiobook`, `podcast`→`podcast`; the
 episode id, else `LibraryItemID`, as the provider item id), and writes via
-the idempotent delete-and-replace primitive. Because the history endpoint is `/api/me`
+the idempotent delete-and-replace primitive. For a **podcast** the session's
+`displayAuthor` is only the *publisher* — one name across many shows ("NRK") — so the show
+itself, `mediaMetadata.title`, is stored in `Album`, and podcasts group by it (see
+[Activity statistics](#activity-statistics-soundtrack-block)). The cover is stored as the
+server-relative `/api/items/{libraryItemId}/cover` (the show's or the book's) and proxied —
+see *Artwork (Audiobookshelf)* below. Because the history endpoint is `/api/me`
 (inherently the token user's), there's **no privacy fail-closed** step. TLS uses default
 verification (ABS sits behind the user's own normal certs, unlike Plex's plex.direct).
 
@@ -364,7 +369,8 @@ session activity's `OperationSet.StravaStreams`).
 | `ProviderParentID`* | the container: show / artist / album / library item |
 | `ProviderGUID`* | the provider's stable cross-install id (Plex agent GUID, Spotify URI) |
 | `ProviderSessionID`* | the provider's own record of *this play*, where it keeps one (an ABS listening session) |
-| `ArtworkURL`* | |
+| `ArtworkURL`* | the cover: a public URL (Spotify) or a provider-relative path the read layer rewrites to a proxy (Plex thumb, ABS cover) |
+| `ArtistArtworkURL`* | the artist's own image (Plex `grandparentThumb`), for the "top artist" tile; same rewriting as `ArtworkURL` |
 | `StartedAt`, `EndedAt`* | absolute; `EndedAt` clamped to activity end |
 | `StartedBefore` | the item was already playing when the session began, so `StartedAt` is the clamped session start rather than the real start |
 | `TrackLength`* | **seconds** (repo convention), display-only: the item's full length for a scrobbled track (Plex/Spotify); the time listened *within the session window* for a listened-time item (ABS) |
@@ -559,7 +565,11 @@ never-pulled.
   stores nothing) rather than pulling every user's plays. Reconnect / re-save the
   server URL to (re)resolve it.
 - **Artwork (Plex):** the pull stores each row's PMS-relative thumb path (e.g.
-  `/library/metadata/…/thumb/…`) in `ArtworkURL`. That path needs the server token to
+  `/library/metadata/…/thumb/…`) in `ArtworkURL`. History usually **omits a track's own
+  `thumb`** (tracks inherit their album's cover), so the stored cover is
+  `thumb`, else `parentThumb` (the album), else `grandparentThumb` (the artist);
+  `grandparentThumb` is also kept on its own in `ArtistArtworkURL`. Reading only `thumb`
+  was why most songs had no cover. That path needs the server token to
   fetch, which must never be exposed, so the **read layer** (`resolveMediaArtworkURL` in
   `ConvertMediaPlaybackToObjects`) rewrites a Plex `/library/…` value to an authenticated
   proxy URL — `GET /api/auth/media/plex/artwork?path=…` (`APIGetPlexArtwork`, in the
@@ -571,6 +581,19 @@ never-pulled.
   **requesting user's** Plex server with their decrypted token. Spotify already carries a
   public artwork URL (passed through unchanged); both surface in the `/statistics`
   Soundtrack block. (The exercise rail is a hairline time-spine and shows no thumbnails.)
+- **Artwork (Audiobookshelf):** covers need the user's ABS token too. A row stores
+  `/api/items/{libraryItemId}/cover` (built by `absCoverPath` only from an id matching
+  `^[A-Za-z0-9_-]{1,64}$`), and the read layer rewrites it to
+  `GET /api/auth/media/audiobookshelf/cover?item=…` (`APIGetAudiobookshelfCover`, image-auth
+  group); a stored ABS value of any other shape is dropped, never passed through. The proxy
+  re-validates the id, so nothing but that one path can be requested, and fetches it from the
+  **requesting user's** ABS server through the media destination policy.
+- **Both proxies relay only images** (`streamProxiedImage`): anything but a `200` with an
+  `image/*` content type becomes a 404, so a user-chosen server's HTML or JSON (an error
+  page, a login form) is never served from our origin. Replies are `private, max-age=86400`
+  with `nosniff`.
+- **Old rows** keep the artwork and show they were stored with until re-pulled: run the
+  admin bulk re-sync (below) after upgrading.
 - **Graceful degradation:** activities with Strava streams will get stream-based
   stats; timed activities without streams already show the listening overlay rendered
   on the card.
@@ -642,7 +665,9 @@ The overlay (`mediaTimelineHTML` in `web/js/exercise.js`, styles in
 of the session** (below all the activity sub-cards): each track sits on a hairline spine
 with an amber node, stamped with how far **into the session** it played
 (`started_at − exercise.time`, formatted with the same `secondsToDurationString` the
-splits use; falls back to wall-clock time when the session start is unknown).
+splits use; falls back to wall-clock time when the session start is unknown). The line under
+the title is the artist, except for a podcast with a stored show (`album`, Audiobookshelf),
+which names the show rather than its publisher.
 
 **"Already playing" stamps.** An item that began before the session has its start clamped
 to the session start, so its stamp would otherwise read a flat `00:00` — and several such
@@ -710,6 +735,11 @@ activity.
 - **Spoken audio** (`podcast`/`audiobook`) folds into a single **`SpokenTime`** minutes
   stat rather than the song tallies — a repeated song is interesting, a repeated podcast
   segment isn't.
+- **Top podcast** groups episodes by **show**: Plex names it in `Artist`
+  (`GrandparentTitle`), Audiobookshelf in `Album` (its `Artist` is the publisher), each
+  falling back to the other, then the episode title.
+- **Artwork** of a tally is the first play's that has one. The **top artist** prefers the
+  artist's own image (`ArtistArtworkURL`) over one of their covers.
 - **Relevance gate:** the field is `nil` unless `media.enabled` **and** at least one
   matched session had playback, so the frontend (`placeActivityMediaStatistics` in
   `web/js/statistics.js`) renders the block only when there is a real soundtrack. Durations

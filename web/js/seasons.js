@@ -152,7 +152,13 @@ function place_seasons(seasons_array) {
                     html += '</div>';
                 }
 
-                html += '<div id="season-button-expand-' + seasons_array[i].id + '" class="season-button minimized">';
+                html += '<div id="season-button-expand-' + seasons_array[i].id + '" class="season-button minimized btn-group">';
+                    // Your own weeks of a season you joined, once it has started: the
+                    // Seasons tab of /statistics, with this season chosen.
+                    var joined = (seasons_array[i].goals || []).some(function(goal) { return goal.user && goal.user.id == user_id; });
+                    if(joined && date <= new Date()) {
+                        html += `<a class="btn btn--ghost btn--sm" href="/statistics?tab=seasons&season=${encodeURIComponent(seasons_array[i].id)}">Statistics</a>`;
+                    }
                     html += `<button type="button" data-action="getLeaderboard" data-season-id="${seasons_array[i].id}" class="btn btn--sm">Expand<img id="season-button-image-${seasons_array[i].id}" src="assets/chevron-right.svg" class="color-invert"></button>`;
                 html += '</div>';
 
