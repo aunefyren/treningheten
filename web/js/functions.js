@@ -604,6 +604,47 @@ document.addEventListener('DOMContentLoaded', function() {
 // A handler is called as handler(element, event); read its arguments from element.dataset.
 //   container: element or element id; handlers: { actionName: function(element, event) {} }
 //   eventName: defaults to 'click'.
+// getServerSettings calls back with the instance's feature switches (GET auth/settings,
+// docs/server-settings.md), fetched once per page. On any failure it calls back with every
+// feature off, so a switched-off feature never shows by mistake.
+var serverSettingsWaiters = null;
+var serverSettingsResult = null;
+function getServerSettings(callback) {
+    if (serverSettingsResult) {
+        callback(serverSettingsResult);
+        return;
+    }
+    if (serverSettingsWaiters) {
+        serverSettingsWaiters.push(callback);
+        return;
+    }
+    serverSettingsWaiters = [callback];
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState != 4) {
+            return;
+        }
+        var settings = { wrapped_enabled: false };
+        try {
+            var result = JSON.parse(this.responseText);
+            if (!result.error && result.settings) {
+                settings = result.settings;
+            }
+        } catch (e) {
+            // Unreachable API: keep everything off.
+        }
+        serverSettingsResult = settings;
+        var waiters = serverSettingsWaiters;
+        serverSettingsWaiters = null;
+        waiters.forEach(function(waiter) { waiter(settings); });
+    };
+    xhttp.withCredentials = true;
+    xhttp.open("get", api_url + "auth/settings");
+    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send();
+}
+
 function on_action(container, handlers, eventName) {
     var root = (typeof container === 'string') ? document.getElementById(container) : container;
     if (!root) {

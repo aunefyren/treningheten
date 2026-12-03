@@ -827,6 +827,10 @@ func loadWrappedInputs(userID uuid.UUID, year int, now time.Time) (wrappedInputs
 
 // APIGetWrapped returns the caller's year in review for ?year= (the current year when omitted).
 func APIGetWrapped(context *gin.Context) {
+	if !requireWrappedEnabled(context) {
+		return
+	}
+
 	userID, err := middlewares.GetAuthUsername(context.GetHeader("Authorization"))
 	if err != nil {
 		logger.Log.Info("Failed to verify user ID. Error: " + err.Error())

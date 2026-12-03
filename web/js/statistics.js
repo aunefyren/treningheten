@@ -127,6 +127,9 @@ function load_page(result) {
         showLoggedInMenu();
         readStatisticsURL();
         selectStatisticsTab(statsState.tab);
+        getServerSettings(function(settings) {
+            document.getElementById('overview-wrapped-panel').hidden = !settings.wrapped_enabled;
+        });
     } else {
         showLoggedOutMenu();
         invalid_session();
@@ -171,7 +174,7 @@ function statisticsPageHTML() {
                     </div>
                     <div id="overview-records"></div>
                 </div>
-                <div class="stat-panel">
+                <div class="stat-panel" id="overview-wrapped-panel" hidden>
                     <div class="stats-panel-head">
                         <h2 class="stats-heading">Year in review</h2>
                         <a class="btn btn--ghost btn--sm" id="overview-wrapped-link" href="/wrapped">See your year</a>

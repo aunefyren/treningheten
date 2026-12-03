@@ -219,6 +219,9 @@ Strava and media features read.
   `/achievements` has shown it, see [achievements.md](achievements.md#what-counts-as-seen)). A revoked award
   (a debt achievement whose debt the week reconciliation removed) is switched off
   (`Enabled = false`), not deleted.
+- **ServerSettings** (`models/settings.go`) — the one row of instance-wide switches an admin
+  changes on `/admin` (today `WrappedDisabled`). No row means the defaults; fields are worded
+  so false is the default. See [server-settings.md](server-settings.md).
 - **Subscription** (`models/notification.go`) — a Web Push subscription plus its
   per-category alert toggles.
 - **Invite** (`models/invite.go`) — a signup invite `Code`, optionally tied to a

@@ -305,6 +305,7 @@ func initRouter(configFile models.ConfigStruct) *gin.Engine {
 			auth.GET("/actions/:action_id/statistics", controllers.APIGetActionStatistics)
 			auth.GET("/actions/:action_id/heatmap", controllers.APIGetActionHeatmap)
 			auth.GET("/statistics/overview", controllers.APIGetStatisticsOverview)
+			auth.GET("/settings", controllers.APIGetServerSettings)
 			auth.GET("/wrapped", controllers.APIGetWrapped)
 			auth.GET("/wrapped/ai", controllers.APIGetWrappedAI)
 			auth.GET("/records", controllers.APIGetPersonalRecords)
@@ -407,6 +408,7 @@ func initRouter(configFile models.ConfigStruct) *gin.Engine {
 			admin.DELETE("/news/:news_id", controllers.APIDeleteNewsPost)
 
 			admin.GET("/server-info", controllers.APIGetServerInfo)
+			admin.PUT("/settings", controllers.APIAdminUpdateServerSettings)
 
 			admin.GET("/stats", controllers.APIGetAdminStats)
 
@@ -619,6 +621,12 @@ func resolveSecret(flagSet bool, flagValue, envValue, configValue string) string
 	return configValue
 }
 
+// pageGuards are the pages a server setting can switch off (docs/server-settings.md). While the
+// guard says no, the page redirects to the front page.
+var pageGuards = map[string]func() bool{
+	"wrapped.html": controllers.WrappedEnabled,
+}
+
 func registerTemplatedStaticFilesForDirectory(
 	r *gin.Engine,
 	urlPrefix string,
@@ -670,7 +678,12 @@ func registerTemplatedStaticFilesForDirectory(
 
 		switch strings.ToLower(extension) {
 		case ".html":
+			pageEnabled := pageGuards[file]
 			r.GET(path, func(c *gin.Context) {
+				if pageEnabled != nil && !pageEnabled() {
+					c.Redirect(http.StatusFound, "/")
+					return
+				}
 				c.HTML(http.StatusOK, file, templateData)
 			})
 			logger.Log.Debug("registered HTML '" + file + "' to path '" + path + "'")
