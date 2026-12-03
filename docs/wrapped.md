@@ -32,8 +32,9 @@ every page in `web/html`.
 - **Slides, in this order**, each only when its section is in the response: intro, big
   numbers (with the "+23% vs 2025" chips when `previous` is present), calendar, activity mix,
   distance, strength, records, effort, seasons, achievements, soundtrack, fun facts, group,
-  outro. An empty year gets a single slide that links to the other years. The outro links to
-  the other years, the front page and the statistics page.
+  AI summary (when Ollama is enabled), outro. An empty year gets a single slide that links to
+  the other years. The outro offers the share image, then links to the other years, the front
+  page and the statistics page.
 - **The group slide only celebrates.** The percentile is shown when it is 50% or more, and 100% reads "#1 … more than anyone else".
   Below that, the slide says how many people worked out in the year and that the user was one
   of them, rather than ranking them near the bottom.
@@ -61,6 +62,32 @@ recorded in [styleguide.md](styleguide.md#wrapped-year-in-review).
   on the intro and outro only.
 - `prefers-reduced-motion` turns off all of it.
 
+### AI summary
+
+When Ollama is enabled (`{{ .ollamaEnabled }}`), the story gets a summary slide before the
+outro: one paragraph about the year, written by the instance's own model.
+
+- **It never holds the story up.** The page asks for it (`GET /api/auth/wrapped/ai`, below)
+  right after the story loads, and the slide says "Writing your summary…" until it arrives.
+  The slide is in the story from the start, so the progress bar never changes. If generation
+  fails, the slide says so and suggests opening the page again later.
+- **The slide says where the words come from**: "Written from your numbers by the AI model on
+  this server."
+
+### Share image
+
+The outro draws a 1080×1920 card (a phone story's size) on a canvas: the instance name, the
+year, the starfield of active days, the headline numbers (workouts, active days, top activity,
+then distance or time) and one fun fact. Colours and fonts are read from `tokens.css`, and the
+fonts are loaded before drawing, because a canvas uses whatever is loaded at that moment.
+
+- **Where the browser can share files** (`navigator.canShare({files})`, most phones), the
+  outro shows "Share image", which opens the system share sheet, and a "Download" button.
+  Elsewhere it shows only "Download image". The card is drawn once and kept.
+- **No AI text and no server address on the card.** The summary is too long and is the model's
+  words rather than facts, and the address of a self-hosted server shouldn't travel with a
+  shared picture.
+
 ## Checking it
 
 Check it in the harness ([conventions → Checking UI changes](conventions.md#checking-ui-changes)).
@@ -75,6 +102,11 @@ cd docker-test
 ./screenshot.sh --full / /statistics                                 # banner and stats panel
 ```
 
+For the summary slide, start the harness with `--profile ollama` and switch Ollama on (see the
+[harness README](../docker-test/README.md#with-ollama)). The share image comes from the outro's
+"Download image" button, which a short Playwright script can press and save. The share sheet
+itself only exists on a real phone, so the maintainer checks that by hand.
+
 `TestWebAssetsAreCSPClean` and `TestInitRouterServesEveryWebFile` cover the assets.
 
 ## Endpoint
@@ -88,6 +120,36 @@ cd docker-test
   `available_years` (newest first) lists the years that do have workouts, for the empty state
   and the year picker.
 - `so_far` is true for the current year, which has not ended yet.
+
+`GET /api/auth/wrapped/ai?year=YYYY` → `APIGetWrappedAI` (`controllers/wrapped_ai.go`) returns
+`{summary, message}`: the AI summary of the same year.
+
+- It is a separate request so that slow generation never blocks the story. The page only
+  calls it when Ollama is enabled. With Ollama off it is a 404, a bad year is a 400, and a
+  failed or empty model answer is a 502.
+- An empty year has no summary: `summary` is `""` and the model isn't called.
+- **The payload** (`buildWrappedAIPayload`) is the user's first name, the year, `period` ("the
+  whole of 2025 (the year is over)" or "2026 so far (the year isn't over yet)", a phrase because
+  small models ignored a boolean), and `facts`: the year as finished sentences written to the user, most important first
+  ("Your busiest month was November, with 29 workouts."). Units are attached, dates written out
+  and changes already phrased ("workouts up 20%"). This goes one step further than the
+  front-page message ([ollama.md](ollama.md)): with nested numbers, small models flipped
+  meanings, reading a percentile of 100 as "everyone trained more than you", so nothing is left
+  for the model to interpret. The prompt asks it to pick three facts and phrase them.
+- **What it sees.** The facts include the training twin's first name. The model runs on the
+  instance, so nothing leaves the server. The group standing is told only when it is 50% or
+  more, like on the slide.
+- **Model size.** Tried in the harness in December 2026: `llama3.2:3b` stays faithful to the facts
+  in about 10–25 s on a CPU. `llama3.2:1b` is faster, but it still invents now and then (a
+  heart rate called a "fastest time"). A 3B-class model or larger is recommended.
+- **The reply is tidied** (`tidySummary`): cut after 5 sentences, because small models ignore
+  length limits, and each sentence starts with a capital letter. Asking for capitals in the
+  prompt made `llama3.2:1b` write in all capitals.
+- **Cached per user and year** in memory (`wrappedAICache`), keyed on a hash of the prompt and the payload.
+  A finished year is written once. The running year is written again only when its facts
+  change. Failures aren't cached. One generation may take up to `wrappedAITimeout` (2 minutes).
+- The HTTP call is the shared `ollamaChat` (`controllers/ollama.go`), which the front-page
+  message uses too.
 
 `APIGetWrapped` gathers the inputs (`loadWrappedInputs`). The pure
 `buildWrapped(year, now, inputs)` computes everything, so most of the rules are tested
@@ -154,7 +216,8 @@ its Monday.
 - The running week is judged only once its goal is met, so a week that isn't over yet never
   counts as missed.
 - `percent_met` is `weeks_met / weeks_judged`, rounded. `best_streak` is the longest run of met
-  weeks inside the year.
+  weeks inside the year, counted per season (a streak never carries from one season into the
+  next), so the page labels it "Longest streak in a season".
 - `spins_lost` are the wheel spins the user had to take, and `spins_won` those they were drawn
   as winner of. Both count debts dated in the year.
 

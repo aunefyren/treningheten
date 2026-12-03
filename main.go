@@ -306,6 +306,7 @@ func initRouter(configFile models.ConfigStruct) *gin.Engine {
 			auth.GET("/actions/:action_id/heatmap", controllers.APIGetActionHeatmap)
 			auth.GET("/statistics/overview", controllers.APIGetStatisticsOverview)
 			auth.GET("/wrapped", controllers.APIGetWrapped)
+			auth.GET("/wrapped/ai", controllers.APIGetWrappedAI)
 			auth.GET("/records", controllers.APIGetPersonalRecords)
 			auth.GET("/records/history", controllers.APIGetPersonalRecordHistory)
 

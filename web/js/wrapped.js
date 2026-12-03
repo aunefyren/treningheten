@@ -12,7 +12,8 @@ var wrappedState = {
     slides: [],   // { key, html, fireworks }
     index: 0,
     pointer: null,
-    swiped: false
+    swiped: false,
+    image: null   // the share image, once drawn
 };
 
 // ── Fun comparisons: display text only, so they live here ───────────────────
@@ -370,7 +371,7 @@ function slideSeasons(w) {
     var facts = [];
     if (seasons.weeks_judged > 0) {
         facts.push(["Weeks at the goal", seasons.weeks_met + " of " + seasons.weeks_judged]);
-        facts.push(["Longest streak", seasons.best_streak + " " + plural(seasons.best_streak, "week", "weeks")]);
+        facts.push(["Longest streak in a season", seasons.best_streak + " " + plural(seasons.best_streak, "week", "weeks")]);
     }
     if (seasons.sick_leave_weeks > 0) {
         facts.push(["Sick leave", seasons.sick_leave_weeks + " " + plural(seasons.sick_leave_weeks, "week", "weeks")]);
@@ -409,11 +410,15 @@ function slideAchievements(w) {
         ${namesText}`;
 }
 
-function coverHTML(item, sub) {
-    var art = item.artwork ? ` data-bg-image="${escapeHTML(item.artwork)}"` : "";
+// coverHTML renders a soundtrack item beside its cover. Without artwork the tile shows a glyph
+// for the kind of item instead, so it doesn't read as an image that failed to load.
+function coverHTML(item, sub, glyph) {
+    var art = item.artwork
+        ? `<span class="wr-cover-art" data-bg-image="${escapeHTML(item.artwork)}"></span>`
+        : `<span class="wr-cover-art wr-cover-art--glyph" aria-hidden="true">${glyph}</span>`;
     return `
         <div class="wr-cover">
-            <span class="wr-cover-art"${art}></span>
+            ${art}
             <span class="wr-cover-text">
                 <span class="wr-cover-title">${escapeHTML(item.title)}</span>
                 <span class="wr-cover-sub">${sub}</span>
@@ -425,10 +430,10 @@ function slideSoundtrack(w) {
     var s = w.soundtrack;
     var minutes = Math.round(((s.listening_time || 0) + (s.spoken_time || 0)) / 60);
     var covers = "";
-    if (s.top_artist) covers += coverHTML(s.top_artist, "Top artist, " + s.top_artist.count + " " + plural(s.top_artist.count, "play", "plays"));
-    if (s.top_track) covers += coverHTML(s.top_track, "Top song" + (s.top_track.artist ? ", by " + escapeHTML(s.top_track.artist) : ""));
-    if (s.top_audiobook) covers += coverHTML(s.top_audiobook, "Top audiobook" + (s.top_audiobook.artist ? ", by " + escapeHTML(s.top_audiobook.artist) : ""));
-    if (s.top_podcast) covers += coverHTML(s.top_podcast, "Top podcast, " + s.top_podcast.count + " " + plural(s.top_podcast.count, "episode", "episodes"));
+    if (s.top_artist) covers += coverHTML(s.top_artist, "Top artist, " + s.top_artist.count + " " + plural(s.top_artist.count, "play", "plays"), "♫");
+    if (s.top_track) covers += coverHTML(s.top_track, "Top song" + (s.top_track.artist ? ", by " + escapeHTML(s.top_track.artist) : ""), "♪");
+    if (s.top_audiobook) covers += coverHTML(s.top_audiobook, "Top audiobook" + (s.top_audiobook.artist ? ", by " + escapeHTML(s.top_audiobook.artist) : ""), "📖");
+    if (s.top_podcast) covers += coverHTML(s.top_podcast, "Top podcast, " + s.top_podcast.count + " " + plural(s.top_podcast.count, "episode", "episodes"), "🎙");
     var kinds = [];
     if (s.listening_time) kinds.push("music");
     if (s.audiobook_time) kinds.push("audiobooks");
@@ -497,6 +502,66 @@ function slideGroup(w) {
     return head + twin;
 }
 
+// ── The AI summary (slide 14) ────────────────────────────────────────────────
+
+// The slide is part of the story from the start, so the progress bar never changes; its text
+// is asked for when the page loads (GET /api/auth/wrapped/ai) and filled in when it arrives.
+function summaryEnabled() {
+    return "{{ .ollamaEnabled }}" === "true";
+}
+
+function slideSummary() {
+    return `
+        <p class="wr-kicker">Your year, in a few words</p>
+        <div class="wr-summary" id="wrapped-summary" aria-busy="true">
+            <p class="wr-summary-wait">Writing your summary<span class="wr-twinkle" aria-hidden="true"><span></span><span></span><span></span></span></p>
+        </div>
+        <p class="wr-note" id="wrapped-summary-note">Written from your numbers by the AI model on this server.</p>`;
+}
+
+function showSummary(html) {
+    var box = document.getElementById("wrapped-summary");
+    if (!box) return;
+    box.innerHTML = html;
+    box.setAttribute("aria-busy", "false");
+}
+
+function loadSummary(year) {
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState != 4) return;
+        var result = null;
+        try {
+            result = JSON.parse(this.responseText);
+        } catch (e) {
+            result = null;
+        }
+        if (this.status === 200 && result && result.summary) {
+            // A long reply gets a smaller size so it fits the slide with the note below it.
+            var long = result.summary.length > 320 ? " wr-summary-text--long" : "";
+            showSummary(`<p class="wr-summary-text${long}">${escapeHTML(result.summary)}</p>`);
+        } else {
+            showSummary(`<p class="wr-text">The summary couldn't be written this time. Open the page again later to try again.</p>`);
+            document.getElementById("wrapped-summary-note").hidden = true;
+        }
+    };
+    xhttp.open("GET", api_url + "auth/wrapped/ai?year=" + encodeURIComponent(year));
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send();
+}
+
+// ── The outro and the share image ────────────────────────────────────────────
+
+// shareFilesSupported is true where the browser can hand an image to the system share sheet
+// (most phones). Elsewhere the image is downloaded instead.
+function shareFilesSupported() {
+    try {
+        return !!(navigator.canShare && navigator.canShare({ files: [new File([""], "year.png", { type: "image/png" })] }));
+    } catch (e) {
+        return false;
+    }
+}
+
 function slideOutro(w) {
     var top = w.mix && w.mix.top.length ? w.mix.top[0].name : "";
     var facts = [
@@ -504,17 +569,235 @@ function slideOutro(w) {
         ["Active days", formatNumber(w.totals.active_days, 0)]
     ];
     if (top) facts.push(["Top activity", escapeHTML(top)]);
+    var share = shareFilesSupported()
+        ? `<button type="button" class="btn" data-action="shareImage">Share image</button>
+           <button type="button" class="btn btn--ghost" data-action="downloadImage">Download</button>`
+        : `<button type="button" class="btn" data-action="downloadImage">Download image</button>`;
     return `
         <p class="wr-kicker">That was</p>
         <p class="wr-year">${w.year}</p>
         <ul class="wr-facts">${facts.map(function(fact) {
             return `<li class="wr-fact"><span>${fact[0]}</span><span class="wr-fact-value">${fact[1]}</span></li>`;
         }).join("")}</ul>
+        <div class="btn-group">${share}</div>
         ${otherYearsHTML(w)}
         <div class="btn-group">
-            <a class="btn" href="/">Back to the front page</a>
+            <a class="btn btn--ghost" href="/">Back to the front page</a>
             <a class="btn btn--ghost" href="/statistics">See all statistics</a>
         </div>`;
+}
+
+// The share image is a 1080×1920 portrait card (a phone story's size) drawn on a canvas: the
+// year, the starfield of active days, the headline numbers and one fun fact. Colours and
+// fonts come from tokens.css, so the card matches the page.
+var SHARE_WIDTH = 1080;
+var SHARE_HEIGHT = 1920;
+var SHARE_MARGIN = 96;
+
+function cssToken(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// canvasLines splits text into the lines it needs to fit width in the context's current font.
+function canvasLines(context, text, width) {
+    var lines = [];
+    var line = "";
+    text.split(" ").forEach(function(word) {
+        var attempt = line ? line + " " + word : word;
+        if (line && context.measureText(attempt).width > width) {
+            lines.push(line);
+            line = word;
+        } else {
+            line = attempt;
+        }
+    });
+    if (line) lines.push(line);
+    return lines;
+}
+
+// The card has room for one fun fact: the most personal one there is.
+var SHARE_FACT_ORDER = ["new_years_day", "christmas_eve", "weekday_person", "busiest_week", "longest_workout", "earliest_workout", "latest_workout"];
+
+function shareFunFact(w) {
+    var facts = (w.fun_facts || []).slice().sort(function(a, b) {
+        var rank = function(fact) {
+            var i = SHARE_FACT_ORDER.indexOf(fact.key);
+            return i < 0 ? SHARE_FACT_ORDER.length : i;
+        };
+        return rank(a) - rank(b);
+    });
+    for (var i = 0; i < facts.length; i++) {
+        var sentence = funFactSentence(facts[i]);
+        if (sentence) return sentence.text;
+    }
+    return "";
+}
+
+function drawShareStars(context, w, colours, top) {
+    var left = SHARE_MARGIN;
+    var columnWidth = (SHARE_WIDTH - 2 * SHARE_MARGIN) / 31;
+    var rowHeight = 38;
+    var radius = [2.5, 4.5, 5.5, 6.5, 7.5];
+    var index = 0;
+    var today = new Date();
+    for (var month = 0; month < 12; month++) {
+        var days = new Date(w.year, month + 1, 0).getDate();
+        for (var day = 1; day <= days; day++) {
+            var count = w.calendar.days[index++] || 0;
+            if (w.so_far && new Date(w.year, month, day) > today) continue;
+            var level = Math.min(count, 4);
+            context.beginPath();
+            context.arc(left + (day - 0.5) * columnWidth, top + month * rowHeight, radius[level], 0, Math.PI * 2);
+            context.fillStyle = level === 0 ? colours.unlit : level >= 3 ? colours.pale : colours.gold;
+            context.shadowColor = colours.gold;
+            context.shadowBlur = level >= 3 ? 14 : 0;
+            context.globalAlpha = level === 1 ? 0.75 : 1;
+            context.fill();
+        }
+    }
+    context.shadowBlur = 0;
+    context.globalAlpha = 1;
+    return top + 12 * rowHeight;
+}
+
+function shareFacts(w) {
+    var facts = [
+        ["Workouts", formatNumber(w.totals.workouts, 0)],
+        ["Active days", formatNumber(w.totals.active_days, 0)]
+    ];
+    if (w.mix && w.mix.top.length) facts.push(["Top activity", w.mix.top[0].name]);
+    if (w.totals.distances && w.totals.distances.length) {
+        var distance = w.totals.distances[0];
+        facts.push(["Distance", formatAmount(distance.amount) + " " + unitLabel(distance.unit)]);
+    } else if (w.totals.duration_seconds) {
+        facts.push(["Time", formatHours(w.totals.duration_seconds)]);
+    }
+    return facts;
+}
+
+function drawShareImage(w) {
+    var display = cssToken("--font-display");
+    var body = cssToken("--font-body");
+    var colours = {
+        top: cssToken("--night-950"), bottom: cssToken("--night-900"), unlit: cssToken("--night-700"),
+        gold: cssToken("--gold"), pale: cssToken("--gold-pale"), frost: cssToken("--frost"), dim: cssToken("--frost-dim")
+    };
+    // A canvas draws with whatever font is loaded at that moment, so load them first.
+    var fonts = document.fonts
+        ? Promise.all([document.fonts.load("700 300px " + display), document.fonts.load("500 40px " + body), document.fonts.load("600 40px " + body)])
+        : Promise.resolve();
+    return fonts.catch(function() {}).then(function() {
+        var canvas = document.createElement("canvas");
+        canvas.width = SHARE_WIDTH;
+        canvas.height = SHARE_HEIGHT;
+        var context = canvas.getContext("2d");
+        var right = SHARE_WIDTH - SHARE_MARGIN;
+        var width = right - SHARE_MARGIN;
+
+        var sky = context.createLinearGradient(0, 0, 0, SHARE_HEIGHT);
+        sky.addColorStop(0, colours.top);
+        sky.addColorStop(1, colours.bottom);
+        context.fillStyle = sky;
+        context.fillRect(0, 0, SHARE_WIDTH, SHARE_HEIGHT);
+
+        context.textBaseline = "alphabetic";
+        context.fillStyle = colours.dim;
+        context.font = "600 40px " + body;
+        context.fillText(appName(), SHARE_MARGIN, 190);
+
+        context.fillStyle = colours.gold;
+        context.font = "700 330px " + display;
+        context.fillText(String(w.year), SHARE_MARGIN - 12, 500);
+
+        context.fillStyle = colours.frost;
+        context.font = "500 60px " + body;
+        context.fillText(w.so_far ? "My year so far" : "My year in review", SHARE_MARGIN, 600);
+
+        var starsBottom = w.calendar ? drawShareStars(context, w, colours, 720) : 720;
+
+        // The numbers and the fact sit at the bottom of the card; a short year leaves the
+        // room under the starfield rather than a hole between the numbers and the fact.
+        var facts = shareFacts(w);
+        var fact = shareFunFact(w);
+        context.font = "500 46px " + body;
+        var factLines = fact ? canvasLines(context, fact, width) : [];
+        var blockHeight = facts.length * 118 + (fact ? 90 + factLines.length * 62 : 0);
+        var y = Math.max(starsBottom + 40, SHARE_HEIGHT - 110 - blockHeight);
+
+        facts.forEach(function(row) {
+            context.strokeStyle = colours.unlit;
+            context.lineWidth = 2;
+            context.beginPath();
+            context.moveTo(SHARE_MARGIN, y);
+            context.lineTo(right, y);
+            context.stroke();
+            y += 78;
+            context.textAlign = "left";
+            context.fillStyle = colours.dim;
+            context.font = "500 44px " + body;
+            context.fillText(row[0], SHARE_MARGIN, y);
+            context.textAlign = "right";
+            context.fillStyle = colours.frost;
+            context.font = "600 48px " + body;
+            context.fillText(row[1], right, y);
+            y += 40;
+        });
+        context.textAlign = "left";
+
+        if (fact) {
+            context.fillStyle = colours.pale;
+            context.font = "500 46px " + body;
+            factLines.forEach(function(line, i) {
+                context.fillText(line, SHARE_MARGIN, y + 90 + i * 62);
+            });
+        }
+
+        return new Promise(function(resolve, reject) {
+            canvas.toBlob(function(blob) {
+                if (blob) resolve(blob); else reject(new Error("The image could not be made."));
+            }, "image/png");
+        });
+    });
+}
+
+function shareImageName() {
+    return appName().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + wrappedState.wrapped.year + ".png";
+}
+
+// withShareImage draws the card once (it is kept for the next tap) and hands it to use, with
+// the buttons disabled meanwhile.
+function withShareImage(use) {
+    var buttons = document.querySelectorAll('[data-action="shareImage"], [data-action="downloadImage"]');
+    buttons.forEach(function(button) { button.disabled = true; });
+    var image = wrappedState.image
+        ? Promise.resolve(wrappedState.image)
+        : drawShareImage(wrappedState.wrapped).then(function(blob) { wrappedState.image = blob; return blob; });
+    image.then(use).catch(function(problem) {
+        if (problem && problem.name === "AbortError") return; // the share sheet was closed
+        error("The image could not be made. Try again.");
+    }).then(function() {
+        buttons.forEach(function(button) { button.disabled = false; });
+    });
+}
+
+function shareImage() {
+    withShareImage(function(blob) {
+        var file = new File([blob], shareImageName(), { type: "image/png" });
+        return navigator.share({ files: [file], title: "My " + wrappedState.wrapped.year + " in review" });
+    });
+}
+
+function downloadImage() {
+    withShareImage(function(blob) {
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = shareImageName();
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function() { URL.revokeObjectURL(url); }, 10000);
+    });
 }
 
 function otherYearsHTML(w) {
@@ -568,6 +851,9 @@ function buildSlides(w) {
     }
     if (w.group) {
         slides.push({ key: "group", html: slideGroup(w) });
+    }
+    if (summaryEnabled()) {
+        slides.push({ key: "summary", html: slideSummary() });
     }
     slides.push({ key: "outro", html: slideOutro(w), fireworks: true });
     return slides;
@@ -645,7 +931,9 @@ function bindWrappedActions() {
             if (wrappedState.swiped) { wrappedState.swiped = false; return; }
             previousSlide();
         },
-        closeWrapped: function() { window.location.href = "/"; }
+        closeWrapped: function() { window.location.href = "/"; },
+        shareImage: shareImage,
+        downloadImage: downloadImage
     });
     document.addEventListener("keydown", function(event) {
         if (event.key === "ArrowRight") nextSlide();
@@ -685,6 +973,9 @@ function loadWrapped(year) {
         }
         wrappedState.wrapped = result.wrapped;
         placeStory(buildSlides(result.wrapped));
+        if (summaryEnabled() && !result.wrapped.empty) {
+            loadSummary(result.wrapped.year);
+        }
     };
     xhttp.open("GET", api_url + "auth/wrapped?year=" + encodeURIComponent(year));
     xhttp.setRequestHeader("Authorization", jwt);
