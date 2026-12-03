@@ -36,6 +36,17 @@
   --flame-2: #f07800;   /* hot */
   --flame-3: #e63000;   /* blazing */
 
+  /* New Year night — the year in review only (/wrapped and its front-page banner; see
+     docs/wrapped.md). A documented exception to the light system: a midnight sky with
+     champagne gold. Not for general UI. */
+  --night-950: #070d1f;   /* the sky at its darkest, top of the story */
+  --night-900: #0c1836;   /* toward the horizon */
+  --night-700: #1d2f5e;   /* hairlines and unlit stars */
+  --gold:      #e8c36a;   /* champagne: numerals, lit stars, the current slide */
+  --gold-pale: #f5e2ae;   /* the brightest stars */
+  --frost:     #eef3fb;   /* text on the night sky */
+  --frost-dim: #93a5c6;   /* quiet text on the night sky */
+
   /* Legacy palette (moved verbatim from main.css — values unchanged). */
   --red: #d00000;
   --red-error: #f8d7da;

@@ -80,6 +80,8 @@ function load_page(result) {
                             <button type="submit" id="add-exercise-button" class="btn btn--primary" hidden><img src="assets/plus.svg" class="color-invert">Start new workout</button>
                         </div>
 
+                        <div id="wrapped-banner" class="wrapped-banner" hidden></div>
+
                         <div id="integration-banner" class="integration-banner" hidden></div>
 
                         <div id="push-prompt" class="push-prompt" hidden></div>
@@ -428,12 +430,61 @@ function load_page(result) {
         if ("{{.ollamaEnabled}}" == "true") {
             load_ai_message();
         }
+        loadWrappedBanner(new Date());
         loadIntegrationBanner();
         maybeShowPushPrompt();
     } else {
         showLoggedOutMenu();
         document.getElementById('front-page-text').innerHTML = 'Log in to use the platform.';
         document.getElementById('log-in-button').hidden = false;
+    }
+}
+
+// Prefix of the keys that remember a hidden year-in-review banner, one per year, so next
+// year's banner shows again. Per device, like the other front-page notices.
+const WRAPPED_BANNER_HIDDEN_KEY = 'trh_wrapped_banner_hidden_';
+
+// wrappedBannerYear is the year the banner offers on a given date: in December the year so
+// far, in January the year that just ended, and none the rest of the year (docs/wrapped.md).
+function wrappedBannerYear(now) {
+    if (now.getMonth() === 11) return now.getFullYear();
+    if (now.getMonth() === 0) return now.getFullYear() - 1;
+    return 0;
+}
+
+// loadWrappedBanner shows the year-in-review banner from 1 December to 31 January, unless the
+// user hid it for that year.
+function loadWrappedBanner(now) {
+    var banner = document.getElementById('wrapped-banner');
+    var year = wrappedBannerYear(now);
+    if (!banner || !year) return;
+    try {
+        if (localStorage.getItem(WRAPPED_BANNER_HIDDEN_KEY + year)) return;
+    } catch (e) {
+        // localStorage unavailable; show the banner.
+    }
+
+    var detail = now.getMonth() === 11 ? 'Your year so far, told in slides.' : 'Look back at your year, told in slides.';
+    banner.innerHTML = `
+        <div class="wrapped-banner-text">
+            <p class="wrapped-banner-title">Your ${year} in review</p>
+            <p class="wrapped-banner-detail">${detail}</p>
+        </div>
+        <div class="wrapped-banner-actions">
+            <a class="btn btn--sm" href="/wrapped?year=${year}">See your year</a>
+            <button type="button" class="btn btn--ghost btn--sm" data-action="hideWrappedBanner" data-year="${year}">Hide</button>
+        </div>`;
+    banner.hidden = false;
+}
+
+// hideWrappedBanner hides the banner for the rest of that year's window.
+function hideWrappedBanner(year) {
+    var banner = document.getElementById('wrapped-banner');
+    if (banner) banner.hidden = true;
+    try {
+        localStorage.setItem(WRAPPED_BANNER_HIDDEN_KEY + year, '1');
+    } catch (e) {
+        // localStorage unavailable; the banner returns next visit.
     }
 }
 
@@ -2355,6 +2406,7 @@ function bindFrontpageActions() {
         increaseDay: function(element) { IncreaseNumberInput('day_' + element.dataset.day + '_check', 0, 3); },
         editExercise: function(element) { EditExercise(Number(element.dataset.day)); },
         saveWeek: function() { update_exercises(); },
+        hideWrappedBanner: function(element) { hideWrappedBanner(element.dataset.year); },
         hideIntegrationOutage: function(element) {
             hideIntegrationOutage(element.dataset.provider, element.dataset.failingSince);
         },

@@ -2750,6 +2750,33 @@ label {
 .integration-banner .integration-notice { margin: 0 0 var(--space-2); }
 .integration-banner .integration-notice:last-child { margin-bottom: 0; }
 
+/* The year-in-review banner (December and January, docs/wrapped.md): a small window into
+   the Wrapped night sky on the light front page, the one place the --night/--gold tokens
+   appear outside /wrapped. Same width and layout as the integration notices. */
+.wrapped-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+  max-width: 28em;
+  box-sizing: border-box;
+  margin: var(--space-5) auto 0;
+  padding: var(--space-3) var(--space-4);
+  background: linear-gradient(160deg, var(--night-950) 0%, var(--night-900) 100%);
+  border-radius: var(--radius-sm);
+  color: var(--frost);
+  text-align: left;
+}
+.wrapped-banner-text { flex: 1 1 14em; min-width: 0; }
+.wrapped-banner-title { margin: 0; font-weight: 600; color: var(--gold); }
+.wrapped-banner-detail { margin: var(--space-1) 0 0; font-size: 0.9em; color: var(--frost-dim); }
+.wrapped-banner-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.wrapped-banner .btn { background: var(--gold); color: var(--night-950); }
+.wrapped-banner .btn--ghost { background: transparent; color: var(--frost); border-color: var(--night-700); }
+.wrapped-banner .btn--ghost:hover { background: var(--night-700); }
+
 /* Wheel page: the module and the Reset / Replay buttons start with the `hidden` attribute and
    are revealed from JS; these win over .module / .btn, which set their own display. */
 #wheel-module[hidden], .canvas-buttons [hidden] { display: none; }

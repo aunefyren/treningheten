@@ -1,0 +1,694 @@
+// /wrapped — the year in review, told as a story of slides (docs/wrapped.md). The server
+// decides which sections exist (GET /api/auth/wrapped); this file lays out the ones that are
+// present, in a fixed order, and handles moving through them: tap the left third to go back
+// and the rest to go forward, swipe, or use the arrow keys. There is no autoplay.
+
+var jwt;
+var user_id = 0;
+
+var wrappedState = {
+    year: 0,
+    wrapped: null,
+    slides: [],   // { key, html, fireworks }
+    index: 0,
+    pointer: null,
+    swiped: false
+};
+
+// ── Fun comparisons: display text only, so they live here ───────────────────
+
+// Distances in kilometres, smallest first.
+var wrappedDistances = [
+    { km: 42.195, text: "a marathon" },
+    { km: 180, text: "the road from Oslo to Lillehammer" },
+    { km: 463, text: "the road from Oslo to Bergen" },
+    { km: 2518, text: "Norway from Lindesnes to Nordkapp" },
+    { km: 40075, text: "the way around the Earth" },
+    { km: 384400, text: "the way to the Moon" }
+];
+
+// Weights in kilograms, smallest first.
+var wrappedWeights = [
+    { kg: 450, one: "moose", many: "moose" },
+    { kg: 1500, one: "family car", many: "family cars" },
+    { kg: 30000, one: "humpback whale", many: "humpback whales" },
+    { kg: 150000, one: "blue whale", many: "blue whales" }
+];
+
+// Heights in metres, smallest first.
+var wrappedHeights = [
+    { m: 2469, text: "Galdhøpiggen" },
+    { m: 8849, text: "Mount Everest" }
+];
+
+// largestReference is the biggest reference that fits at least once in the amount.
+function largestReference(list, amount, key) {
+    var found = null;
+    list.forEach(function(reference) {
+        if (amount >= reference[key]) found = reference;
+    });
+    return found;
+}
+
+function distanceComparison(km) {
+    var reference = largestReference(wrappedDistances, km, "km");
+    if (!reference) return "";
+    var times = km / reference.km;
+    if (times < 1.1) return "That's farther than " + reference.text + ".";
+    return "That's " + formatNumber(times, times < 10 ? 1 : 0) + " times " + reference.text + ".";
+}
+
+function weightComparison(kg) {
+    var reference = largestReference(wrappedWeights, kg, "kg");
+    if (!reference) return "";
+    var times = Math.round(kg / reference.kg);
+    return "That's about " + formatNumber(times, 0) + " " + (times === 1 ? reference.one : reference.many) + ".";
+}
+
+function heightComparison(meters) {
+    var reference = largestReference(wrappedHeights, meters, "m");
+    if (!reference) return "";
+    return "That's " + formatNumber(meters / reference.m, 1) + " times the height of " + reference.text + ".";
+}
+
+// ── Formatting ───────────────────────────────────────────────────────────────
+
+var wrappedMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+var wrappedWeekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function formatNumber(value, decimals) {
+    return Number(value).toLocaleString("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+// formatAmount is a distance: whole numbers from 100 up, otherwise one decimal at most
+// (80 mi, 32.1 km, 1,205 km).
+function formatAmount(value) {
+    return Number(value).toLocaleString("en-GB", { maximumFractionDigits: value >= 100 ? 0 : 1 });
+}
+
+function formatDay(value) {
+    return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+// appName is the instance's name, read (escaped) from the page rather than templated into
+// this file, where it would land unescaped inside the markup strings.
+function appName() {
+    var title = document.getElementById("nav-title");
+    return escapeHTML(title ? title.textContent.trim() : "Treningheten");
+}
+
+function formatHours(seconds) {
+    var minutes = Math.round(seconds / 60);
+    if (minutes < 60) return minutes + " min";
+    var hours = Math.floor(minutes / 60);
+    var rest = minutes % 60;
+    if (hours >= 100 || rest === 0) return formatNumber(hours, 0) + " h";
+    return hours + " h " + rest + " min";
+}
+
+function formatClock(seconds) {
+    seconds = Math.round(seconds);
+    var hours = Math.floor(seconds / 3600);
+    var minutes = Math.floor((seconds % 3600) / 60);
+    var rest = seconds % 60;
+    if (hours > 0) return hours + ":" + padNumber(minutes, 2) + ":" + padNumber(rest, 2);
+    return minutes + ":" + padNumber(rest, 2);
+}
+
+function formatTimeOfDay(minutes) {
+    return padNumber(Math.floor(minutes / 60), 2) + ":" + padNumber(minutes % 60, 2);
+}
+
+function unitLabel(unit) {
+    return unit === "miles" ? "mi" : unit;
+}
+
+function isMileUnit(unit) {
+    return ["mi", "mile", "miles"].indexOf(String(unit).toLowerCase()) !== -1;
+}
+
+function plural(count, one, many) {
+    return count === 1 ? one : many;
+}
+
+// changeChip compares a value with last year's: "+23% vs 2025".
+function changeChip(label, current, previous, against) {
+    if (!previous) return "";
+    var change = Math.round((current - previous) / previous * 100);
+    var sign = change > 0 ? "+" : "";
+    return `<li class="wr-chip">${label} <span class="wr-chip-change">${sign}${change}%</span> ${against}</li>`;
+}
+
+// recordValue formats a record's value for its kind.
+function recordValue(record, entry) {
+    switch (record.kind) {
+        case "time":
+        case "duration":
+            return formatClock(entry.value);
+        case "distance":
+            return formatNumber(entry.value, entry.value >= 100 ? 0 : 1) + " " + unitLabel(entry.unit);
+        case "elevation":
+            return formatNumber(entry.value, 0) + " m";
+        case "weight":
+            return formatNumber(entry.value, entry.value % 1 === 0 ? 0 : 1) + " " + entry.unit + (entry.reps ? " × " + formatNumber(entry.reps, 0) : "");
+        case "reps":
+            return formatNumber(entry.value, 0) + " reps";
+    }
+    return String(entry.value);
+}
+
+// ── Slides ───────────────────────────────────────────────────────────────────
+
+function slideIntro(w) {
+    var soFar = w.so_far
+        ? `<p class="wr-text">So far: every workout up to ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.</p>`
+        : "";
+    return `
+        <p class="wr-kicker">${appName()}</p>
+        <p class="wr-year">${w.year}</p>
+        <p class="wr-lead">Your year in review</p>
+        ${soFar}
+        <p class="wr-hint">Tap or swipe to continue</p>`;
+}
+
+function slideNumbers(w) {
+    var totals = w.totals;
+    var previous = w.previous;
+    var lines = [`on <strong>${formatNumber(totals.active_days, 0)} ${plural(totals.active_days, "day", "different days")}</strong>`];
+    if (totals.duration_seconds != null) {
+        lines.push(`<strong>${formatHours(totals.duration_seconds)}</strong> in total`);
+    }
+    if (totals.distances.length) {
+        lines.push(totals.distances.map(function(d) {
+            return `<strong>${formatAmount(d.amount)} ${escapeHTML(unitLabel(d.unit))}</strong>`;
+        }).join(" and ") + " covered");
+    }
+
+    var chips = "";
+    if (previous) {
+        var against = w.so_far ? "vs this time in " + (w.year - 1) : "vs " + (w.year - 1);
+        chips = changeChip("Workouts", totals.workouts, previous.workouts, against)
+            + changeChip("Days", totals.active_days, previous.active_days, against);
+        if (totals.duration_seconds != null && previous.duration_seconds) {
+            chips += changeChip("Time", totals.duration_seconds, previous.duration_seconds, against);
+        }
+        chips = `<ul class="wr-chips">${chips}</ul>`;
+    }
+
+    return `
+        <p class="wr-numeral">${formatNumber(totals.workouts, 0)}</p>
+        <p class="wr-lead">${plural(totals.workouts, "workout", "workouts")} in ${w.year}</p>
+        <p class="wr-text">${lines.join(", ")}.</p>
+        ${chips}`;
+}
+
+function slideCalendar(w) {
+    var calendar = w.calendar;
+    var today = new Date();
+    var rows = "";
+    var index = 0;
+    for (var month = 0; month < 12; month++) {
+        var days = new Date(w.year, month + 1, 0).getDate();
+        var stars = "";
+        for (var day = 1; day <= 31; day++) {
+            if (day > days) {
+                stars += `<span class="wr-star is-future"></span>`;
+                continue;
+            }
+            var count = calendar.days[index++] || 0;
+            var future = w.so_far && new Date(w.year, month, day) > today;
+            var level = count > 0 ? ` data-level="${Math.min(count, 4)}"` : "";
+            stars += `<span class="wr-star${future ? " is-future" : ""}"${level}></span>`;
+        }
+        rows += `<div class="wr-sky-month"><span class="wr-sky-label" aria-hidden="true">${wrappedMonths[month].charAt(0)}</span>${stars}</div>`;
+    }
+
+    var facts = [
+        ["Busiest month", `${wrappedMonths[calendar.busiest_month - 1]}, ${calendar.busiest_month_workouts} ${plural(calendar.busiest_month_workouts, "workout", "workouts")}`],
+        ["Favourite day", wrappedWeekdays[calendar.favourite_weekday] + "s"],
+        ["Most days in a row", formatNumber(calendar.longest_day_streak, 0)],
+        ["Most weeks in a row", formatNumber(calendar.longest_week_streak, 0)]
+    ];
+
+    return `
+        <p class="wr-lead">Every star is a day you worked out</p>
+        <div class="wr-sky" role="img" aria-label="Your workouts in ${w.year}, by day: ${w.totals.active_days} active days">${rows}</div>
+        <ul class="wr-facts">${facts.map(function(fact) {
+            return `<li class="wr-fact"><span>${fact[0]}</span><span class="wr-fact-value">${fact[1]}</span></li>`;
+        }).join("")}</ul>`;
+}
+
+function slideMix(w) {
+    var mix = w.mix;
+    var longest = Math.max.apply(null, mix.top.map(function(item) { return item.duration_seconds || item.activities; }));
+    var rows = mix.top.map(function(item) {
+        var amount = item.duration_seconds || item.activities;
+        var value = item.duration_seconds ? formatHours(item.duration_seconds) : item.activities + " " + plural(item.activities, "time", "times");
+        return `
+            <li class="wr-rank-row">
+                <span class="wr-rank-head"><span class="wr-rank-name">${escapeHTML(item.name)}</span><span class="wr-rank-value">${value}</span></span>
+                <span class="wr-rank-bar"><span class="wr-rank-fill" data-width="${longest ? Math.max(3, amount / longest * 100) : 0}"></span></span>
+            </li>`;
+    }).join("");
+    var fresh = mix.new_activity
+        ? `<p class="wr-text">New in ${w.year}: <strong>${escapeHTML(mix.new_activity.name)}</strong>, first on ${formatDay(mix.new_activity.first_date)}.</p>`
+        : "";
+    return `
+        <p class="wr-numeral">${mix.distinct}</p>
+        <p class="wr-lead">${plural(mix.distinct, "activity type", "different activity types")}</p>
+        <ol class="wr-rank">${rows}</ol>
+        ${fresh}`;
+}
+
+function slideDistance(w) {
+    var distance = w.distance;
+    var main = distance.totals[0];
+    var others = distance.totals.slice(1).map(function(d) {
+        return formatAmount(d.amount) + " " + escapeHTML(unitLabel(d.unit));
+    });
+    var km = 0;
+    distance.totals.forEach(function(d) {
+        if (d.unit === "km") km += d.amount;
+        else if (isMileUnit(d.unit)) km += d.amount * 1.609344;
+    });
+    var longest = distance.longest
+        ? `<p class="wr-text">Longest: <strong>${formatAmount(distance.longest.value)} ${escapeHTML(unitLabel(distance.longest.unit))}</strong>, ${escapeHTML(distance.longest.action_name)} on ${formatDay(distance.longest.date)}.</p>`
+        : "";
+    return `
+        <p class="wr-numeral">${formatAmount(main.amount)}<span class="wr-numeral-unit">${escapeHTML(unitLabel(main.unit))}</span></p>
+        <p class="wr-lead">covered in ${w.year}${others.length ? ", plus " + others.join(" and ") : ""}</p>
+        ${km > 0 ? `<p class="wr-text">${distanceComparison(km)}</p>` : ""}
+        ${longest}`;
+}
+
+function slideStrength(w) {
+    var strength = w.strength;
+    var main = strength.volume[0];
+    var numeral, unit;
+    if (main && main.unit === "kg" && main.amount >= 10000) {
+        numeral = formatNumber(main.amount / 1000, main.amount >= 100000 ? 0 : 1);
+        unit = "t";
+    } else if (main) {
+        numeral = formatNumber(main.amount, 0);
+        unit = main.unit;
+    }
+    var kg = 0;
+    strength.volume.forEach(function(v) {
+        kg += v.unit === "lb" ? v.amount * 0.45359237 : v.amount;
+    });
+    var heaviest = strength.heaviest
+        ? `<p class="wr-text">Heaviest set: <strong>${formatNumber(strength.heaviest.value, strength.heaviest.value % 1 === 0 ? 0 : 1)} ${escapeHTML(strength.heaviest.unit)}${strength.heaviest.reps ? " × " + formatNumber(strength.heaviest.reps, 0) : ""}</strong>, ${escapeHTML(strength.heaviest.action_name)}.</p>`
+        : "";
+    if (!main) {
+        return `
+            <p class="wr-numeral">${formatNumber(strength.repetitions, 0)}</p>
+            <p class="wr-lead">reps over ${formatNumber(strength.sets, 0)} sets</p>
+            ${heaviest}`;
+    }
+    return `
+        <p class="wr-numeral">${numeral}<span class="wr-numeral-unit">${escapeHTML(unit)}</span></p>
+        <p class="wr-lead">lifted in total, over ${formatNumber(strength.sets, 0)} sets and ${formatNumber(strength.repetitions, 0)} reps</p>
+        <p class="wr-text">${weightComparison(kg)}</p>
+        ${heaviest}`;
+}
+
+function slideRecords(w) {
+    var records = w.records;
+    var rows = records.top.map(function(record) {
+        var badge = record.all_time_record ? `<span class="wr-badge">Still standing</span>` : "";
+        var beat = record.previous ? "Beat " + escapeHTML(recordValue(record, record.previous)) + " from " + new Date(record.previous.set_at).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "";
+        return `
+            <li class="wr-rank-row">
+                <span class="wr-rank-head"><span class="wr-rank-name">${escapeHTML(record.label)}</span><span class="wr-rank-value">${escapeHTML(recordValue(record, record.current))}</span></span>
+                <span class="wr-rank-detail">${escapeHTML(record.action_name)}${beat ? ". " + beat : ""}${badge}</span>
+            </li>`;
+    }).join("");
+    var standing = records.all_time_count > 0
+        ? `<p class="wr-text">${records.all_time_count === records.count && records.count > 1 ? "All of them" : formatNumber(records.all_time_count, 0) + " of them"} still ${records.all_time_count === 1 ? "stands" : "stand"} as your best ever.</p>`
+        : "";
+    return `
+        <p class="wr-numeral">${formatNumber(records.count, 0)}</p>
+        <p class="wr-lead">personal ${plural(records.count, "record", "records")} broken</p>
+        ${standing}
+        <ul class="wr-rank">${rows}</ul>`;
+}
+
+function slideEffort(w) {
+    var effort = w.effort;
+    var head;
+    if (effort.max_heartrate) {
+        head = `
+            <p class="wr-numeral">${formatNumber(effort.max_heartrate.value, 0)}<span class="wr-numeral-unit">bpm</span></p>
+            <p class="wr-lead">your highest heart rate, during ${escapeHTML(effort.max_heartrate.action_name)} on ${formatDay(effort.max_heartrate.date)}</p>`;
+    } else {
+        head = `
+            <p class="wr-numeral">${formatNumber(effort.elevation_gain_m, 0)}<span class="wr-numeral-unit">m</span></p>
+            <p class="wr-lead">climbed in ${w.year}</p>`;
+    }
+    var climbed = effort.max_heartrate && effort.elevation_gain_m
+        ? `<p class="wr-text"><strong>${formatNumber(effort.elevation_gain_m, 0)} m</strong> climbed. ${heightComparison(effort.elevation_gain_m)}</p>`
+        : (effort.elevation_gain_m ? `<p class="wr-text">${heightComparison(effort.elevation_gain_m)}</p>` : "");
+    var hardest = effort.hardest
+        ? `<p class="wr-text">Hardest workout: <strong>${escapeHTML(effort.hardest.action_name)}</strong> on ${formatDay(effort.hardest.date)}, ${formatHours(effort.hardest.duration_seconds)} at ${effort.hardest.avg_heartrate} bpm. About ${formatNumber(effort.hardest.heartbeats, 0)} heartbeats.</p>`
+        : "";
+    return head + climbed + hardest;
+}
+
+function slideSeasons(w) {
+    var seasons = w.seasons;
+    var head = seasons.weeks_judged > 0
+        ? `<p class="wr-numeral">${seasons.percent_met}<span class="wr-numeral-unit">%</span></p>
+           <p class="wr-lead">of your season weeks reached the weekly goal</p>`
+        : `<p class="wr-numeral">${seasons.seasons.length}</p>
+           <p class="wr-lead">${plural(seasons.seasons.length, "season", "seasons")} played</p>`;
+    var facts = [];
+    if (seasons.weeks_judged > 0) {
+        facts.push(["Weeks at the goal", seasons.weeks_met + " of " + seasons.weeks_judged]);
+        facts.push(["Longest streak", seasons.best_streak + " " + plural(seasons.best_streak, "week", "weeks")]);
+    }
+    if (seasons.sick_leave_weeks > 0) {
+        facts.push(["Sick leave", seasons.sick_leave_weeks + " " + plural(seasons.sick_leave_weeks, "week", "weeks")]);
+    }
+    if (seasons.spins_lost > 0) {
+        facts.push(["Wheel spins taken", seasons.spins_lost]);
+    }
+    if (seasons.spins_won > 0) {
+        facts.push(["Drawn as winner", seasons.spins_won + " " + plural(seasons.spins_won, "time", "times")]);
+    }
+    return `
+        ${head}
+        <p class="wr-text">${seasons.seasons.map(escapeHTML).join(", ")}</p>
+        <ul class="wr-facts">${facts.map(function(fact) {
+            return `<li class="wr-fact"><span>${fact[0]}</span><span class="wr-fact-value">${fact[1]}</span></li>`;
+        }).join("")}</ul>`;
+}
+
+function slideAchievements(w) {
+    var achievements = w.achievements;
+    var badges = achievements.items.map(function(item) {
+        return `<li><img src="${achievementImageURL(item.id, true)}" alt="${escapeHTML(item.name)}" title="${escapeHTML(item.name)}" data-fallback="placeholder" loading="lazy"></li>`;
+    }).join("");
+    return `
+        <p class="wr-numeral">${achievements.count}</p>
+        <p class="wr-lead">${plural(achievements.count, "achievement", "achievements")} earned</p>
+        <ul class="wr-badges">${badges}</ul>`;
+}
+
+function coverHTML(item, sub) {
+    var art = item.artwork ? ` data-bg-image="${escapeHTML(item.artwork)}"` : "";
+    return `
+        <div class="wr-cover">
+            <span class="wr-cover-art"${art}></span>
+            <span class="wr-cover-text">
+                <span class="wr-cover-title">${escapeHTML(item.title)}</span>
+                <span class="wr-cover-sub">${sub}</span>
+            </span>
+        </div>`;
+}
+
+function slideSoundtrack(w) {
+    var s = w.soundtrack;
+    var minutes = Math.round(((s.listening_time || 0) + (s.spoken_time || 0)) / 60);
+    var covers = "";
+    if (s.top_artist) covers += coverHTML(s.top_artist, "Top artist, " + s.top_artist.count + " " + plural(s.top_artist.count, "play", "plays"));
+    if (s.top_track) covers += coverHTML(s.top_track, "Top song" + (s.top_track.artist ? ", by " + escapeHTML(s.top_track.artist) : ""));
+    if (s.top_audiobook) covers += coverHTML(s.top_audiobook, "Top audiobook" + (s.top_audiobook.artist ? ", by " + escapeHTML(s.top_audiobook.artist) : ""));
+    if (s.top_podcast) covers += coverHTML(s.top_podcast, "Top podcast, " + s.top_podcast.count + " " + plural(s.top_podcast.count, "episode", "episodes"));
+    var kinds = [];
+    if (s.listening_time) kinds.push("music");
+    if (s.audiobook_time) kinds.push("audiobooks");
+    if (s.podcast_time) kinds.push("podcasts");
+    return `
+        <p class="wr-numeral">${formatNumber(minutes, 0)}</p>
+        <p class="wr-lead">minutes of ${kinds.join(" and ") || "listening"} while you worked out</p>
+        ${covers}`;
+}
+
+function funFactSentence(fact) {
+    var date = fact.date ? formatDay(fact.date) : "";
+    switch (fact.key) {
+        case "new_years_day":
+            return { text: "You started the year with a workout on 1 January.", detail: "" };
+        case "christmas_eve":
+            return { text: "You worked out on Christmas Eve.", detail: "" };
+        case "earliest_workout":
+            return { text: "Your earliest start was " + formatTimeOfDay(fact.value) + ".", detail: "On " + date };
+        case "latest_workout":
+            return { text: "Your latest start was " + formatTimeOfDay(fact.value) + ".", detail: "On " + date };
+        case "weekday_person":
+            return { text: "You're a " + wrappedWeekdays[fact.value] + " person.", detail: fact.share + "% of your workouts were on a " + wrappedWeekdays[fact.value] };
+        case "longest_workout":
+            return { text: "Your longest workout lasted " + formatHours(fact.value) + ".", detail: "On " + date };
+        case "busiest_week":
+            return { text: "Your busiest week had " + fact.value + " " + plural(fact.value, "workout", "workouts") + ".", detail: "The week of " + date };
+    }
+    return null;
+}
+
+function slideFunFacts(w) {
+    var items = w.fun_facts.map(funFactSentence).filter(Boolean).map(function(sentence) {
+        return `<li class="wr-sentence">${sentence.text}${sentence.detail ? `<span class="wr-sentence-detail">${sentence.detail}</span>` : ""}</li>`;
+    }).join("");
+    return `
+        <p class="wr-lead">A few things we noticed</p>
+        <ul class="wr-sentences">${items}</ul>`;
+}
+
+function slideGroup(w) {
+    var group = w.group;
+    // The percentile is only told when it is something to celebrate; otherwise the slide
+    // talks about the group instead of ranking the user near the bottom.
+    var head = group.percentile >= 50
+        ? `<p class="wr-numeral">${group.percentile}<span class="wr-numeral-unit">%</span></p>
+           <p class="wr-lead">You worked out more than ${group.percentile}% of the people on ${appName()} in ${w.year}</p>`
+        : `<p class="wr-numeral">${group.active_users}</p>
+           <p class="wr-lead">people worked out on ${appName()} in ${w.year}, and you were one of them</p>`;
+    var twin = "";
+    if (group.twin) {
+        var name = escapeHTML(group.twin.user.first_name + " " + group.twin.user.last_name);
+        twin = `
+            <div class="wr-person">
+                <img src="${profileImageURL(group.twin.user.id, true)}" alt="" data-fallback="placeholder">
+                <p class="wr-text">Your training twin is <strong>${name}</strong>. You both worked out on ${group.twin.shared_days} of the same days.</p>
+            </div>`;
+    }
+    return head + twin;
+}
+
+function slideOutro(w) {
+    var top = w.mix && w.mix.top.length ? w.mix.top[0].name : "";
+    var facts = [
+        ["Workouts", formatNumber(w.totals.workouts, 0)],
+        ["Active days", formatNumber(w.totals.active_days, 0)]
+    ];
+    if (top) facts.push(["Top activity", escapeHTML(top)]);
+    return `
+        <p class="wr-kicker">That was</p>
+        <p class="wr-year">${w.year}</p>
+        <ul class="wr-facts">${facts.map(function(fact) {
+            return `<li class="wr-fact"><span>${fact[0]}</span><span class="wr-fact-value">${fact[1]}</span></li>`;
+        }).join("")}</ul>
+        ${otherYearsHTML(w)}
+        <div class="btn-group">
+            <a class="btn" href="/">Back to the front page</a>
+            <a class="btn btn--ghost" href="/statistics">See all statistics</a>
+        </div>`;
+}
+
+function otherYearsHTML(w) {
+    var years = (w.available_years || []).filter(function(year) { return year !== w.year; });
+    if (!years.length) return "";
+    return `
+        <p class="wr-text">Look back at another year</p>
+        <div class="btn-group">${years.map(function(year) {
+            return `<a class="btn btn--ghost btn--sm" href="/wrapped?year=${year}">${year}</a>`;
+        }).join("")}</div>`;
+}
+
+function slideEmpty(w) {
+    var others = otherYearsHTML(w);
+    return `
+        <p class="wr-year">${w.year}</p>
+        <p class="wr-lead">No workouts logged in ${w.year}${w.so_far ? " yet" : ""}.</p>
+        <p class="wr-text">${w.so_far ? "Log a workout on the front page and your year in review starts here." : "Your year in review is built from the workouts you log."}</p>
+        ${others}
+        <div class="btn-group"><a class="btn" href="/">Go to the front page</a></div>`;
+}
+
+// buildSlides turns the response into the story. The order is fixed; a slide is only made
+// for a section the server sent.
+function buildSlides(w) {
+    if (w.empty) {
+        return [{ key: "empty", html: slideEmpty(w) }];
+    }
+    var slides = [
+        { key: "intro", html: slideIntro(w), fireworks: true },
+        { key: "numbers", html: slideNumbers(w) }
+    ];
+    var optional = [
+        ["calendar", slideCalendar, true],
+        ["mix", slideMix],
+        ["distance", slideDistance],
+        ["strength", slideStrength],
+        ["records", slideRecords],
+        ["effort", slideEffort],
+        ["seasons", slideSeasons],
+        ["achievements", slideAchievements],
+        ["soundtrack", slideSoundtrack]
+    ];
+    optional.forEach(function(entry) {
+        if (w[entry[0]]) {
+            slides.push({ key: entry[0], html: entry[1](w), top: entry[2] });
+        }
+    });
+    if (w.fun_facts && w.fun_facts.length) {
+        slides.push({ key: "fun_facts", html: slideFunFacts(w) });
+    }
+    if (w.group) {
+        slides.push({ key: "group", html: slideGroup(w) });
+    }
+    slides.push({ key: "outro", html: slideOutro(w), fireworks: true });
+    return slides;
+}
+
+// ── The story ────────────────────────────────────────────────────────────────
+
+function placeStory(slides) {
+    wrappedState.slides = slides;
+    wrappedState.index = 0;
+    document.getElementById("wrapped-progress").innerHTML = slides.map(function() {
+        return `<span class="wrapped-progress-segment"></span>`;
+    }).join("");
+    document.getElementById("wrapped-slides").innerHTML = slides.map(function(slide, i) {
+        return `<article class="wrapped-slide${slide.top ? " wrapped-slide--top" : ""}" id="wrapped-slide-${i}" data-slide="${slide.key}" aria-label="Slide ${i + 1} of ${slides.length}" hidden>${slide.html}</article>`;
+    }).join("");
+    var single = slides.length < 2;
+    document.querySelectorAll(".wrapped-step").forEach(function(step) { step.hidden = single; });
+    showSlide(0, false);
+}
+
+function showSlide(index, back) {
+    var slides = wrappedState.slides;
+    if (index < 0 || index >= slides.length) return;
+    wrappedState.index = index;
+
+    document.querySelectorAll(".wrapped-slide").forEach(function(element, i) {
+        var current = i === index;
+        element.hidden = !current;
+        element.classList.toggle("is-current", current);
+        element.classList.toggle("is-back", current && !!back);
+    });
+    document.querySelectorAll(".wrapped-progress-segment").forEach(function(segment, i) {
+        segment.classList.toggle("is-seen", i < index);
+        segment.classList.toggle("is-current", i === index);
+    });
+    document.getElementById("pyro").classList.toggle("is-on", !!slides[index].fireworks);
+}
+
+function nextSlide() {
+    showSlide(wrappedState.index + 1, false);
+}
+
+function previousSlide() {
+    showSlide(wrappedState.index - 1, true);
+}
+
+// A horizontal swipe moves the story; the tap it ends with is then ignored.
+function bindSwipe() {
+    var story = document.getElementById("wrapped-story");
+    story.addEventListener("pointerdown", function(event) {
+        wrappedState.pointer = { x: event.clientX, y: event.clientY };
+        wrappedState.swiped = false;
+    });
+    story.addEventListener("pointerup", function(event) {
+        var start = wrappedState.pointer;
+        wrappedState.pointer = null;
+        if (!start) return;
+        var dx = event.clientX - start.x;
+        var dy = event.clientY - start.y;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+            wrappedState.swiped = true;
+            if (dx < 0) nextSlide(); else previousSlide();
+        }
+    });
+}
+
+function bindWrappedActions() {
+    on_action(document.getElementById("wrapped-story"), {
+        nextSlide: function() {
+            if (wrappedState.swiped) { wrappedState.swiped = false; return; }
+            nextSlide();
+        },
+        previousSlide: function() {
+            if (wrappedState.swiped) { wrappedState.swiped = false; return; }
+            previousSlide();
+        },
+        closeWrapped: function() { window.location.href = "/"; }
+    });
+    document.addEventListener("keydown", function(event) {
+        if (event.key === "ArrowRight") nextSlide();
+        else if (event.key === "ArrowLeft") previousSlide();
+        else if (event.key === "Escape") window.location.href = "/";
+    });
+    bindSwipe();
+}
+
+// ── Loading ──────────────────────────────────────────────────────────────────
+
+// wrappedDefaultYear is the year the story is about without ?year=: in January the year
+// that just ended, otherwise this one.
+function wrappedDefaultYear(now) {
+    return now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+}
+
+function messageSlide(text, actionsHTML) {
+    placeStory([{ key: "message", html: `<p class="wr-lead">${text}</p>${actionsHTML || ""}` }]);
+}
+
+function loadWrapped(year) {
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState != 4) return;
+        clearResponse();
+        var result;
+        try {
+            result = JSON.parse(this.responseText);
+        } catch (e) {
+            messageSlide("The year in review could not be loaded. Check your connection and reload the page.");
+            return;
+        }
+        if (result.error) {
+            messageSlide(escapeHTML(result.error), `<div class="btn-group"><a class="btn" href="/wrapped">Show this year</a></div>`);
+            return;
+        }
+        wrappedState.wrapped = result.wrapped;
+        placeStory(buildSlides(result.wrapped));
+    };
+    xhttp.open("GET", api_url + "auth/wrapped?year=" + encodeURIComponent(year));
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send();
+}
+
+function load_page(result) {
+    if (result === false) {
+        clearResponse();
+        messageSlide("Log in to see your year in review.", `<div class="btn-group"><a class="btn" href="/login">Log in</a></div>`);
+        return;
+    }
+    var login = JSON.parse(result);
+    user_id = login.data.id;
+    showLoggedInMenu();
+
+    var parameters = get_url_parameters(window.location.search);
+    var year = parameters && parameters.year ? parseInt(parameters.year, 10) : wrappedDefaultYear(new Date());
+    wrappedState.year = year;
+    loadWrapped(year);
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    bindWrappedActions();
+    info("Loading your year...");
+    showLoggedOutMenu();
+    jwt = get_cookie("treningheten");
+    get_login(jwt);
+});
