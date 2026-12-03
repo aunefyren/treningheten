@@ -139,6 +139,9 @@ itself only exists on a real phone, so the maintainer checks that by hand.
 - **What it sees.** The facts include the training twin's first name. The model runs on the
   instance, so nothing leaves the server. The group standing is told only when it is 50% or
   more, like on the slide.
+- **Model size.** Tried in the harness in December 2026: `llama3.2:3b` stays faithful to the facts
+  in about 10–25 s on a CPU. `llama3.2:1b` is faster, but it still invents now and then (a
+  heart rate called a "fastest time"). A 3B-class model or larger is recommended.
 - **The reply is tidied** (`tidySummary`): cut after 5 sentences, because small models ignore
   length limits, and each sentence starts with a capital letter. Asking for capitals in the
   prompt made `llama3.2:1b` write in all capitals.
