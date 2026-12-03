@@ -390,24 +390,36 @@ function slideSeasons(w) {
         }).join("")}</ul>`;
 }
 
+// wrappedBadgeLimit caps the badges on the achievements slide at two rows of five: past that
+// the slide turns into a wall of images. The last tile says how many more there are.
+var wrappedBadgeLimit = 10;
+
 function slideAchievements(w) {
     var achievements = w.achievements;
-    var badges = achievements.items.map(function(item) {
-        return `<li><img src="${achievementImageURL(item.id, true)}" alt="${escapeHTML(item.name)}" title="${escapeHTML(item.name)}" data-fallback="placeholder" loading="lazy"></li>`;
+    var items = achievements.items;
+    var shown = items.length > wrappedBadgeLimit ? items.slice(0, wrappedBadgeLimit - 1) : items;
+    var badges = shown.map(function(item) {
+        var times = item.times > 1 ? `<span class="wr-medal-times">×${item.times}</span>` : "";
+        var label = item.times > 1 ? `${item.name}, ${item.times} times` : item.name;
+        return `<li class="wr-medal"><img src="${achievementImageURL(item.id, true)}" alt="${escapeHTML(label)}" title="${escapeHTML(label)}" data-fallback="placeholder" loading="lazy">${times}</li>`;
     }).join("");
+    if (shown.length < items.length) {
+        badges += `<li class="wr-medal wr-medal--more"><span>+${items.length - shown.length}</span></li>`;
+    }
     // Name them too: the title tooltip never shows on a phone.
-    var names = achievements.items.slice(0, 3).map(function(item) {
+    var names = items.slice(0, 3).map(function(item) {
         return `<strong>${escapeHTML(item.name)}</strong>`;
     });
-    var more = achievements.count - names.length;
-    var namesText = names.length
-        ? `<p class="wr-text">${more > 0 ? names.join(", ") + " and " + more + " more" : listJoin(names)}.</p>`
-        : "";
+    var more = items.length - names.length;
+    var namesText = more > 0 ? names.join(", ") + " and " + more + " more" : listJoin(names);
+    if (items.length < achievements.count) {
+        namesText = `${items.length} different, led by ${listJoin(names)}`;
+    }
     return `
         <p class="wr-numeral">${achievements.count}</p>
         <p class="wr-lead">${plural(achievements.count, "achievement", "achievements")} earned</p>
         <ul class="wr-badges">${badges}</ul>
-        ${namesText}`;
+        <p class="wr-text">${namesText}.</p>`;
 }
 
 // coverHTML renders a soundtrack item beside its cover. Without artwork the tile shows a glyph
@@ -891,6 +903,10 @@ function showSlide(index, back) {
         segment.classList.toggle("is-current", i === index);
     });
     document.getElementById("pyro").classList.toggle("is-on", !!slides[index].fireworks);
+    // Seen to the end: the front-page banner has done its job for this year on this device.
+    if (slides.length > 1 && index === slides.length - 1) {
+        rememberWrappedBannerHidden(wrappedState.year);
+    }
 }
 
 function nextSlide() {
@@ -972,6 +988,8 @@ function loadWrapped(year) {
             return;
         }
         wrappedState.wrapped = result.wrapped;
+        // The "Wrapped is out" push points here: it has been answered.
+        closeNotifications("wrapped");
         placeStory(buildSlides(result.wrapped));
         if (summaryEnabled() && !result.wrapped.empty) {
             loadSummary(result.wrapped.year);

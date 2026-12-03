@@ -144,6 +144,12 @@
   display: none;
 }
 
+/* Push to season participants: the season checkboxes and the reach line under them. */
+#push-seasons-field .field-label { margin-bottom: var(--space-2); text-align: center; }
+#push-seasons { max-height: 14rem; overflow-y: auto; }
+.admin-push-season-meta { display: block; color: var(--lightblue); font-size: 0.8rem; }
+#push-reach { margin: var(--space-2) 0 0; }
+
 .admin-module form + form {
   margin-top: 1rem;
   padding-top: 1rem;

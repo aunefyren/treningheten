@@ -91,12 +91,18 @@ func resolveSessionWindow(exercise models.Exercise, fallbackSeconds int64) (star
 	return start, start.Add(window), true
 }
 
-// isDateOnly reports whether a timestamp is exactly UTC midnight — the sentinel the
-// day-date fallback uses when no clock time is known (see resolveSessionWindow). A
-// genuine 00:00:00 workout is a rare, accepted false positive.
+// isDateOnly reports whether a timestamp is a date without a clock time: exactly midnight
+// in UTC, in the server's local time, or in the offset it carries. Which midnight depends
+// on who wrote it — manual past-day logs stamp local midnight, imports UTC midnight, and a
+// client in another zone its own — and read in Oslo a UTC midnight is 01:00 or 02:00, not
+// a night workout. Used by the soundtrack window (resolveSessionWindow) and Wrapped's
+// earliest/latest workout facts. A genuine workout started at exactly 00:00:00 in one of
+// those zones is a rare, accepted false positive.
 func isDateOnly(t time.Time) bool {
-	u := t.UTC()
-	return u.Hour() == 0 && u.Minute() == 0 && u.Second() == 0 && u.Nanosecond() == 0
+	midnight := func(c time.Time) bool {
+		return c.Hour() == 0 && c.Minute() == 0 && c.Second() == 0 && c.Nanosecond() == 0
+	}
+	return midnight(t) || midnight(t.UTC()) || midnight(t.In(time.Local))
 }
 
 // sessionFallbackSeconds derives a session length from its operations when the
@@ -127,6 +133,14 @@ func sessionFallbackSeconds(exercise models.Exercise) int64 {
 		return opSeconds
 	}
 	return setSeconds
+}
+
+// plexPlaybackArtwork picks the cover for a history track: its album's (or podcast show's)
+// cover first, then its own thumb, then the artist's image. Not its own thumb first: history
+// can name a track thumb the server doesn't have (the track has no art of its own and
+// inherits the album's), and fetching it 404s, leaving a blank tile.
+func plexPlaybackArtwork(item models.PlexHistoryMetadata) string {
+	return firstNonEmpty(item.ParentThumb, item.Thumb, item.GrandparentThumb)
 }
 
 // buildPlexPlaybackForWindow maps Plex history items into provider-neutral play
@@ -170,9 +184,7 @@ func buildPlexPlaybackForWindow(items []models.PlexHistoryMetadata, sections map
 			providerGUID:     item.Guid,
 			// Raw PMS-relative thumb paths; the read layer rewrites them to the
 			// authenticated artwork proxy (a thumb needs the server token to fetch).
-			// History rarely carries a track's own thumb, so fall back to the album's
-			// cover, then the artist's image.
-			artworkURL:       firstNonEmpty(item.Thumb, item.ParentThumb, item.GrandparentThumb),
+			artworkURL:       plexPlaybackArtwork(item),
 			artistArtworkURL: item.GrandparentThumb,
 			startedAt:        startedAt,
 			coverageEnd:      coverageEnd,

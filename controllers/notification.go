@@ -259,6 +259,124 @@ func APIPushNotificationToAllDevicesForUser(context *gin.Context) {
 
 }
 
+// seasonRecipients is everyone who joined any of the seasons, each once, in the order first met.
+func seasonRecipients(participants []models.SeasonParticipant, seasonIDs []uuid.UUID) []uuid.UUID {
+	wanted := map[uuid.UUID]bool{}
+	for _, seasonID := range seasonIDs {
+		wanted[seasonID] = true
+	}
+	seen := map[uuid.UUID]bool{}
+	recipients := []uuid.UUID{}
+	for _, participant := range participants {
+		if wanted[participant.SeasonID] && !seen[participant.UserID] {
+			seen[participant.UserID] = true
+			recipients = append(recipients, participant.UserID)
+		}
+	}
+	return recipients
+}
+
+// APIGetNotificationSeasons lists the seasons for the admin push form, newest first, each with
+// who joined it, plus which of those people have a device subscribed. The form counts the
+// reach of a choice from these before anything is sent.
+func APIGetNotificationSeasons(context *gin.Context) {
+	seasons, err := database.GetAllEnabledSeasons()
+	if err != nil {
+		logger.Log.Info("Failed to get seasons. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get seasons."})
+		context.Abort()
+		return
+	}
+	participants, err := database.GetSeasonParticipants()
+	if err != nil {
+		logger.Log.Info("Failed to get season participants. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get season participants."})
+		context.Abort()
+		return
+	}
+	subscribed, err := database.GetUserIDsWithSubscriptions()
+	if err != nil {
+		logger.Log.Info("Failed to get subscribed users. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get subscribed users."})
+		context.Abort()
+		return
+	}
+
+	joined := map[uuid.UUID]bool{}
+	items := []models.NotificationSeason{}
+	for _, season := range seasons {
+		userIDs := seasonRecipients(participants, []uuid.UUID{season.ID})
+		for _, userID := range userIDs {
+			joined[userID] = true
+		}
+		items = append(items, models.NotificationSeason{ID: season.ID, Name: season.Name, Start: season.Start, End: season.End, UserIDs: userIDs})
+	}
+	// Only participants: the form has no use for anyone else's subscription state.
+	subscribedParticipants := []uuid.UUID{}
+	for _, userID := range subscribed {
+		if joined[userID] {
+			subscribedParticipants = append(subscribedParticipants, userID)
+		}
+	}
+
+	context.JSON(http.StatusOK, gin.H{"seasons": items, "subscribed_user_ids": subscribedParticipants})
+}
+
+// APIPushNotificationToSeasons pushes one notification to every device of everyone who joined
+// any of the chosen seasons, each person once. Like the one-user push it ignores the devices'
+// category opt-ins: an admin push is sent on purpose.
+func APIPushNotificationToSeasons(context *gin.Context) {
+	var request models.SeasonNotificationRequest
+	if err := bindJSON(context, &request); err != nil {
+		logger.Log.Info("Failed to parse request. Error: " + err.Error())
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to parse request."})
+		context.Abort()
+		return
+	}
+	if len(request.SeasonIDs) == 0 {
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Choose at least one season."})
+		context.Abort()
+		return
+	}
+	if request.Title == "" || request.Body == "" {
+		context.JSON(http.StatusBadRequest, gin.H{"error": "A notification needs a title and a body."})
+		context.Abort()
+		return
+	}
+
+	participants, err := database.GetSeasonParticipants()
+	if err != nil {
+		logger.Log.Info("Failed to get season participants. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get season participants."})
+		context.Abort()
+		return
+	}
+	recipients := seasonRecipients(participants, request.SeasonIDs)
+
+	users, devices := 0, 0
+	for _, userID := range recipients {
+		subscriptions, err := database.GetAllSubscriptionsForUserByUserID(userID)
+		if err != nil {
+			logger.Log.Info("Failed to get subscriptions for user " + userID.String() + ". Error: " + err.Error())
+			continue
+		}
+		if len(subscriptions) == 0 {
+			continue
+		}
+		pushed, err := PushNotificationToSubscriptions(request.Category, request.Body, request.Title, subscriptions, request.AdditionalData, pushTTLDefault)
+		if err != nil {
+			logger.Log.Info("Failed to push notification to user " + userID.String() + ". Error: " + err.Error())
+			continue
+		}
+		if pushed > 0 {
+			users++
+			devices += pushed
+		}
+	}
+
+	context.JSON(http.StatusCreated, gin.H{"message": "Notification(s) pushed.", "people": len(recipients), "users": users, "devices": devices})
+}
+
 func APIGetSubscriptionForEndpoint(context *gin.Context) {
 
 	// Create notification request

@@ -309,10 +309,35 @@
 }
 
 /* Achievement badges and the training twin's photo. */
-.wr-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.wr-badges img { width: 100%; aspect-ratio: 1; border-radius: var(--radius-circle); object-fit: cover; }
+.wr-badges { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.wr-medal { position: relative; }
+.wr-badges img { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--radius-circle); object-fit: cover; }
+/* "×3" on a badge given more than once. */
+.wr-medal-times {
+  position: absolute;
+  right: -0.25rem;
+  bottom: -0.25rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--gold);
+  color: var(--night-950);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+/* The last tile when there are more achievements than fit. */
+.wr-medal--more span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: var(--radius-circle);
+  border: 2px solid var(--night-700);
+  color: var(--frost);
+  font-weight: 600;
+}
 .wr-person { display: flex; align-items: center; gap: var(--space-3); }
-.wr-person img { width: 3.5rem; height: 3.5rem; border-radius: var(--radius-circle); border: 2px solid var(--gold); object-fit: cover; background-color: var(--white); }
+/* flex: none, or a long sentence beside it squeezes the photo into an oval. */
+.wr-person img { flex: none; width: 3.5rem; height: 3.5rem; border-radius: var(--radius-circle); border: 2px solid var(--gold); object-fit: cover; background-color: var(--white); }
 
 /* Soundtrack: a cover and what it is. */
 .wr-cover { display: flex; align-items: center; gap: var(--space-3); }

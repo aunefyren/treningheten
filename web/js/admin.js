@@ -232,8 +232,22 @@ function load_page(result) {
                         <form action="" data-action="pushNotification">
 
                             <div class="field">
+                                <label for="push-target" class="field-label">Send to</label>
+                                <select id="push-target" data-action="pushTargetChanged">
+                                    <option value="user">One user</option>
+                                    <option value="seasons">Season participants</option>
+                                </select>
+                            </div>
+
+                            <div class="field" id="push-user-field">
                                 <label for="push-user" class="field-label">User</label>
                                 <select id="push-user" class="admin-user-select" data-placeholder="Choose user" required></select>
+                            </div>
+
+                            <div class="field" id="push-seasons-field" role="group" aria-labelledby="push-seasons-label" hidden>
+                                <p class="field-label" id="push-seasons-label">Seasons</p>
+                                <div id="push-seasons" class="field-check-group"><p class="field-hint">Loading seasons...</p></div>
+                                <p id="push-reach" class="field-hint"></p>
                             </div>
 
                             <div class="field">
@@ -253,6 +267,7 @@ function load_page(result) {
                                     <option value="news">News</option>
                                     <option value="achievement">Achievements</option>
                                     <option value="account">Account</option>
+                                    <option value="wrapped">Wrapped</option>
                                 </select>
                             </div>
 
@@ -1113,7 +1128,84 @@ function giveAchievement() {
     });
 }
 
+// The seasons and who joined them, as served by GET admin/notifications/seasons, once the
+// push form has been switched to season participants.
+var pushSeasons = null;
+
+// pushTargetChanged switches the push form between one user and season participants.
+function pushTargetChanged() {
+    var seasons = document.getElementById("push-target").value === "seasons";
+    document.getElementById("push-user-field").hidden = seasons;
+    document.getElementById("push-user").required = !seasons;
+    document.getElementById("push-seasons-field").hidden = !seasons;
+    if(seasons && pushSeasons === null) {
+        loadPushSeasons();
+    }
+}
+
+function loadPushSeasons() {
+    adminRequest("get", "admin/notifications/seasons", null, function(result) {
+        pushSeasons = result;
+        placePushSeasons();
+    });
+}
+
+// pushSeasonSpan reads "Mar–May 2026" (or "Nov 2025–Jan 2026") from a season's dates.
+function pushSeasonSpan(season) {
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var start = calendarDate(season.start);
+    var end = calendarDate(season.end);
+    if(start.getFullYear() === end.getFullYear()) {
+        return months[start.getMonth()] + "–" + months[end.getMonth()] + " " + end.getFullYear();
+    }
+    return months[start.getMonth()] + " " + start.getFullYear() + "–" + months[end.getMonth()] + " " + end.getFullYear();
+}
+
+// placePushSeasons lists the seasons as checkboxes, newest first.
+function placePushSeasons() {
+    var seasons = pushSeasons.seasons || [];
+    var html = seasons.map(function(season) {
+        var id = "push-season-" + season.id;
+        return `
+            <div class="field-check">
+                <input type="checkbox" id="${id}" value="${season.id}" data-action="placePushReach">
+                <label for="${id}">${escapeHTML(season.name)} <span class="admin-push-season-meta">${pushSeasonSpan(season)} · ${season.user_ids.length} joined</span></label>
+            </div>`;
+    }).join("");
+    document.getElementById("push-seasons").innerHTML = html || `<p class="field-hint">No seasons yet.</p>`;
+    placePushReach();
+}
+
+function checkedPushSeasonIDs() {
+    return Array.prototype.map.call(document.querySelectorAll("#push-seasons input:checked"), function(input) {
+        return input.value;
+    });
+}
+
+// placePushReach says how many people the ticked seasons reach, and how many of them have a
+// device to push to. Each person counts once, however many of the seasons they joined.
+function placePushReach() {
+    var reach = document.getElementById("push-reach");
+    var checked = checkedPushSeasonIDs();
+    if(checked.length === 0) {
+        reach.textContent = "Tick the seasons whose participants should get it. People who left a season count too.";
+        return;
+    }
+    var people = {};
+    (pushSeasons.seasons || []).forEach(function(season) {
+        if(checked.indexOf(season.id) === -1) return;
+        season.user_ids.forEach(function(userID) { people[userID] = true; });
+    });
+    var total = Object.keys(people).length;
+    var withDevices = (pushSeasons.subscribed_user_ids || []).filter(function(userID) { return people[userID]; }).length;
+    reach.textContent = total + (total === 1 ? " person, " : " people, ") + withDevices + " with notifications on.";
+}
+
 function pushNotification() {
+    if(document.getElementById("push-target").value === "seasons") {
+        return pushNotificationToSeasons();
+    }
+
     var form = {
         "user": document.getElementById("push-user").value,
         "title": document.getElementById("push-title").value,
@@ -1127,6 +1219,36 @@ function pushNotification() {
             return;
         }
         success("Pushed to " + result.amount + " device(s).");
+        document.getElementById("push-title").value = "";
+        document.getElementById("push-body").value = "";
+    });
+}
+
+// pushNotificationToSeasons sends to everyone who joined a ticked season, after a confirm:
+// unlike a one-user push it can reach the whole server at once.
+function pushNotificationToSeasons() {
+    var seasonIDs = checkedPushSeasonIDs();
+    if(seasonIDs.length === 0) {
+        error("Tick at least one season.");
+        return;
+    }
+    if(!confirm("Push this to the participants of " + seasonIDs.length + (seasonIDs.length === 1 ? " season? " : " seasons? ") + document.getElementById("push-reach").textContent)) {
+        return;
+    }
+
+    var form = {
+        "season_ids": seasonIDs,
+        "title": document.getElementById("push-title").value,
+        "body": document.getElementById("push-body").value,
+        "category": document.getElementById("push-category").value
+    };
+
+    return adminRequest("post", "admin/notifications/push/seasons", form, function(result) {
+        if(result.devices === 0) {
+            info("None of the " + result.people + " participants have a device subscribed to notifications.");
+            return;
+        }
+        success("Pushed to " + result.users + " of " + result.people + " people, on " + result.devices + " device(s).");
         document.getElementById("push-title").value = "";
         document.getElementById("push-body").value = "";
     });
@@ -1223,7 +1345,9 @@ function bindAdminActions() {
         placeSavedWorkoutsRule: function() { placeSavedWorkoutsRule(); }
     }, 'input');
     on_action(body, {
-        setWrappedEnabled: function(element) { setWrappedEnabled(element); }
+        setWrappedEnabled: function(element) { setWrappedEnabled(element); },
+        pushTargetChanged: function() { pushTargetChanged(); },
+        placePushReach: function() { placePushReach(); }
     }, 'change');
     on_action(body, {
         loadFixWeek: function(element, event) { event.preventDefault(); loadFixWeek(); },

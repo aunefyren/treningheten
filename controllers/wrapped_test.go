@@ -109,7 +109,7 @@ func TestBuildWrappedTickedDaysOnly(t *testing.T) {
 	if wrapped.Mix != nil || wrapped.Distance != nil || wrapped.Strength != nil || wrapped.Records != nil || wrapped.Effort != nil || wrapped.Soundtrack != nil {
 		t.Errorf("activity sections must be nil for ticked days")
 	}
-	if wrapped.Achievements == nil || wrapped.Achievements.Count != 1 || wrapped.Achievements.Items[0].Name != "Week warrior" {
+	if wrapped.Achievements == nil || wrapped.Achievements.Count != 1 || wrapped.Achievements.Unique != 1 || wrapped.Achievements.Items[0].Name != "Week warrior" || wrapped.Achievements.Items[0].Times != 1 {
 		t.Errorf("achievements = %+v, want the one given in 2025", wrapped.Achievements)
 	}
 	if len(wrapped.FunFacts) == 0 || wrapped.FunFacts[len(wrapped.FunFacts)-1].Key != "busiest_week" {
@@ -343,6 +343,57 @@ func TestWrappedCalendarStreaksAndFavourites(t *testing.T) {
 	}
 	if calendar.Days[wDay(2025, 6, 16).YearDay()-1] != 2 {
 		t.Error("a day with two workouts must count two")
+	}
+}
+
+// A date without a time can be stamped at midnight in any zone: UTC (imports), the server's
+// local time (manual past-day logs) or a client's own offset. Read in Oslo those become 01:00
+// or 23:00, so none of them may count as the earliest or latest workout.
+func TestWrappedFunFactsIgnoreDateOnlyTimes(t *testing.T) {
+	sessions := []models.StatisticsSessionRow{}
+	for i := 0; i < 5; i++ {
+		day := wDay(2025, 3, 3).AddDate(0, 0, 7*i)
+		sessions = append(sessions, wTimedSession(day, 6+i, 30)) // 06:30 to 10:30
+	}
+	for _, stamp := range []time.Time{
+		time.Date(2025, 2, 10, 0, 0, 0, 0, time.UTC),                        // 01:00 in Oslo
+		time.Date(2025, 7, 10, 0, 0, 0, 0, time.UTC),                        // 02:00 in Oslo (summer)
+		time.Date(2025, 2, 11, 0, 0, 0, 0, time.FixedZone("UTC+9", 9*3600)), // 16:00 the day before, UTC
+		time.Date(2025, 2, 12, 0, 0, 0, 0, time.Local).UTC(),                // local midnight, carried as UTC
+	} {
+		stamp := stamp
+		sessions = append(sessions, models.StatisticsSessionRow{Date: wDay(stamp.Year(), stamp.Month(), stamp.Day()), Time: &stamp, CountsTowardGoal: true})
+	}
+
+	var earliest, latest float64 = -1, -1
+	for _, fact := range wrappedFunFacts(2025, sessions) {
+		if fact.Key == "earliest_workout" {
+			earliest = fact.Value
+		} else if fact.Key == "latest_workout" {
+			latest = fact.Value
+		}
+	}
+	if earliest != 6*60+30 || latest != 10*60+30 {
+		t.Errorf("earliest/latest = %v/%v minutes, want 06:30 and 10:30 (date-only stamps ignored)", earliest, latest)
+	}
+}
+
+func TestIsDateOnly(t *testing.T) {
+	plus9 := time.FixedZone("UTC+9", 9*3600)
+	for name, c := range map[string]struct {
+		at   time.Time
+		want bool
+	}{
+		"UTC midnight":               {time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC), true},
+		"local midnight":             {time.Date(2025, 6, 1, 0, 0, 0, 0, time.Local), true},
+		"local midnight as UTC":      {time.Date(2025, 6, 1, 0, 0, 0, 0, time.Local).UTC(), true},
+		"midnight in its own zone":   {time.Date(2025, 6, 1, 0, 0, 0, 0, plus9), true},
+		"a morning workout":          {time.Date(2025, 6, 1, 6, 30, 0, 0, time.Local), false},
+		"a minute past UTC midnight": {time.Date(2025, 6, 1, 0, 1, 0, 0, time.UTC), false},
+	} {
+		if got := isDateOnly(c.at); got != c.want {
+			t.Errorf("%s: isDateOnly(%s) = %v, want %v", name, c.at, got, c.want)
+		}
 	}
 }
 
@@ -658,5 +709,40 @@ func TestWrappedAPISeasonsAchievementsAndSoundtrack(t *testing.T) {
 	}
 	if asMap(current["data_quality"])["has_media"] != true {
 		t.Errorf("data quality = %v, want media", current["data_quality"])
+	}
+}
+
+// Stackable achievements are given again and again: Wrapped counts every time but lists each
+// achievement once, the most given first and the earliest first among equals.
+func TestWrappedAchievementsGroupsRepeats(t *testing.T) {
+	joker, garfield, candle := uuid.New(), uuid.New(), uuid.New()
+	achievements := map[uuid.UUID]models.Achievement{
+		joker:    {GormModel: models.GormModel{ID: joker}, Name: "Joker"},
+		garfield: {GormModel: models.GormModel{ID: garfield}, Name: "Garfield"},
+		candle:   {GormModel: models.GormModel{ID: candle}, Name: "Candle"},
+	}
+	delegations := []models.AchievementDelegation{
+		{AchievementID: candle, GivenAt: wDay(2025, 1, 5)},
+		{AchievementID: joker, GivenAt: wDay(2025, 6, 1)},
+		{AchievementID: garfield, GivenAt: wDay(2025, 3, 1)},
+		{AchievementID: joker, GivenAt: wDay(2025, 2, 1)},
+		{AchievementID: garfield, GivenAt: wDay(2025, 4, 1)},
+		{AchievementID: joker, GivenAt: wDay(2025, 9, 1)},
+		{AchievementID: joker, GivenAt: wDay(2024, 9, 1)}, // last year: not counted
+	}
+	got := wrappedAchievements(delegations, achievements, wDay(2025, 1, 1), wDay(2025, 12, 31))
+	if got == nil || got.Count != 6 || got.Unique != 3 || len(got.Items) != 3 {
+		t.Fatalf("achievements = %+v, want 6 given, 3 different", got)
+	}
+	want := []struct {
+		name  string
+		times int
+		first time.Time
+	}{{"Joker", 3, wDay(2025, 2, 1)}, {"Garfield", 2, wDay(2025, 3, 1)}, {"Candle", 1, wDay(2025, 1, 5)}}
+	for i, w := range want {
+		item := got.Items[i]
+		if item.Name != w.name || item.Times != w.times || !item.GivenAt.Equal(w.first) {
+			t.Errorf("item %d = %s ×%d first %s, want %s ×%d first %s", i, item.Name, item.Times, item.GivenAt, w.name, w.times, w.first)
+		}
 	}
 }

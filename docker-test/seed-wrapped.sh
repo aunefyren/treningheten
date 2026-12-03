@@ -6,7 +6,8 @@
 #     strength on Mondays and Thursdays (three activity types, getting heavier through the
 #     year), runs on Tuesdays and long runs on Saturdays (heart rate, elevation, a soundtrack),
 #     rides in miles on some Sundays, swims on Wednesdays from May (a new activity), a workout
-#     on 1 January. Last year: runs twice a week, so the "+N% vs last year" chips show.
+#     on 1 January, and 40 achievements (many repeats). Last year: runs twice a week, so the
+#     "+N% vs last year" chips show.
 #   Kari Nordmann (kari@test.local) ticks days only, mostly on the admin's days (the twin).
 #   Ola Nordmann (ola@test.local) ticks the odd Friday. Three active users: the group slide.
 #
@@ -200,6 +201,20 @@ END { print "COMMIT;" }
 sqlite3 -cmd '.timeout 10000' "$DB" < /tmp/wrapped.sql
 workouts=$(sql "SELECT count(*) FROM exercises WHERE note = 'Wrapped seed';")
 echo "Treningheten: seeded $workouts workouts since 1 January $((year - 1))"
+
+# 40 achievements for the admin this year, one a week, from 14 different ones: the first comes
+# back every third week and the second every fifth (stackable ones are given again and again),
+# so the achievements slide shows its "×N" chips and "+N" tile.
+sql "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 40),
+    a AS (SELECT id, row_number() OVER (ORDER BY name) - 1 AS k FROM achievements WHERE enabled = true),
+    g AS (SELECT i, date('$year-01-01', '+' || (i * 7 - 6) || ' days') AS d,
+        CASE WHEN i % 3 = 0 THEN 0 WHEN i % 5 = 0 THEN 1 ELSE 2 + i % 12 END AS k FROM n)
+    INSERT INTO achievement_delegations (id, created_at, updated_at, enabled, user_id, achievement_id, given_at, seen)
+    SELECT lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-a'
+        || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))), g.d || '$suffix', g.d || '$suffix', true,
+        '$admin', a.id, g.d || '$suffix', true
+    FROM g JOIN a ON a.k = g.k WHERE g.d < '$today';"
+echo "Treningheten: gave $(sql "SELECT count(*) FROM achievement_delegations WHERE user_id = '$admin' AND given_at >= '$year';") achievements this year"
 
 cat <<EOF
 

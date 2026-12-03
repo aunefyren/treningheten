@@ -153,9 +153,17 @@ func buildWrappedAIPayload(w models.WrappedYear, firstName string) wrappedAIPayl
 	if a := w.Achievements; a != nil && len(a.Items) > 0 {
 		var names []string
 		for _, item := range a.Items {
-			names = append(names, `"`+item.Name+`"`)
+			name := `"` + item.Name + `"`
+			if item.Times > 1 {
+				name += fmt.Sprintf(" (%d times)", item.Times)
+			}
+			names = append(names, name)
 		}
-		add("You earned %s: %s.", pluralize(a.Count, "achievement", "achievements"), joinAnd(names))
+		earned := pluralize(a.Count, "achievement", "achievements")
+		if len(a.Items) < a.Count {
+			earned += fmt.Sprintf(" (%d different)", len(a.Items))
+		}
+		add("You earned %s: %s.", earned, joinAnd(names))
 	}
 	if s := w.Soundtrack; s != nil {
 		minutes := int((s.ListeningTime + s.SpokenTime) / 60)

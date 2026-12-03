@@ -440,10 +440,6 @@ function load_page(result) {
     }
 }
 
-// Prefix of the keys that remember a hidden year-in-review banner, one per year, so next
-// year's banner shows again. Per device, like the other front-page notices.
-const WRAPPED_BANNER_HIDDEN_KEY = 'trh_wrapped_banner_hidden_';
-
 // wrappedBannerYear is the year the banner offers on a given date: in December the year so
 // far, in January the year that just ended, and none the rest of the year (docs/wrapped.md).
 function wrappedBannerYear(now) {
@@ -453,7 +449,8 @@ function wrappedBannerYear(now) {
 }
 
 // loadWrappedBanner shows the year-in-review banner from 1 December to 31 January, unless the
-// user hid it for that year or an admin switched Wrapped off.
+// user hid it or finished that year's story on this device (WRAPPED_BANNER_HIDDEN_KEY, in
+// functions.js), or an admin switched Wrapped off.
 function loadWrappedBanner(now) {
     var banner = document.getElementById('wrapped-banner');
     var year = wrappedBannerYear(now);
@@ -489,11 +486,7 @@ function placeWrappedBanner(banner, now, year) {
 function hideWrappedBanner(year) {
     var banner = document.getElementById('wrapped-banner');
     if (banner) banner.hidden = true;
-    try {
-        localStorage.setItem(WRAPPED_BANNER_HIDDEN_KEY + year, '1');
-    } catch (e) {
-        // localStorage unavailable; the banner returns next visit.
-    }
+    rememberWrappedBannerHidden(year);
 }
 
 // Key used to remember which integration outages the user hid from the front-page banner:

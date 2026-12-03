@@ -14,8 +14,14 @@ page; see [server-settings.md](server-settings.md).
 - **Front page, 1 December to 31 January** (by the browser's date): a banner in the hero
   (`loadWrappedBanner` in `web/js/frontpage.js`). In December it offers the current year,
   labelled "so far"; in January the year that just ended. Hiding it is remembered per year
-  and per device (`localStorage` key `trh_wrapped_banner_hidden_<year>`), so next year's
-  banner shows again.
+  and per device (`localStorage` key `trh_wrapped_banner_hidden_<year>`, set through
+  `rememberWrappedBannerHidden` in `web/js/functions.js`), so next year's banner shows again.
+  Reaching the story's last slide sets the same key for that year: someone who has seen it
+  all doesn't need the banner. Only on that device, like Hide.
+- **A push from the admin**: "Opens: Wrapped" in `/admin` → Push notification sends people to
+  `/wrapped`, for instance to everyone who joined the last two seasons
+  ([push-notifications.md](push-notifications.md#sending-to-season-participants)). Opening
+  the story closes that notification.
 - **Statistics, any time**: a "Year in review" panel on the Overview tab links to `/wrapped`.
 - **`/wrapped?year=YYYY`** works for any year. Without `?year=` the page shows the year that
   just ended in January and the current year otherwise.
@@ -186,7 +192,7 @@ named constants at the top of `controllers/wrapped.go`.
 | `records` | a record was broken during the year | See below. |
 | `effort` | a max heart rate or any elevation gain | The highest max heart rate, the total elevation, and `hardest`: the activity with the most heartbeats (average heart rate × minutes). |
 | `seasons` | the user had a season week, sick-leave week or wheel spin in the year | See below. |
-| `achievements` | an achievement was given during the year | The count and the list (oldest first). |
+| `achievements` | an achievement was given during the year | `count` is every time one was given; `items` lists each achievement once (`unique` of them) with `times` and its first `given_at`, the most given first, then the earliest. Stackable achievements are given again and again, so a flat list was mostly repeats. The slide shows at most 10 badges (the last one "+N"), with "×N" on repeats. |
 | `soundtrack` | media is enabled and playback was matched to the year's workouts | The same block as the per-type soundtrack (`computeActionMediaStatistics`): top artist, track, audiobook and podcast, plus listening times. |
 | `fun_facts` | always (≥ 1 workout) | Up to 4 facts, see below. |
 | `group` | ≥ 3 active users (`wrappedGroupMinUsers`) | See below. |
@@ -233,7 +239,10 @@ Each fact has a `key`, and the page writes the sentence. The candidates, in orde
 2. `christmas_eve`: a workout on 24 December.
 3. `earliest_workout` and `latest_workout`: the earliest and latest start time, in minutes after
    midnight. They need at least 5 workouts with a start time (`Exercise.Time`). A time of exactly
-   midnight means a date without a time, so it is ignored.
+   midnight in UTC, in local time or in its own offset means a date without a time, so it is
+   ignored (`isDateOnly`): imports stamp UTC midnight, which reads as 01:00 or 02:00 in Oslo and
+   would otherwise be the year's earliest workout. Production data had one at 02:00:00 and one at
+   23:00:00 among ~2,500 timed workouts, beside 499 at local midnight.
 4. `weekday_person`: the favourite weekday, when it holds at least 30% of at least 10 workouts.
    `share` is that percentage.
 5. `longest_workout`: the longest workout duration, in seconds.
