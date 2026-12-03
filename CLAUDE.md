@@ -60,11 +60,11 @@ together with the maintainer; **coding agents** (Sonnet) implement an agreed pla
   [`docs/styleguide.md`](docs/styleguide.md).
 - **Add tests when finishing a feature**, reusing the existing harnesses (below).
 - **Confirm every UI change in a headless browser before the PR.** This covers anything a
-  user can see, backend changes included. Run the [Docker harness](docker-test/README.md),
-  shoot the real pages at desktop and phone widths with `node docker-test/screenshot.js
-  <paths>`, look at the PNGs, and fix what you find. This machine has Playwright for Node (in
-  the npx cache) and Chromium for Testing; no Python Playwright and no `chromium` on `PATH`.
-  How it works and what to check:
+  user can see, backend changes included. The tool is the harness's pinned Playwright
+  container: run the [Docker harness](docker-test/README.md), then
+  `./docker-test/screenshot.sh <paths>` shoots the real pages at desktop and phone widths.
+  Look at the PNGs and fix what you find. Don't install a browser or Playwright on the host:
+  Docker is the only host requirement. How it works and what to check:
   [conventions → Checking UI changes](docs/conventions.md#checking-ui-changes). If it doesn't
   work, ask the maintainer instead of skipping the check.
 

@@ -63,11 +63,17 @@ recorded in [styleguide.md](styleguide.md#wrapped-year-in-review).
 
 ## Checking it
 
-The maintainer checks the page in a browser, at desktop and phone widths, with:
+Check it in the harness ([conventions → Checking UI changes](conventions.md#checking-ui-changes)).
+`docker-test/seed-wrapped.sh` seeds every case:
 
-- a data-rich account (Strava with heart rate, Hevy sets, music)
-- an account that only ticks days
-- an empty year
+```bash
+cd docker-test
+./seed.sh && ./seed-saved-workouts.sh && ./seed-wrapped.sh
+./screenshot.sh --steps 14 /wrapped                                  # data-rich (the admin)
+./screenshot.sh --email kari@test.local --steps 8 /wrapped           # only ticks days
+./screenshot.sh "/wrapped?year=2001" "/wrapped?year=2025"            # empty year, past year
+./screenshot.sh --full / /statistics                                 # banner and stats panel
+```
 
 `TestWebAssetsAreCSPClean` and `TestInitRouterServesEveryWebFile` cover the assets.
 

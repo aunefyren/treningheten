@@ -20,6 +20,7 @@ specific test run found belongs in a GitHub issue or the relevant `docs/*.md`, n
 | `mariadb` *(profile `mysql`)* | — | production runs MySQL; collation / FK (errno 150) problems only show up there |
 | `postgres` *(profile `postgres`)* | — | the third supported backend |
 | `ollama` *(profile `ollama`)* | — | front-page AI messages; `ollama-pull` fetches `llama3.2:1b` once |
+| `screenshot` *(profile `screenshot`)* | — | the headless browser (pinned Playwright + Chromium) behind `./screenshot.sh` |
 
 \* The default host and ports, used by the first checkout that runs `setup.sh`. Other
 worktrees get their own — see [Several worktrees at once](#several-worktrees-at-once);
@@ -180,11 +181,18 @@ It writes this year up to yesterday, plus last year, straight into the database:
 
 ## Screenshots
 
-`node docker-test/screenshot.js <paths>` logs in and screenshots pages of this harness at
-desktop and phone widths into `data/screenshots/`, and prints any browser console errors.
-Every UI change is checked this way before its PR. See
-[conventions → Checking UI changes](../docs/conventions.md#checking-ui-changes). The headless
-shell has no emoji font, so emoji show as □. That's expected.
+```
+./screenshot.sh /wrapped /statistics      # desktop + phone, logged in as the admin
+./screenshot.sh --steps 14 /wrapped       # also press → and shoot each step
+```
+
+This is the harness's headless browser and the one used for checking every UI change before
+its PR ([conventions → Checking UI changes](../docs/conventions.md#checking-ui-changes)). It
+runs the `screenshot` service: Microsoft's Playwright image with Chromium, pinned in
+`screenshot/Dockerfile`, on the harness network. Nothing gets installed on the host. PNGs land
+in `data/screenshots/`, and browser console errors (CSP violations among them) are printed and
+make it exit non-zero. The first run pulls the image (about 1.5 GB). Options are listed at the
+top of `screenshot/screenshot.js`.
 
 ## Testing the soundtrack overlay
 
