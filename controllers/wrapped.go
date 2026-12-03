@@ -607,18 +607,16 @@ func wrappedFunFacts(year int, sessions []models.StatisticsSessionRow) []models.
 		add(models.WrappedFunFact{Key: "christmas_eve", Date: date})
 	}
 
-	// Start times. A time of exactly midnight is a date without a time, not a midnight workout.
+	// Start times. A time of exactly midnight (in UTC, local time or its own offset) is a
+	// date without a time, not a night workout: see isDateOnly.
 	var earliest, latest *models.WrappedFunFact
 	timed := 0
 	for _, session := range sessions {
-		if session.Time == nil {
+		if session.Time == nil || isDateOnly(*session.Time) {
 			continue
 		}
 		clock := session.Time.In(time.Local)
 		minutes := clock.Hour()*60 + clock.Minute()
-		if minutes == 0 && clock.Second() == 0 {
-			continue
-		}
 		timed++
 		day := localDay(session.Date)
 		if earliest == nil || float64(minutes) < earliest.Value {

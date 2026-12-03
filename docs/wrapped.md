@@ -239,7 +239,10 @@ Each fact has a `key`, and the page writes the sentence. The candidates, in orde
 2. `christmas_eve`: a workout on 24 December.
 3. `earliest_workout` and `latest_workout`: the earliest and latest start time, in minutes after
    midnight. They need at least 5 workouts with a start time (`Exercise.Time`). A time of exactly
-   midnight means a date without a time, so it is ignored.
+   midnight in UTC, in local time or in its own offset means a date without a time, so it is
+   ignored (`isDateOnly`): imports stamp UTC midnight, which reads as 01:00 or 02:00 in Oslo and
+   would otherwise be the year's earliest workout. Production data had one at 02:00:00 and one at
+   23:00:00 among ~2,500 timed workouts, beside 499 at local midnight.
 4. `weekday_person`: the favourite weekday, when it holds at least 30% of at least 10 workouts.
    `share` is that percentage.
 5. `longest_workout`: the longest workout duration, in seconds.

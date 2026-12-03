@@ -346,6 +346,57 @@ func TestWrappedCalendarStreaksAndFavourites(t *testing.T) {
 	}
 }
 
+// A date without a time can be stamped at midnight in any zone: UTC (imports), the server's
+// local time (manual past-day logs) or a client's own offset. Read in Oslo those become 01:00
+// or 23:00, so none of them may count as the earliest or latest workout.
+func TestWrappedFunFactsIgnoreDateOnlyTimes(t *testing.T) {
+	sessions := []models.StatisticsSessionRow{}
+	for i := 0; i < 5; i++ {
+		day := wDay(2025, 3, 3).AddDate(0, 0, 7*i)
+		sessions = append(sessions, wTimedSession(day, 6+i, 30)) // 06:30 to 10:30
+	}
+	for _, stamp := range []time.Time{
+		time.Date(2025, 2, 10, 0, 0, 0, 0, time.UTC),                        // 01:00 in Oslo
+		time.Date(2025, 7, 10, 0, 0, 0, 0, time.UTC),                        // 02:00 in Oslo (summer)
+		time.Date(2025, 2, 11, 0, 0, 0, 0, time.FixedZone("UTC+9", 9*3600)), // 16:00 the day before, UTC
+		time.Date(2025, 2, 12, 0, 0, 0, 0, time.Local).UTC(),                // local midnight, carried as UTC
+	} {
+		stamp := stamp
+		sessions = append(sessions, models.StatisticsSessionRow{Date: wDay(stamp.Year(), stamp.Month(), stamp.Day()), Time: &stamp, CountsTowardGoal: true})
+	}
+
+	var earliest, latest float64 = -1, -1
+	for _, fact := range wrappedFunFacts(2025, sessions) {
+		if fact.Key == "earliest_workout" {
+			earliest = fact.Value
+		} else if fact.Key == "latest_workout" {
+			latest = fact.Value
+		}
+	}
+	if earliest != 6*60+30 || latest != 10*60+30 {
+		t.Errorf("earliest/latest = %v/%v minutes, want 06:30 and 10:30 (date-only stamps ignored)", earliest, latest)
+	}
+}
+
+func TestIsDateOnly(t *testing.T) {
+	plus9 := time.FixedZone("UTC+9", 9*3600)
+	for name, c := range map[string]struct {
+		at   time.Time
+		want bool
+	}{
+		"UTC midnight":               {time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC), true},
+		"local midnight":             {time.Date(2025, 6, 1, 0, 0, 0, 0, time.Local), true},
+		"local midnight as UTC":      {time.Date(2025, 6, 1, 0, 0, 0, 0, time.Local).UTC(), true},
+		"midnight in its own zone":   {time.Date(2025, 6, 1, 0, 0, 0, 0, plus9), true},
+		"a morning workout":          {time.Date(2025, 6, 1, 6, 30, 0, 0, time.Local), false},
+		"a minute past UTC midnight": {time.Date(2025, 6, 1, 0, 1, 0, 0, time.UTC), false},
+	} {
+		if got := isDateOnly(c.at); got != c.want {
+			t.Errorf("%s: isDateOnly(%s) = %v, want %v", name, c.at, got, c.want)
+		}
+	}
+}
+
 func TestWrappedFunFacts(t *testing.T) {
 	sessions := []models.StatisticsSessionRow{
 		wTimedSession(wDay(2025, 1, 1), 5, 30),

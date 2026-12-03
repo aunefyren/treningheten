@@ -495,7 +495,8 @@ ABS_URL=https://abs.example.com ABS_TOKEN=… go run ./scripts/mediaprobe \
 absolute `[start, end]` window **and** an `ok` flag:
 
 - **Start** is `Exercise.Time`. When it's absent, or a **date-only midnight** stamp
-  (manual past-day logs write midnight — not a real start of day), `ok = false`: we
+  (manual past-day logs write midnight — not a real start of day; `isDateOnly` counts
+  midnight in UTC, local time or the stamp's own offset), `ok = false`: we
   can't place a soundtrack within a day we have no clock time for, and a wrong
   soundtrack is worse than none, so the caller stamps the guard and stores nothing.
   Strava (`StartDate`), Hevy (`startTime`), and same-day manual logs (`now`) all carry

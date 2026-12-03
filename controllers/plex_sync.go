@@ -91,12 +91,18 @@ func resolveSessionWindow(exercise models.Exercise, fallbackSeconds int64) (star
 	return start, start.Add(window), true
 }
 
-// isDateOnly reports whether a timestamp is exactly UTC midnight — the sentinel the
-// day-date fallback uses when no clock time is known (see resolveSessionWindow). A
-// genuine 00:00:00 workout is a rare, accepted false positive.
+// isDateOnly reports whether a timestamp is a date without a clock time: exactly midnight
+// in UTC, in the server's local time, or in the offset it carries. Which midnight depends
+// on who wrote it — manual past-day logs stamp local midnight, imports UTC midnight, and a
+// client in another zone its own — and read in Oslo a UTC midnight is 01:00 or 02:00, not
+// a night workout. Used by the soundtrack window (resolveSessionWindow) and Wrapped's
+// earliest/latest workout facts. A genuine workout started at exactly 00:00:00 in one of
+// those zones is a rare, accepted false positive.
 func isDateOnly(t time.Time) bool {
-	u := t.UTC()
-	return u.Hour() == 0 && u.Minute() == 0 && u.Second() == 0 && u.Nanosecond() == 0
+	midnight := func(c time.Time) bool {
+		return c.Hour() == 0 && c.Minute() == 0 && c.Second() == 0 && c.Nanosecond() == 0
+	}
+	return midnight(t) || midnight(t.UTC()) || midnight(t.In(time.Local))
 }
 
 // sessionFallbackSeconds derives a session length from its operations when the
