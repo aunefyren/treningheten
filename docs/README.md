@@ -49,8 +49,8 @@ the rules every change follows; plans and open work live in GitHub issues, not h
   records and best efforts (stored, with the versioned stream backfill), per-type statistics
   from rollups, seasons and body weight; what counts and how units are kept apart.
 - [wrapped.md](wrapped.md) — **Wrapped**, the year in review: the endpoint, which sections
-  appear for which data (the thresholds), records/seasons/fun-fact rules and the anonymous
-  group comparison.
+  appear for which data (the thresholds), records/seasons/fun-fact rules, the anonymous
+  group comparison, the AI summary and the share image.
 - [heatmap.md](heatmap.md) — private per-user GPS activity heatmap on `/statistics`
   (Leaflet + Leaflet.heat over stored Strava `latlng` streams).
 - [admin-stats.md](admin-stats.md) — aggregate usage statistics on the admin panel

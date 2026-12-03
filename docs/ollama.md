@@ -73,3 +73,12 @@ The rendered message is cached per user keyed by a SHA-256 hash of the payload
 regenerates in the background (cancelling any in-flight request for that user), and
 `OllamaPreCacheForAllUsers` warms every user's cache (daily + on startup cron when
 enabled).
+
+## Other uses
+
+The HTTP call itself is `ollamaChat(ctx, systemPrompt, userMessage)`, with `ollamaConfigError`
+saying why Ollama can't be called. Each feature brings its own prompt, payload and cache:
+
+- **Front-page message**, above.
+- **Year in review summary** (`GET /api/auth/wrapped/ai`): one paragraph about a whole year, cached
+  per user and year, never pre-cached. See [wrapped.md](wrapped.md#ai-summary).

@@ -100,6 +100,7 @@ func newAPIHarness(t *testing.T) *apiHarness {
 	a.GET("/actions/:action_id/heatmap", APIGetActionHeatmap)
 	a.GET("/statistics/overview", APIGetStatisticsOverview)
 	a.GET("/wrapped", APIGetWrapped)
+	a.GET("/wrapped/ai", APIGetWrappedAI)
 	a.GET("/records", APIGetPersonalRecords)
 	a.GET("/records/history", APIGetPersonalRecordHistory)
 	a.GET("/activity-goal-settings", APIGetActivityGoalSettings)

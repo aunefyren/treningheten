@@ -174,6 +174,33 @@
 }
 .wr-text strong { color: var(--frost); font-weight: 600; }
 
+/* The AI summary: the one slide that is a paragraph, so it reads larger than body text. */
+.wr-summary { margin: var(--space-2) 0; min-height: 8rem; }
+.wr-summary-text {
+  max-width: 24em;
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.55;
+  color: var(--frost);
+}
+.wr-summary-text--long { font-size: 1.05rem; line-height: 1.5; }
+.wr-summary-wait { margin: 0; font-size: 1.1rem; color: var(--frost-dim); }
+.wr-twinkle { display: inline-flex; gap: 0.3rem; margin-left: 0.5rem; vertical-align: middle; }
+.wr-twinkle span {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-circle);
+  background: var(--gold);
+  animation: wr-twinkle 1.2s ease-in-out infinite;
+}
+.wr-twinkle span:nth-child(2) { animation-delay: 0.2s; }
+.wr-twinkle span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes wr-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1); }
+}
+.wr-note { margin: 0; font-size: 0.8rem; color: var(--frost-dim); }
+
 /* The year on the intro and outro: the numeral at full size. */
 .wr-year {
   margin: 0;
@@ -331,4 +358,5 @@
   .wrapped-slide.is-current .wr-star[data-level] { animation: none; }
   .wrapped .pyro.is-on { display: none; }
   .wrapped-progress-segment { transition: none; }
+  .wr-twinkle span { animation: none; opacity: 0.7; }
 }

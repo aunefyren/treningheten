@@ -427,42 +427,8 @@ func addSavedWorkoutsToPayload(payload *ollamaSeasonPayload, season models.Seaso
 	payload.ExtraWorkoutsSavedThisWeek = result.CarryEarned
 }
 
-func OllamaGenerateFrontPageMessage(ctx context.Context, userID uuid.UUID, pointInTime time.Time) (string, error) {
-	config := files.ConfigFile.Ollama
-
-	if !config.Enabled {
-		return "", errors.New("Ollama is not enabled")
-	}
-
-	if config.URL == "" {
-		return "", errors.New("Ollama URL is not configured")
-	}
-
-	if config.Model == "" {
-		return "", errors.New("Ollama model is not configured")
-	}
-
-	userPayload, err := buildOllamaPayload(userID, pointInTime)
-	if err != nil {
-		return "", errors.New("failed to build Ollama payload: " + err.Error())
-	}
-
-	hash := ollamaPayloadHash(userPayload)
-	userKey := userID.String()
-
-	ollamaCacheMu.RLock()
-	entry, found := ollamaCache[userKey]
-	ollamaCacheMu.RUnlock()
-
-	if found && entry.hash == hash {
-		logger.Log.Debug(("returning cached Ollama response"))
-		return entry.message, nil
-	}
-
-	messages := []ChatMessage{
-		{
-			Role: "system",
-			Content: `You are a fitness coach for Treningheten, a workout tracking app. You are given a JSON object of already-computed facts about one user. Every number and status in it is final: never recompute, infer, or invent anything that is not in the JSON.
+// frontPageSystemPrompt tells the model how to read buildOllamaPayload's JSON.
+const frontPageSystemPrompt = `You are a fitness coach for Treningheten, a workout tracking app. You are given a JSON object of already-computed facts about one user. Every number and status in it is final: never recompute, infer, or invent anything that is not in the JSON.
 
 READING THE DATA:
 - "workouts_logged_this_week" is the exact number of workouts the user has logged since Monday. Use it as-is; do not count anything yourself.
@@ -491,18 +457,38 @@ SAVED WORKOUTS (only in seasons that have "saved_workouts_rule"):
 - "extra_workouts_saved_this_week" above 0 means the user is beyond their goal and that many extra workouts will be saved. You may mention it as a small bonus.
 - If the user is short and has enough saved workouts to cover the gap but "using_saved_workouts_this_week" is false, you may mention that they can use their saved workouts on the front page. Never invent saved workouts that are not in the data. Call them "saved workouts", nothing else.
 
-OUTPUT: Write a short front-page greeting, 2 sentences normally, 4 maximum. Reference today's weekday and the user's progress this week, plus season standing when relevant. Friendly tone, light humor welcome. Plain text only: no markdown, no headings, no bullet points, no emojis. Reply in English.`,
-		},
-		{
-			Role:    "user",
-			Content: userPayload,
-		},
+OUTPUT: Write a short front-page greeting, 2 sentences normally, 4 maximum. Reference today's weekday and the user's progress this week, plus season standing when relevant. Friendly tone, light humor welcome. Plain text only: no markdown, no headings, no bullet points, no emojis. Reply in English.`
+
+// ollamaConfigError says why Ollama can't be called, or nil when it can.
+func ollamaConfigError() error {
+	config := files.ConfigFile.Ollama
+	if !config.Enabled {
+		return errors.New("Ollama is not enabled")
 	}
+	if config.URL == "" {
+		return errors.New("Ollama URL is not configured")
+	}
+	if config.Model == "" {
+		return errors.New("Ollama model is not configured")
+	}
+	return nil
+}
+
+// ollamaChat sends one system prompt and one user message to the configured model and returns
+// its reply, trimmed. Callers do their own caching.
+func ollamaChat(ctx context.Context, systemPrompt string, userMessage string) (string, error) {
+	if err := ollamaConfigError(); err != nil {
+		return "", err
+	}
+	config := files.ConfigFile.Ollama
 
 	reqBody := ollamaChatRequest{
-		Model:    config.Model,
-		Messages: messages,
-		Stream:   false,
+		Model: config.Model,
+		Messages: []ChatMessage{
+			{Role: "system", Content: systemPrompt},
+			{Role: "user", Content: userMessage},
+		},
+		Stream: false,
 	}
 
 	bodyBytes, err := json.Marshal(reqBody)
@@ -543,7 +529,35 @@ OUTPUT: Write a short front-page greeting, 2 sentences normally, 4 maximum. Refe
 		return "", errors.New("Ollama returned no choices")
 	}
 
-	message := strings.TrimSpace(chatResp.Choices[0].Message.Content)
+	return strings.TrimSpace(chatResp.Choices[0].Message.Content), nil
+}
+
+func OllamaGenerateFrontPageMessage(ctx context.Context, userID uuid.UUID, pointInTime time.Time) (string, error) {
+	if err := ollamaConfigError(); err != nil {
+		return "", err
+	}
+
+	userPayload, err := buildOllamaPayload(userID, pointInTime)
+	if err != nil {
+		return "", errors.New("failed to build Ollama payload: " + err.Error())
+	}
+
+	hash := ollamaPayloadHash(userPayload)
+	userKey := userID.String()
+
+	ollamaCacheMu.RLock()
+	entry, found := ollamaCache[userKey]
+	ollamaCacheMu.RUnlock()
+
+	if found && entry.hash == hash {
+		logger.Log.Debug(("returning cached Ollama response"))
+		return entry.message, nil
+	}
+
+	message, err := ollamaChat(ctx, frontPageSystemPrompt, userPayload)
+	if err != nil {
+		return "", err
+	}
 
 	ollamaCacheMu.Lock()
 	ollamaCache[userKey] = ollamaCacheEntry{hash: hash, message: message}

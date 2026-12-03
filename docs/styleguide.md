@@ -695,8 +695,14 @@ story on the front page in December and January.
   frost text on a `--night-700` edge). Fireworks are the existing `.pyro`, on the intro and outro
   only. Progress segments and fact rows are hairlines in `--night-700`. There are no cards or
   shadows.
-- **Motion:** a slide fades in on a tap, the stars light up, and the fireworks play. All of it
-  is off under `prefers-reduced-motion`.
+- **The AI summary** is the one slide that is a paragraph: `.wr-summary-text` at 1.3rem in frost
+  (1.05rem when it is long), under a `.wr-kicker`, with a small `.wr-note` saying the server's
+  AI model wrote it. While it is written, three gold dots twinkle (`.wr-twinkle`).
+- **The share image** repeats the page on a 1080×1920 canvas: the year in gold, the starfield, the
+  fact rows as hairlines, one fun fact in `--gold-pale`, all left-aligned on a 96 px margin. It
+  reads the colours and fonts from the tokens, so it changes with them.
+- **Motion:** a slide fades in on a tap, the stars light up, the fireworks play, and the summary
+  dots twinkle. All of it is off under `prefers-reduced-motion`.
 
 ### Utilities — `.u-*`
 
