@@ -318,6 +318,50 @@ There is no build step or framework — `web/js/*.js` is served through Go templ
   forced an eggshell background under the dark panel's light text (white-on-white inputs
   in the "Add exercise" modal). Use the `.trm-*` classes only.
 
+### Checking UI changes
+
+**Every change a user can see is confirmed in a headless browser before the PR**: CSS, HTML,
+frontend JS, and backend changes that alter what a page shows. Reasoning about the CSS isn't
+enough, and the Go tests don't render anything. Look at the real pages at desktop and phone
+widths, go through each state the change touches (empty, little data, lots of data, errors),
+and fix what you see. Say in the PR what you checked. The screenshots stay out of the repo.
+
+What this machine has (checked December 2026, WSL2):
+
+- **Playwright for Node** (1.62) in the npx cache (`~/.npm/_npx/<hash>/node_modules/playwright`),
+  not installed globally or in the repo. `npx playwright …` tries to fetch the newest version
+  and fails offline, so `require` the cached copy instead (the helper below does this).
+- **Chromium for Testing 149** in `~/.cache/ms-playwright/`: `chromium-1228` and
+  `chromium_headless_shell-1228`. The cached Playwright expects a newer build, so launch with
+  `executablePath` pointing at the headless shell (the helper falls back to it).
+- **Docker** (Compose v2), for the [live harness](../docker-test/README.md).
+- *Not* available: Python Playwright, a `chromium`/`google-chrome` on `PATH`, Puppeteer.
+  (Windows-side Edge exists under `/mnt/c/`, but isn't usable headless from WSL.)
+
+If none of this works on your machine, ask the maintainer for a headless browser rather than
+skipping the check.
+
+The usual loop:
+
+```bash
+cd docker-test
+./setup.sh && docker compose up -d --build && ./seed.sh   # first time; picks free ports
+./seed-wrapped.sh                                         # optional: a year of varied data
+node screenshot.js /                                      # desktop + phone, logged in as admin
+node screenshot.js --steps 14 /wrapped                    # also press → and shoot each step
+docker compose up -d --build treningheten                 # after each change: rebuild, shoot again
+```
+
+`screenshot.js` logs in with the password grant, sets the session cookie, and writes PNGs to
+`docker-test/data/screenshots/` (gitignored). Then open the PNGs and look at them. It also
+prints every browser console error, which is where a CSP violation (an inline style or handler
+that the strict policy blocked) shows up, and it exits non-zero when there is one. Other
+options: `--email` for another user, `--widths phone`, `--full` for the whole page, and
+`--motion` to keep animations (by default the page gets `prefers-reduced-motion`).
+The headless shell has no emoji font, so emoji show as □. That is expected, not a bug.
+For a click-through flow, write a short Playwright script in your scratchpad that reuses the
+same login and launch steps.
+
 ## Tests
 
 A suite is grown incrementally; run it with `go test ./...`. Coverage is concentrated

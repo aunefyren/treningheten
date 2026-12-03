@@ -159,6 +159,33 @@ each logged day's `exercise_days.date` (and its `exercises.time`) into the past 
 table. Insert one `carry_over_uses` row (`enabled` true, the admin's goal in *Saved workouts
 demo*, `date` = last Monday) for last week's choice.
 
+## Year in review scenario
+
+To look at the year in review ([`docs/wrapped.md`](../docs/wrapped.md)) with a full year of
+data, run this once on a fresh SQLite harness, after `./seed.sh` (and `./seed-saved-workouts.sh`
+first if you want the seasons slide):
+
+```
+./seed-wrapped.sh
+```
+
+It writes this year up to yesterday, plus last year, straight into the database:
+
+- the admin gets strength sessions, runs with heart rate, elevation and songs, rides in miles,
+  and swims from May;
+- Kari (`kari@test.local`) ticks days only, often the same days as the admin (the training twin);
+- Ola (`ola@test.local`) ticks the odd Friday.
+
+`/wrapped?year=2001` shows an empty year.
+
+## Screenshots
+
+`node docker-test/screenshot.js <paths>` logs in and screenshots pages of this harness at
+desktop and phone widths into `data/screenshots/`, and prints any browser console errors.
+Every UI change is checked this way before its PR. See
+[conventions → Checking UI changes](../docs/conventions.md#checking-ui-changes). The headless
+shell has no emoji font, so emoji show as □. That's expected.
+
 ## Testing the soundtrack overlay
 
 ABS only has listening history once something is played. Add a library in ABS
