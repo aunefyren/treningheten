@@ -136,7 +136,7 @@ func TestPushSubscriptionsAndDelivery(t *testing.T) {
 	debt := models.Debt{}
 	debt.ID = uuid.New()
 	for name, push := range map[string]func() error{
-		"achievements":     func() error { return PushNotificationsForAchievements(user.ID) },
+		"achievements":     func() error { return PushNotificationsForAchievements(user.ID, models.Achievement{Name: "One of us"}) },
 		"news":             PushNotificationsForNews,
 		"sunday alerts":    PushNotificationsForSundayAlerts,
 		"week lost":        func() error { return PushNotificationsForWeekLost(user.ID) },
@@ -162,7 +162,7 @@ func TestPushSubscriptionsAndDelivery(t *testing.T) {
 	files.ConfigFile.TreninghetenEnvironment = "test"
 	before := liveDeliveries.Load()
 	_ = PushNotificationsForNews()
-	_ = PushNotificationsForAchievements(user.ID)
+	_ = PushNotificationsForAchievements(user.ID, models.Achievement{Name: "One of us"})
 	_ = PushNotificationsForAccountAlert(user.ID, "Reconnect Plex.", "")
 	if liveDeliveries.Load() != before {
 		t.Error("pushes were sent in the test environment")

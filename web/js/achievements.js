@@ -1,3 +1,16 @@
+// /achievements — the user's achievements. Ones they haven't seen yet open the page as large
+// spotlight cards; below, a progress line and two grids: Earned (newest first) and Locked
+// (catalog order). Every tile opens its details in the shared dialog. A push about an
+// achievement opens /achievements?achievement=<id>: that achievement leads the spotlight if
+// it is new, otherwise its details open. Only this page marks achievements seen, by the
+// delegation ids it showed (POST auth/achievements/seen). See docs/achievements.md.
+
+var achievementState = {
+    catalog: [],     // every achievement, catalog order
+    earned: {},      // achievement id → the user's own entry (description, delegations)
+    linkedID: ""     // ?achievement=
+};
+
 function load_page(result) {
 
     if(result !== false) {
@@ -18,290 +31,292 @@ function load_page(result) {
         admin = false;
     }
 
-    var html = `
-                <div class="" id="front-page">
-                    
-                    <div class="module">
-                    
-                        <div class="text-body u-text-center">
-                            These are the achievements you can win. Most achievements are given the week after, season-based are given when the season is over.
-                        </div>
+    document.getElementById('content').innerHTML = `
+        <div class="ach-page">
+            <section class="ach-spotlight" id="ach-spotlight" aria-labelledby="ach-spotlight-title" hidden>
+                <h2 class="ach-heading" id="ach-spotlight-title"></h2>
+                <div class="ach-spotlight-cards" id="ach-spotlight-cards"></div>
+            </section>
 
-                    </div>
+            <section class="ach-progress" id="ach-progress" hidden>
+                <p class="ach-progress-text" id="ach-progress-text"></p>
+                <div class="ach-progress-track"><div class="ach-progress-fill" id="ach-progress-fill"></div></div>
+            </section>
 
-                    <div class="module">
-                        Progress:
-                        <div class="progress-bar-number u-mt-sm" id="progress-bar-number"></div>
-                        <div class="progress-bar-wrapper">
-                            <div id="progress-bar" class="progress-bar"></div>
-                        </div>
-                    </div>
+            <section class="ach-section" id="ach-earned-section" aria-labelledby="ach-earned-title" hidden>
+                <h2 class="ach-heading" id="ach-earned-title">Earned</h2>
+                <div class="ach-grid" id="ach-earned"></div>
+            </section>
 
-                    <div class="module" id="achievements-module" hidden>
-
-                        <div id="achievements-title" class="title u-mb-1">
-                            Achievements:
-                        </div>
-
-                        <div id="achievements-box" class="achievements-box">
-                        </div>
-
-                    </div>
-
-                </div>
+            <section class="ach-section" id="ach-locked-section" aria-labelledby="ach-locked-title" hidden>
+                <h2 class="ach-heading" id="ach-locked-title">Locked</h2>
+                <p class="ach-note">Most achievements are given the week after you earn them; season achievements when the season is over.</p>
+                <div class="ach-grid" id="ach-locked"></div>
+            </section>
+        </div>
     `;
-
-    document.getElementById('content').innerHTML = html;
     document.getElementById('card-header').innerHTML = 'Hall of fame.';
     clearResponse();
 
     if(result !== false) {
-
         showLoggedInMenu();
-        GetAllAchievements(user_id);
+        var linked = new URLSearchParams(window.location.search).get("achievement") || "";
+        achievementState.linkedID = /^[0-9a-f-]{36}$/i.test(linked) ? linked.toLowerCase() : "";
+        loadAchievements();
         closeNotifications("achievement");
-
     } else {
         showLoggedOutMenu();
         invalid_session();
     }
 }
 
-function GetAllAchievements(userID) {
-
+// achievementsGet is the page's GET: it parses the JSON, reports errors, and hands on.
+function achievementsGet(path, onSuccess) {
     var xhttp = new XMLHttpRequest();
     xhttp.onreadystatechange = function() {
-        if (this.readyState == 4) {
-            
-            try {
-                result = JSON.parse(this.responseText);
-            } catch(e) {
-                console.log(e +' - Response: ' + this.responseText);
-                error("Could not reach API.");
-                return;
-            }
-            
-            if(result.error) {
-
-                error(result.error);
-
-            } else {
-
-                GetUserAchievements(result.achievements, userID)
-                
-            }
-
-        } else {
-            // info("Loading week...");
+        if (this.readyState != 4) {
+            return;
         }
+        var result;
+        try {
+            result = JSON.parse(this.responseText);
+        } catch(e) {
+            console.log(e + ' - Response: ' + this.responseText);
+            error("Could not reach API.");
+            return;
+        }
+        if (result.error) {
+            error(result.error);
+            return;
+        }
+        onSuccess(result);
     };
     xhttp.withCredentials = true;
-    xhttp.open("get", api_url + "auth/achievements");
+    xhttp.open("get", api_url + path);
     xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
     xhttp.setRequestHeader("Authorization", jwt);
     xhttp.send();
-
-    return;
-
 }
 
-function GetUserAchievements(achievementArray, userID) {
+function loadAchievements() {
+    achievementsGet("auth/achievements", function(all) {
+        achievementsGet("auth/achievements?user=" + user_id, function(own) {
+            placeAchievements(all.achievements || [], own.achievements || []);
+        });
+    });
+}
 
-    var xhttp = new XMLHttpRequest();
-    xhttp.onreadystatechange = function() {
-        if (this.readyState == 4) {
-            
-            try {
-                result = JSON.parse(this.responseText);
-            } catch(e) {
-                console.log(e +' - Response: ' + this.responseText);
-                error("Could not reach API.");
-                return;
-            }
-            
-            if(result.error) {
+// ownDelegations is the user's own grants of one achievement, newest first.
+function ownDelegations(entry) {
+    return (entry.achievement_delegations || [])
+        .filter(function(d) { return d.user_id == user_id && d.enabled !== false; })
+        .sort(function(a, b) { return new Date(b.given_at) - new Date(a.given_at); });
+}
 
-                error(result.error);
+function unseenDelegations(entry) {
+    return ownDelegations(entry).filter(function(d) { return !d.seen; });
+}
 
-            } else {
+function achievementDay(value) {
+    var date = new Date(value);
+    if (isNaN(date)) {
+        return "";
+    }
+    return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
 
-                PlaceUserAchievements(result.achievements, achievementArray, userID)
-                
-            }
+function ordinal(n) {
+    var rest = n % 100;
+    if (rest >= 11 && rest <= 13) return n + "th";
+    return n + ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
+}
 
-        } else {
-            // info("Loading week...");
+function categoryColor(achievement) {
+    return "var(--" + (achievement.category_color || "grey") + ")";
+}
+
+// earnedLine says when an earned achievement was given; a stackable one earned several
+// times says which time this is.
+function earnedLine(entry) {
+    var delegations = ownDelegations(entry);
+    if (!delegations.length) {
+        return "";
+    }
+    var when = achievementDay(delegations[0].given_at);
+    if (delegations.length > 1) {
+        return "Earned " + when + ", your " + ordinal(delegations.length) + " time";
+    }
+    return "Earned " + when;
+}
+
+function placeAchievements(catalog, own) {
+    achievementState.catalog = catalog;
+    achievementState.earned = {};
+    own.forEach(function(entry) {
+        if (ownDelegations(entry).length) {
+            achievementState.earned[entry.id] = entry;
         }
-    };
-    xhttp.withCredentials = true;
-    xhttp.open("get", api_url + "auth/achievements?user=" + userID);
-    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", jwt);
-    xhttp.send();
+    });
 
-    return;
-
-}
-
-function PlaceUserAchievements(achievementArrayPersonal, achievementArray, userID) {
-
-    if(achievementArray.length > 0) {
-        document.getElementById("achievements-module").hidden = false
-    } else {
+    if (!catalog.length) {
         return;
     }
 
-    var achieved_sum = 0;
-    var achievement_sum = 0;
+    var earned = catalog
+        .filter(function(a) { return achievementState.earned[a.id]; })
+        .sort(function(a, b) {
+            return new Date(ownDelegations(achievementState.earned[b.id])[0].given_at) - new Date(ownDelegations(achievementState.earned[a.id])[0].given_at);
+        });
+    var locked = catalog.filter(function(a) { return !achievementState.earned[a.id]; });
 
-    for(var i = 0; i < achievementArray.length; i++) {
-
-        achievement_sum += 1
-
-        var achieved = false;
-        var achievedIndex = 0;
-        for(var j = 0; j < achievementArrayPersonal.length; j++) {
-            if(achievementArrayPersonal[j].id == achievementArray[i].id) {
-                achieved = true;
-                achievedIndex = j;
-                break;
-            }
-        }
-
-        var categoryColor = `var(--${achievementArray[i].category_color})`;
-        var categoryText = ""
-        if(achievementArray[i].category !== "Default") {
-            categoryText = `<div class="meta-tag u-mb-1">${achievementArray[i].category}</div>`;
-        }
-
-        var stackableHTML = ``
-        if(achievementArray[i].multiple_delegations) {
-            stackableHTML = `<div class="meta-tag u-mt-1">Stackable</div>`;
-        }
-
-        alternativeDescription = achievementArray[i].description
-        if(achieved) {
-            achieved_sum += 1
-
-            try {
-                alternativeDescription = achievementArrayPersonal[achievedIndex].description
-            } catch (error) {
-                console.log("Failed to change achievement description. Error: " + e)
-            }
-
-            // parse date object
-            try {
-                var date = new Date(Date.parse(achievementArrayPersonal[achievedIndex].last_given_at));
-                var date_string = GetDateString(date, false)
-            } catch {
-                var date_string = "Error"
-            }
-            var date_string_html = date_string
-            var class_string_html = ""
-
-            for(var j = 0; j < achievementArrayPersonal[achievedIndex].achievement_delegations.length; j++) {
-                if(!achievementArrayPersonal[achievedIndex].achievement_delegations[j].seen){
-                    class_string_html += " new-achievement"
-                    break;
-                }
-            }
-
-            var delegationSum = achievementArrayPersonal[achievedIndex].achievement_delegations.length
-            var delegationSumHTML = ``;
-
-            if(delegationSum > 1) {
-                delegationSumHTML = `
-                    <div class="achievement-delegation-sum">
-                        <b>${delegationSum}</b>
-                    </div>
-                `;
-            }
-        } else {
-            var date_string_html = "Locked";
-            var class_string_html = "transparent"
-            var delegationSumHTML = ``
-        }
-
-        var html = `
-
-        <div class="achievement unselectable" title="${achievementArray[i].description}" tabindex="1">
-
-            <div class="achievement-base ${class_string_html}">
-
-                ${delegationSumHTML}
-
-                <div class="achievement-image" data-cat-color="${categoryColor}">
-                    <img class="achievement-img achievement-img-logo" id="achievement-img-${achievementArray[i].id}" src="/assets/images/barbell.gif">
-                </div>
-
-                <div class="achievement-title">
-                    ${achievementArray[i].name}
-                </div>
-
-                <div class="achievement-date">
-                    ${date_string_html}
-                </div>
-
-            </div>
-
-            <div class="overlay">
-                <div class="text-achievement"> 
-                    ${categoryText}
-                    <div class="u-mb-2"> 
-                        ${achievementArray[i].name}
-                    </div>
-                    <div class="achievement-description" id="achievement-description-${achievementArray[i].id}"> 
-                        ${achievementArray[i].description}
-                    </div>
-                    ${stackableHTML}
-                </div>
-            </div>
-
-        </div>
-        `;
-
-        document.getElementById("achievements-box").innerHTML += html
-
-        if(achieved) {
-            var achImg = document.getElementById("achievement-img-" + achievementArray[i].id);
-            document.getElementById("achievement-description-" + achievementArray[i].id).innerHTML = alternativeDescription
-            achImg.onerror = function() { this.onerror = null; this.src = '/assets/images/barbell.gif'; };
-            achImg.src = achievementImageURL(achievementArray[i].id, true)
-        } else {
-            // Locked: only the padlock glyph, no photo. Everything about how it renders —
-            // transparent backing, sizing, the inset inside the ring — is carried by the
-            // `.transparent` class already on the tile, so only the source is set here.
-            var lockImg = document.getElementById("achievement-img-" + achievementArray[i].id);
-            lockImg.src = "/assets/lock.svg"
-        }
-
+    // New: the unseen ones, newest first, with a linked one leading.
+    var fresh = earned.filter(function(a) { return unseenDelegations(achievementState.earned[a.id]).length; });
+    var linkedIndex = fresh.findIndex(function(a) { return a.id === achievementState.linkedID; });
+    if (linkedIndex > 0) {
+        fresh.unshift(fresh.splice(linkedIndex, 1)[0]);
     }
 
-    var ach_percentage = Math.floor((achieved_sum / achievement_sum) * 100)
-    console.log(ach_percentage)
-    document.getElementById("progress-bar").style.width  = ach_percentage + "%"
-    document.getElementById("progress-bar").title  = ach_percentage + "%"
-    document.getElementById("progress-bar-number").innerHTML  = achieved_sum + "/" + achievement_sum
-    
-    if(ach_percentage > 99) {
-        setTimeout(function() {
-            document.getElementById("progress-bar").classList.add("blink")
-        }, 1500);
-        setTimeout(function() {
-            document.getElementById("progress-bar").classList.remove('blink');
-            //document.getElementById("progress-bar").style.backgroundColor  = "var(--lightgreen)"
-        }, 2500);
+    placeSpotlight(fresh);
+    placeProgress(earned.length, catalog.length);
+
+    document.getElementById("ach-earned-section").hidden = !earned.length;
+    document.getElementById("ach-earned").innerHTML = earned.map(function(a) { return achievementTileHTML(a, true); }).join("");
+    document.getElementById("ach-locked-section").hidden = !locked.length;
+    document.getElementById("ach-locked").innerHTML = locked.map(function(a) { return achievementTileHTML(a, false); }).join("");
+
+    // A linked achievement that isn't in the spotlight opens its details instead.
+    if (achievementState.linkedID && linkedIndex === -1 && catalog.some(function(a) { return a.id === achievementState.linkedID; })) {
+        openAchievement(achievementState.linkedID);
     }
 
+    markAchievementsSeen(fresh);
 }
 
+function placeSpotlight(fresh) {
+    var section = document.getElementById("ach-spotlight");
+    section.hidden = !fresh.length;
+    if (!fresh.length) {
+        return;
+    }
+    document.getElementById("ach-spotlight-title").textContent = fresh.length === 1
+        ? "New achievement"
+        : fresh.length + " new achievements";
 
+    var cards = document.getElementById("ach-spotlight-cards");
+    cards.classList.toggle("ach-spotlight-cards--solo", fresh.length === 1);
+    cards.innerHTML = fresh.map(function(achievement) {
+        var entry = achievementState.earned[achievement.id];
+        var category = achievement.category && achievement.category !== "Default"
+            ? `<span class="meta-tag">${escapeHTML(achievement.category)}</span>` : "";
+        return `
+            <article class="ach-feature" data-cat-color="${escapeHTML(categoryColor(achievement))}">
+                <div class="ach-feature-ring">
+                    <img class="ach-feature-img" src="${achievementImageURL(achievement.id, false)}" alt="" data-fallback="placeholder">
+                </div>
+                <div class="ach-feature-text">
+                    <div class="ach-feature-tags"><span class="meta-tag meta-tag--success">New</span>${category}</div>
+                    <h3 class="ach-feature-name">${escapeHTML(achievement.name)}</h3>
+                    <p class="ach-feature-desc">${escapeHTML(entry.description || achievement.description)}</p>
+                    <p class="ach-feature-when">${escapeHTML(earnedLine(entry))}</p>
+                </div>
+            </article>`;
+    }).join("");
+}
+
+function placeProgress(earnedCount, total) {
+    document.getElementById("ach-progress").hidden = false;
+    document.getElementById("ach-progress-text").innerHTML = `<b>${earnedCount}</b> of ${total} earned`;
+    var fill = document.getElementById("ach-progress-fill");
+    fill.dataset.width = String(total ? Math.round(earnedCount / total * 100) : 0);
+    applyDataStyles(fill);
+}
+
+// achievementTileHTML is one grid tile: a button that opens the achievement's details.
+function achievementTileHTML(achievement, earned) {
+    var entry = achievementState.earned[achievement.id];
+    var delegations = earned ? ownDelegations(entry) : [];
+    var isNew = earned && unseenDelegations(entry).length > 0;
+    var image = earned
+        ? `<img class="ach-tile-img" src="${achievementImageURL(achievement.id, true)}" alt="" data-fallback="placeholder">`
+        : `<img class="ach-tile-img ach-tile-img--lock" src="/assets/lock.svg" alt="">`;
+    var when = earned ? achievementDay(delegations[0].given_at) : "Locked";
+    var count = delegations.length > 1 ? `<span class="ach-tile-count" aria-label="earned ${delegations.length} times">×${delegations.length}</span>` : "";
+    var label = achievement.name + (earned ? ", earned " + when : ", locked") + (isNew ? ", new" : "") + ". Show details";
+
+    return `
+        <button type="button" class="ach-tile${earned ? "" : " is-locked"}${isNew ? " is-new" : ""}" data-action="openAchievement" data-achievement-id="${achievement.id}" data-cat-color="${escapeHTML(categoryColor(achievement))}" aria-label="${escapeHTML(label)}">
+            <span class="ach-tile-ring">${image}${count}</span>
+            <span class="ach-tile-name">${escapeHTML(achievement.name)}</span>
+            <span class="ach-tile-when">${isNew ? `<span class="meta-tag meta-tag--success">New</span>` : escapeHTML(when)}</span>
+        </button>`;
+}
+
+// openAchievement shows one achievement's details in the shared dialog.
+function openAchievement(achievementID) {
+    var achievement = achievementState.catalog.find(function(a) { return a.id === achievementID; });
+    if (!achievement) {
+        return;
+    }
+    var entry = achievementState.earned[achievement.id];
+    var earned = !!entry;
+    var description = earned ? (entry.description || achievement.description) : achievement.description;
+    if (!earned && (achievement.hidden_description || description === "Hidden")) {
+        description = "Hidden until you earn it.";
+    }
+
+    var status;
+    if (earned) {
+        var delegations = ownDelegations(entry);
+        status = delegations.length > 1
+            ? "Earned " + delegations.length + " times, most recently " + achievementDay(delegations[0].given_at) + "."
+            : "Earned " + achievementDay(delegations[0].given_at) + ".";
+    } else {
+        status = "Not earned yet.";
+    }
+    var stackable = achievement.multiple_delegations ? `<p class="ach-detail-note">Can be earned more than once.</p>` : "";
+    var image = earned
+        ? `<img class="ach-feature-img" src="${achievementImageURL(achievement.id, false)}" alt="" data-fallback="placeholder">`
+        : `<img class="ach-feature-img ach-tile-img--lock" src="/assets/lock.svg" alt="">`;
+
+    TRModal.open({
+        eyebrow: achievement.category && achievement.category !== "Default" ? achievement.category : "Achievement",
+        title: achievement.name,
+        body: `
+            <div class="ach-detail" data-cat-color="${escapeHTML(categoryColor(achievement))}">
+                <div class="ach-feature-ring ach-detail-ring${earned ? "" : " is-locked"}">${image}</div>
+                <p class="ach-detail-desc">${escapeHTML(description)}</p>
+                <p class="ach-detail-status">${escapeHTML(status)}</p>
+                ${stackable}
+            </div>`
+    });
+}
+
+// markAchievementsSeen tells the server which new achievements the page has shown. They keep
+// their New look until the page is reloaded.
+function markAchievementsSeen(fresh) {
+    var ids = [];
+    fresh.forEach(function(achievement) {
+        unseenDelegations(achievementState.earned[achievement.id]).forEach(function(d) { ids.push(d.id); });
+    });
+    if (!ids.length) {
+        return;
+    }
+    var xhttp = new XMLHttpRequest();
+    xhttp.withCredentials = true;
+    xhttp.open("post", api_url + "auth/achievements/seen");
+    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send(JSON.stringify({ delegation_ids: ids }));
+}
 
 // Page bootstrap (formerly an inline <script> in web/html/achievements.html).
 var groups;
 var jwt;
 
 document.addEventListener('DOMContentLoaded', function() {
+    on_action(document.body, {
+        openAchievement: function(element) { openAchievement(element.dataset.achievementId); }
+    });
     info('Loading...');
     showLoggedOutMenu();
     jwt = get_cookie('treningheten');

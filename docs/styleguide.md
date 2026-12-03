@@ -501,6 +501,19 @@ workouts" as `.btn--ghost.btn--sm` in a `.btn-group`, and a `.week-actions-hint`
 `--mediumblue`, `0.85rem`) saying what using saved workouts would do. The block hides when none
 of it shows.
 
+### Achievements
+
+`/achievements` (`components.css`, the `.ach-*` rules; behaviour in
+[achievements.md](achievements.md)). Its one bold element is the **spotlight**
+(`.ach-feature`): a white card with a `--cat-color` left bar, the image large in a thick
+category ring, the name in the display font, and a single halo from the ring on arrival
+(`ach-ring-in` + `ach-halo`, off under reduced motion). The rest stays quiet: sentence-case
+`h2.ach-heading`s, a thin progress track, and **tiles** (`.ach-tile`) that are buttons on the
+inset convention with a small ring. A new tile is white with a `--success` border and a New
+`.meta-tag--success`; a locked one is transparent with a faded ring and padlock, so earned
+reads first. A stackable earned again gets a `×N` pill on its ring. Details open in the
+`.trm` dialog, never a hover overlay. The older `.achievement-*` tiles remain on `/users`.
+
 ### Chips & tags
 
 Container `.tag-list` (read-only) or `.tag-selector` (editable); items are `.tag-chip`.

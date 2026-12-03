@@ -371,6 +371,7 @@ func initRouter(configFile models.ConfigStruct) *gin.Engine {
 			auth.POST("/debts/:debt_id/received", controllers.APISetPrizeReceived)
 
 			auth.GET("/achievements", controllers.APIGetAchievements)
+			auth.POST("/achievements/seen", controllers.APISetAchievementsSeen)
 
 			auth.POST("/notifications/subscribe", controllers.APISubscribeToNotification)
 			auth.POST("/notifications/subscription", controllers.APIGetSubscriptionForEndpoint)

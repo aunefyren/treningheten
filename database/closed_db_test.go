@@ -18,6 +18,7 @@ var shortCircuitOnEmptyInput = map[string]bool{
 	"GetUsersByIDs":                                  true,
 	"GetValidExercisesForUserIDsBetweenDates":        true,
 	"ReplaceMediaPlaybackForExerciseProvider":        true,
+	"SetAchievementDelegationsSeenForUser":           true,
 }
 
 // With the database gone, every exported data-access function must report the failure

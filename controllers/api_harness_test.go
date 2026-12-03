@@ -154,6 +154,7 @@ func newAPIHarness(t *testing.T) *apiHarness {
 	a.GET("/debts", APIGetDebtOverview)
 	a.POST("/debts/:debt_id/received", APISetPrizeReceived)
 	a.GET("/achievements", APIGetAchievements)
+	a.POST("/achievements/seen", APISetAchievementsSeen)
 	a.POST("/notifications/subscribe", APISubscribeToNotification)
 	a.POST("/notifications/subscription", APIGetSubscriptionForEndpoint)
 	a.POST("/notifications/subscription/update", APIUpdateSubscriptionForEndpoint)

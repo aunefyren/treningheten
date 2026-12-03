@@ -206,17 +206,25 @@ func DisableAchievementDelegationByID(delegationID uuid.UUID) (bool, error) {
 	return record.RowsAffected == 1, nil
 }
 
-func SetAchievementsToSeenForUser(userID uuid.UUID) (updates int64, err error) {
-	var achievementStruct models.AchievementDelegation
-	err = nil
-	updates = 0
-
-	achievementRecord := Instance.Model(achievementStruct).Where("achievement_delegations.enabled = ?", true).Where("achievement_delegations.user_id = ?", userID).Where("achievement_delegations.seen = ?", false).Update("seen", true)
-	if achievementRecord.Error != nil {
-		return updates, achievementRecord.Error
+// SetAchievementDelegationsSeenForUser marks the given delegations seen, only those that
+// belong to the user. It takes the ids /achievements actually showed, so an achievement
+// granted while the page was open stays new. Returns how many rows changed.
+func SetAchievementDelegationsSeenForUser(userID uuid.UUID, delegationIDs []uuid.UUID) (updates int64, err error) {
+	if len(delegationIDs) == 0 {
+		return 0, nil
 	}
 
-	return achievementRecord.RowsAffected, err
+	record := Instance.Model(&models.AchievementDelegation{}).
+		Where("achievement_delegations.enabled = ?", true).
+		Where("achievement_delegations.user_id = ?", userID).
+		Where("achievement_delegations.seen = ?", false).
+		Where("achievement_delegations.id IN ?", delegationIDs).
+		Update("seen", true)
+	if record.Error != nil {
+		return 0, record.Error
+	}
+
+	return record.RowsAffected, nil
 }
 
 func VerifyIfAchievedByUser(achievementID uuid.UUID, userID uuid.UUID) (bool, error) {

@@ -203,7 +203,12 @@ self.addEventListener('push', function(event) {
         let action;
 
         if(jsonData.category == "achievement") {
+            // additional_data is the achievement's id: the page opens on it. Only a UUID is
+            // put in the URL.
             url = "/achievements"
+            if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jsonData.additional_data || "")) {
+                url += "?achievement=" + jsonData.additional_data
+            }
             action = "Check out"
         } else if(jsonData.category == "news") {
             url = "/news"

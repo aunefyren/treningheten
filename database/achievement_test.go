@@ -196,29 +196,39 @@ func TestAchievementDelegations(t *testing.T) {
 	}
 }
 
-func TestSetAchievementsToSeenForUser(t *testing.T) {
+func TestSetAchievementDelegationsSeenForUser(t *testing.T) {
 	newTestDB(t)
 
 	user := makeTestUser(t, "seen@example.com", nil)
+	other := makeTestUser(t, "other-seen@example.com", nil)
 	ach := makeAchievement(t, "SeenAch", "cat", 1, true)
 
-	makeDelegation(t, user.ID, ach.ID, false)
-	makeDelegation(t, user.ID, ach.ID, false)
+	first := makeDelegation(t, user.ID, ach.ID, false)
+	second := makeDelegation(t, user.ID, ach.ID, false)
+	notShown := makeDelegation(t, user.ID, ach.ID, false)
+	someoneElses := makeDelegation(t, other.ID, ach.ID, false)
 
-	updates, err := SetAchievementsToSeenForUser(user.ID)
+	// Only the listed delegations of this user change: not one the page didn't show, and
+	// not another user's even when its id is passed.
+	updates, err := SetAchievementDelegationsSeenForUser(user.ID, []uuid.UUID{first.ID, second.ID, someoneElses.ID})
 	if err != nil {
-		t.Fatalf("SetAchievementsToSeenForUser returned error: %v", err)
+		t.Fatalf("SetAchievementDelegationsSeenForUser returned error: %v", err)
 	}
 	if updates != 2 {
 		t.Errorf("first run: marked %d seen, want 2", updates)
 	}
-
-	// Running again marks nothing (all already seen).
-	updates, err = SetAchievementsToSeenForUser(user.ID)
-	if err != nil {
-		t.Fatalf("SetAchievementsToSeenForUser (second) returned error: %v", err)
+	var unseen int64
+	Instance.Model(&models.AchievementDelegation{}).Where("seen = ?", false).Where("id IN ?", []uuid.UUID{notShown.ID, someoneElses.ID}).Count(&unseen)
+	if unseen != 2 {
+		t.Errorf("unshown and other user's delegations: %d still unseen, want 2", unseen)
 	}
-	if updates != 0 {
-		t.Errorf("second run: marked %d seen, want 0", updates)
+
+	// Running again marks nothing (already seen), and an empty list is a no-op.
+	updates, err = SetAchievementDelegationsSeenForUser(user.ID, []uuid.UUID{first.ID, second.ID})
+	if err != nil || updates != 0 {
+		t.Errorf("second run: updates %d, err %v; want 0, nil", updates, err)
+	}
+	if updates, err = SetAchievementDelegationsSeenForUser(user.ID, nil); err != nil || updates != 0 {
+		t.Errorf("empty list: updates %d, err %v; want 0, nil", updates, err)
 	}
 }

@@ -7,7 +7,7 @@ push and opens its page on click.
 
 | Category | Sent for | Opens | `additional_data` |
 |---|---|---|---|
-| `achievement` | a new achievement | `/achievements` | — |
+| `achievement` | a new achievement, named in the text | `/achievements?achievement=…` | the achievement id ([achievements.md](achievements.md#notifications)) |
 | `news` | a news post | `/news` | — |
 | `alert` | Sunday reminders, a lost week | `/` | — |
 | `debt` | a wheel to spin, a spin to check, a win | `/wheel?debt_id=…` | the debt id |

@@ -62,6 +62,8 @@ the rules every change follows; plans and open work live in GitHub issues, not h
   reconciliation behind it and the Monday job (debts, the wheel, debt achievements).
 - [invites.md](invites.md) — invite codes and `/register?invite=` links (admin "Copy link",
   the startup `--generateinvite` link).
+- [achievements.md](achievements.md) — the `/achievements` page: the spotlight for new
+  achievements, the Earned/Locked grids, what counts as seen, and the push that opens one.
 - [push-notifications.md](push-notifications.md) — web push categories, what each opens, and
   how pages close the notifications they answer.
 - [image-serving.md](image-serving.md) — how profile/achievement images are served (raw

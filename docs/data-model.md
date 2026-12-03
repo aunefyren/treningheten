@@ -215,7 +215,8 @@ Strava and media features read.
   account link and the per-session listening timeline. Credentials are `json:"-"` and
   encrypted at rest. Full design in [media.md](media.md).
 - **Achievement** / **AchievementDelegation** (`models/achievement.go`) — the
-  achievement catalog and the award of one to a user (`GivenAt`, `Seen`). A revoked award
+  achievement catalog and the award of one to a user (`GivenAt`, `Seen` — set only when
+  `/achievements` has shown it, see [achievements.md](achievements.md#what-counts-as-seen)). A revoked award
   (a debt achievement whose debt the week reconciliation removed) is switched off
   (`Enabled = false`), not deleted.
 - **Subscription** (`models/notification.go`) — a Web Push subscription plus its

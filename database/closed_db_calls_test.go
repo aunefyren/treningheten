@@ -265,7 +265,7 @@ var closedDBCalls = []struct {
 	{"SeedActions", false, func() error { SeedActions(); return nil }},
 	{"SeedHevyActions", false, func() error { SeedHevyActions(); return nil }},
 	{"SeedOAuthClients", false, func() error { SeedOAuthClients(); return nil }},
-	{"SetAchievementsToSeenForUser", true, func() error { _, err := SetAchievementsToSeenForUser(uuid.UUID{}); return err }},
+	{"SetAchievementDelegationsSeenForUser", true, func() error { _, err := SetAchievementDelegationsSeenForUser(uuid.UUID{}, nil); return err }},
 	{"SetDebtWinnerIfUnchanged", true, func() error { err := SetDebtWinnerIfUnchanged(uuid.UUID{}, &uuid.UUID{}, &uuid.UUID{}); return err }},
 	{"SetExerciseCountsTowardGoal", true, func() error { err := SetExerciseCountsTowardGoal(uuid.UUID{}, false); return err }},
 	{"SetExerciseIsOn", true, func() error { err := SetExerciseIsOn(uuid.UUID{}, false); return err }},
