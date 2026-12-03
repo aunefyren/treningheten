@@ -154,16 +154,21 @@ type WrappedSeasons struct {
 	SpinsWon       int      `json:"spins_won" jsonschema:"wheel spins the user was drawn as winner of"`
 }
 
+// WrappedAchievements counts every time an achievement was given (Count) but lists each
+// achievement once (Items, Unique of them): stackable ones are given again and again.
 type WrappedAchievements struct {
-	Count int                  `json:"count"`
-	Items []WrappedAchievement `json:"items"`
+	Count  int                  `json:"count"`
+	Unique int                  `json:"unique"`
+	Items  []WrappedAchievement `json:"items"`
 }
 
+// WrappedAchievement is one achievement given Times times during the year, first at GivenAt.
 type WrappedAchievement struct {
 	ID            uuid.UUID `json:"id"`
 	Name          string    `json:"name"`
 	Category      string    `json:"category"`
 	CategoryColor string    `json:"category_color"`
+	Times         int       `json:"times"`
 	GivenAt       time.Time `json:"given_at"`
 }
 

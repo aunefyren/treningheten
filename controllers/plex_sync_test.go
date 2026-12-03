@@ -307,9 +307,9 @@ func TestResolveSessionWindow(t *testing.T) {
 	}
 }
 
-// TestBuildPlexPlaybackArtworkFallback: history rarely carries a track's own thumb, so the
-// cover falls back to the album's, then the artist's; the artist image is kept apart for
-// the "top artist" tile.
+// TestBuildPlexPlaybackArtworkFallback: a track takes its album's cover first (history can
+// name a track thumb the server doesn't have), then its own, then the artist's. The artist
+// image is kept apart for the "top artist" tile.
 func TestBuildPlexPlaybackArtworkFallback(t *testing.T) {
 	start := time.Date(2026, 6, 27, 10, 0, 0, 0, time.UTC)
 	end := start.Add(time.Hour)
@@ -320,10 +320,12 @@ func TestBuildPlexPlaybackArtworkFallback(t *testing.T) {
 		{RatingKey: "2", Title: "Album Thumb", GrandparentTitle: "A", Type: "track", ViewedAt: at(20), ParentThumb: "/library/metadata/10/thumb/1", GrandparentThumb: "/library/metadata/100/thumb/1"},
 		{RatingKey: "3", Title: "Artist Thumb", GrandparentTitle: "A", Type: "track", ViewedAt: at(30), GrandparentThumb: "/library/metadata/100/thumb/1"},
 		{RatingKey: "4", Title: "No Thumb", Type: "track", ViewedAt: at(40)},
+		{RatingKey: "5", Title: "Track Only", GrandparentTitle: "A", Type: "track", ViewedAt: at(45), Thumb: "/library/metadata/5/thumb/1"},
 	}
 
 	want := map[string][2]string{
-		"Own Thumb":    {"/library/metadata/1/thumb/1", "/library/metadata/100/thumb/1"},
+		"Own Thumb":    {"/library/metadata/10/thumb/1", "/library/metadata/100/thumb/1"},
+		"Track Only":   {"/library/metadata/5/thumb/1", ""},
 		"Album Thumb":  {"/library/metadata/10/thumb/1", "/library/metadata/100/thumb/1"},
 		"Artist Thumb": {"/library/metadata/100/thumb/1", "/library/metadata/100/thumb/1"},
 		"No Thumb":     {"", ""},

@@ -48,7 +48,7 @@ func TestBuildWrappedAIPayload(t *testing.T) {
 			Hardest:        &models.WrappedHardest{ActionName: "Run", Date: wDay(2025, 4, 11), DurationSeconds: 7260, AvgHeartrate: 150},
 		},
 		Seasons:      &models.WrappedSeasons{Seasons: []string{"Spring"}, WeeksJudged: 8, WeeksMet: 7, PercentMet: 88, BestStreak: 5},
-		Achievements: &models.WrappedAchievements{Count: 1, Items: []models.WrappedAchievement{{Name: "One of us"}}},
+		Achievements: &models.WrappedAchievements{Count: 4, Unique: 2, Items: []models.WrappedAchievement{{Name: "Joker", Times: 3}, {Name: "One of us", Times: 1}}},
 		Soundtrack:   &models.ActionMediaStatistics{ListeningTime: 3000, SpokenTime: 600, TopArtist: &models.MediaCountItem{Title: "Aurora", Count: 84}, TopTrack: &models.MediaCountItem{Title: "Runaway", Artist: "Aurora"}},
 		FunFacts: []models.WrappedFunFact{
 			{Key: "earliest_workout", Value: 428, Date: &early},
@@ -82,7 +82,7 @@ func TestBuildWrappedAIPayload(t *testing.T) {
 		"You climbed 1234.6 m in total.",
 		"Your hardest workout was Run on 11 April: 2 h 1 min at 150 bpm on average.",
 		"In the seasons you were in (Spring), you reached the weekly goal in 7 of 8 weeks (88%), with a longest streak of 5 weeks in one season.",
-		`You earned 1 achievement: "One of us".`,
+		`You earned 4 achievements (2 different): "Joker" (3 times) and "One of us".`,
 		"You listened to 60 minutes of music and audio while working out; your top artist was Aurora, with 84 plays, and your top song Runaway by Aurora.",
 		"Your earliest workout started at 07:08, on 17 March.",
 		"You are a Tuesday person: 40% of your workouts were on a Tuesday.",

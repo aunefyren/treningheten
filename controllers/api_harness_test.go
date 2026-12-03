@@ -191,6 +191,8 @@ func newAPIHarness(t *testing.T) *apiHarness {
 	admin.GET("/prizes", APIGetPrizes)
 	admin.POST("/prizes", APIRegisterPrize)
 	admin.POST("/notifications/push/all-devices", APIPushNotificationToAllDevicesForUser)
+	admin.GET("/notifications/seasons", APIGetNotificationSeasons)
+	admin.POST("/notifications/push/seasons", APIPushNotificationToSeasons)
 	admin.POST("/strava/sync-activities-for-users", APISyncStravaActivitiesForUsers)
 	admin.POST("/media/sync-for-users", APISyncMediaForUsers)
 

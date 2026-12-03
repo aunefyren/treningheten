@@ -427,6 +427,8 @@ func initRouter(configFile models.ConfigStruct) *gin.Engine {
 			admin.POST("/prizes", controllers.APIRegisterPrize)
 
 			admin.POST("/notifications/push/all-devices", controllers.APIPushNotificationToAllDevicesForUser)
+			admin.GET("/notifications/seasons", controllers.APIGetNotificationSeasons)
+			admin.POST("/notifications/push/seasons", controllers.APIPushNotificationToSeasons)
 
 			admin.POST("/strava/sync-activities-for-users", controllers.APISyncStravaActivitiesForUsers)
 

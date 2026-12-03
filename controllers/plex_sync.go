@@ -129,6 +129,14 @@ func sessionFallbackSeconds(exercise models.Exercise) int64 {
 	return setSeconds
 }
 
+// plexPlaybackArtwork picks the cover for a history track: its album's (or podcast show's)
+// cover first, then its own thumb, then the artist's image. Not its own thumb first: history
+// can name a track thumb the server doesn't have (the track has no art of its own and
+// inherits the album's), and fetching it 404s, leaving a blank tile.
+func plexPlaybackArtwork(item models.PlexHistoryMetadata) string {
+	return firstNonEmpty(item.ParentThumb, item.Thumb, item.GrandparentThumb)
+}
+
 // buildPlexPlaybackForWindow maps Plex history items into provider-neutral play
 // events (audio only — TV/movie plays are watching, not listening) and defers the
 // window matching + EndedAt clamp to the shared playbackForWindow. The sections map
@@ -170,9 +178,7 @@ func buildPlexPlaybackForWindow(items []models.PlexHistoryMetadata, sections map
 			providerGUID:     item.Guid,
 			// Raw PMS-relative thumb paths; the read layer rewrites them to the
 			// authenticated artwork proxy (a thumb needs the server token to fetch).
-			// History rarely carries a track's own thumb, so fall back to the album's
-			// cover, then the artist's image.
-			artworkURL:       firstNonEmpty(item.Thumb, item.ParentThumb, item.GrandparentThumb),
+			artworkURL:       plexPlaybackArtwork(item),
 			artistArtworkURL: item.GrandparentThumb,
 			startedAt:        startedAt,
 			coverageEnd:      coverageEnd,

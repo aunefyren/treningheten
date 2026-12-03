@@ -14,6 +14,13 @@
 //   --motion               keep animations (by default the page gets prefers-reduced-motion,
 //                          so nothing is caught mid-animation)
 //   --base URL             another server (default the harness app, $TT_BASE)
+//   --select SEL=VALUE     pick VALUE in the <select> SEL before shooting (repeatable)
+//   --check SEL            tick the checkbox SEL before shooting (repeatable); the actions run
+//                          in the order given, after the page has loaded
+//   --element SEL          shoot only that element (scrolled into view), not the viewport
+//
+//   ./docker-test/screenshot.sh --select '#push-target=seasons' --check '#push-seasons input' \
+//       --element '#push-module' /admin
 //
 // Exits non-zero when a page logged a console error.
 
@@ -30,6 +37,7 @@ const WIDTHS = {
 function parseArgs(argv) {
     const options = {
         paths: [], steps: 0, key: "ArrowRight", widths: ["desktop", "phone"], motion: false, full: false,
+        actions: [], element: null,
         base: process.env.TT_BASE || "http://treningheten:8080",
         email: process.env.TT_EMAIL || "admin@test.local",
         password: process.env.TT_PASSWORD || "Password123"
@@ -45,6 +53,12 @@ function parseArgs(argv) {
         else if (arg === "--widths") options.widths = value().split(",");
         else if (arg === "--motion") options.motion = true;
         else if (arg === "--full") options.full = true;
+        else if (arg === "--select") {
+            const [selector, choice] = value().split(/=(?=[^=]*$)/);
+            options.actions.push({ kind: "select", selector, choice });
+        }
+        else if (arg === "--check") options.actions.push({ kind: "check", selector: value() });
+        else if (arg === "--element") options.element = value();
         else if (arg.startsWith("--")) throw new Error("unknown option " + arg);
         else options.paths.push(arg);
     }
@@ -93,13 +107,24 @@ async function main() {
             errors.length = 0;
             await page.goto(options.base + pagePath, { waitUntil: "networkidle" });
             await page.waitForTimeout(500);
+            for (const action of options.actions) {
+                if (action.kind === "select") await page.selectOption(action.selector, action.choice);
+                // .first(): a selector may match a list (the first checkbox of a group).
+                else await page.locator(action.selector).first().check();
+                await page.waitForLoadState("networkidle");
+                await page.waitForTimeout(300);
+            }
+            const shoot = async (file) => {
+                if (options.element) await page.locator(options.element).screenshot({ path: path.join(OUT, file) });
+                else await page.screenshot({ path: path.join(OUT, file), fullPage: options.full });
+            };
             const shots = [fileName(pagePath, width, options.steps ? 0 : null)];
-            await page.screenshot({ path: path.join(OUT, shots[0]), fullPage: options.full });
+            await shoot(shots[0]);
             for (let step = 1; step <= options.steps; step++) {
                 await page.keyboard.press(options.key);
                 await page.waitForTimeout(options.motion ? 1200 : 250);
                 shots.push(fileName(pagePath, width, step));
-                await page.screenshot({ path: path.join(OUT, shots[shots.length - 1]), fullPage: options.full });
+                await shoot(shots[shots.length - 1]);
             }
             console.log(`${width} ${pagePath}: ${shots.join(", ")}`);
             for (const error of errors) {

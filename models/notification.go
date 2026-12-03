@@ -67,6 +67,32 @@ type NotificationCreationRequest struct {
 	Category       string    `json:"category" sanitize:"trim"`
 }
 
+// SeasonNotificationRequest pushes one notification to everyone who joined any of the seasons
+// (docs/push-notifications.md#sending-to-season-participants).
+type SeasonNotificationRequest struct {
+	SeasonIDs      []uuid.UUID `json:"season_ids"`
+	Title          string      `json:"title" sanitize:"trim"`
+	Body           string      `json:"body" sanitize:"trim"`
+	AdditionalData *string     `json:"additional_data" sanitize:"trim"`
+	Category       string      `json:"category" sanitize:"trim"`
+}
+
+// SeasonParticipant is one user's place in one season: a goal that isn't deleted, whether
+// or not the user later left (a disabled goal).
+type SeasonParticipant struct {
+	SeasonID uuid.UUID `json:"season_id"`
+	UserID   uuid.UUID `json:"user_id"`
+}
+
+// NotificationSeason is a season in the admin push form, with who joined it.
+type NotificationSeason struct {
+	ID      uuid.UUID   `json:"id"`
+	Name    string      `json:"name"`
+	Start   time.Time   `json:"start"`
+	End     time.Time   `json:"end"`
+	UserIDs []uuid.UUID `json:"user_ids"`
+}
+
 type SubscriptionGetRequest struct {
 	Endpoint string `json:"endpoint" sanitize:"trim"`
 }

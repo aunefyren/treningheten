@@ -173,7 +173,7 @@ first if you want the seasons slide):
 It writes this year up to yesterday, plus last year, straight into the database:
 
 - the admin gets strength sessions, runs with heart rate, elevation and songs, rides in miles,
-  and swims from May;
+  and swims from May, and 40 achievements, many of them repeats;
 - Kari (`kari@test.local`) ticks days only, often the same days as the admin (the training twin);
 - Ola (`ola@test.local`) ticks the odd Friday.
 
@@ -184,6 +184,8 @@ It writes this year up to yesterday, plus last year, straight into the database:
 ```
 ./screenshot.sh /wrapped /statistics      # desktop + phone, logged in as the admin
 ./screenshot.sh --steps 14 /wrapped       # also press → and shoot each step
+./screenshot.sh --select '#push-target=seasons' --check '#push-seasons input' \
+    --element '#push-module' /admin       # change the form first, shoot one element
 ```
 
 This is the harness's headless browser and the one used for checking every UI change before

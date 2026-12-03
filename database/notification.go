@@ -8,6 +8,38 @@ import (
 	"github.com/google/uuid"
 )
 
+// GetSeasonParticipants lists who joined which season: every goal that isn't deleted, left
+// ones (disabled) included, of enabled users in enabled seasons.
+func GetSeasonParticipants() ([]models.SeasonParticipant, error) {
+	participants := []models.SeasonParticipant{}
+	record := Instance.
+		Model(&models.Goal{}).
+		Distinct("goals.season_id", "goals.user_id").
+		Joins("JOIN users ON users.id = goals.user_id AND users.deleted_at IS NULL").
+		Joins("JOIN seasons ON seasons.id = goals.season_id AND seasons.deleted_at IS NULL").
+		Where("users.enabled = ?", true).
+		Where("seasons.enabled = ?", true).
+		Scan(&participants)
+	if record.Error != nil {
+		return []models.SeasonParticipant{}, record.Error
+	}
+	return participants, nil
+}
+
+// GetUserIDsWithSubscriptions lists the users with at least one enabled push subscription.
+func GetUserIDsWithSubscriptions() ([]uuid.UUID, error) {
+	userIDs := []uuid.UUID{}
+	record := Instance.
+		Model(&models.Subscription{}).
+		Distinct("subscriptions.user_id").
+		Where("subscriptions.enabled = ?", true).
+		Find(&userIDs)
+	if record.Error != nil {
+		return []uuid.UUID{}, record.Error
+	}
+	return userIDs, nil
+}
+
 // Create new subscription for a user
 func CreateSubscriptionInDB(subscription models.Subscription) (uuid.UUID, error) {
 	record := Instance.Create(&subscription)

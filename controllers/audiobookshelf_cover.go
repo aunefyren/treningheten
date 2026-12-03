@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -117,6 +118,8 @@ func streamProxiedImage(context *gin.Context, resp *http.Response) {
 		contentType = "image/jpeg"
 	}
 	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(strings.ToLower(contentType), "image/") {
+		// Say what the server answered: the browser only ever sees this 404.
+		logger.Log.Info(fmt.Sprintf("Media server answered an artwork request with %d (%s).", resp.StatusCode, contentType))
 		context.JSON(http.StatusNotFound, gin.H{"error": "Artwork not found."})
 		context.Abort()
 		return

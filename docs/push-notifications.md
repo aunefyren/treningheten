@@ -12,12 +12,33 @@ push and opens its page on click.
 | `alert` | Sunday reminders, a lost week | `/` | — |
 | `debt` | a wheel to spin, a spin to check, a win | `/wheel?debt_id=…` | the debt id |
 | `account` | a broken integration ([integration-health.md](integration-health.md)) | `/account` | — |
+| `wrapped` | an admin push announcing the year in review ([wrapped.md](wrapped.md)) | `/wrapped` | — |
 
 Each notification is tagged by kind (`notificationTag` in the service worker): `debt-<debt
 id>` for a debt, otherwise the category. A new push replaces an older one of the same kind
 (a second spin check for the same debt, a lost week over that week's Sunday reminder) but
 leaves other kinds alone, so Monday's wheel spin no longer wipes out an unread Sunday
 reminder.
+
+## Admin pushes
+
+`/admin` → Push notification sends a notification by hand, with a title, a body and what it
+opens (Front page, News, Achievements, Account or Wrapped). It goes to every enabled device of
+each recipient, whatever categories the device opted into: an admin push is sent on purpose.
+
+### Sending to season participants
+
+"Send to" picks the recipients: **One user** (`POST /api/admin/notifications/push/all-devices`)
+or **Season participants** (`POST /api/admin/notifications/push/seasons` with `season_ids`).
+A participant is anyone with a goal in the season that isn't deleted, **including people who
+left** (leaving only disables the goal), as long as the user and the season are enabled
+(`GetSeasonParticipants`). Someone in several of the ticked seasons gets it once.
+
+The form loads `GET /api/admin/notifications/seasons` when switched to seasons: the seasons,
+newest first, each with the IDs of who joined it, plus which of those people have a device
+subscribed. From those it counts the reach of the ticked seasons ("12 people, 9 with
+notifications on") before anything is sent, and the send asks for a confirm. The reply says
+how many people were reached on how many devices.
 
 ## Delivery: urgency, TTL and logging
 
@@ -48,7 +69,8 @@ the installed PWA too):
 
 - `/achievements` closes `achievement` notifications;
 - `/news` closes `news`;
-- `/wheel?debt_id=…` closes the `debt` notification **for that debt** only.
+- `/wheel?debt_id=…` closes the `debt` notification **for that debt** only;
+- `/wrapped` closes `wrapped` once the story has loaded.
 
 `account` notifications are deliberately left until the connection is fixed, and `alert`
 ones are reminders with no page to "see". A notification shown before the service worker

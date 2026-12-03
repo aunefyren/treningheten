@@ -546,22 +546,39 @@ func wrappedSeasons(seasons []wrappedSeasonInput, start time.Time, end time.Time
 	return chapter
 }
 
-// wrappedAchievements lists the achievements given during the year, oldest first.
+// wrappedAchievements lists each achievement given during the year once, with how many times
+// it was given: the most given first, then the earliest first.
 func wrappedAchievements(delegations []models.AchievementDelegation, achievements map[uuid.UUID]models.Achievement, start time.Time, end time.Time) *models.WrappedAchievements {
 	items := []models.WrappedAchievement{}
+	index := map[uuid.UUID]int{}
+	count := 0
 	for _, delegation := range delegations {
 		achievement, found := achievements[delegation.AchievementID]
 		if !found || !inDays(delegation.GivenAt, start, end) {
 			continue
 		}
+		count++
+		if i, seen := index[achievement.ID]; seen {
+			items[i].Times++
+			if delegation.GivenAt.Before(items[i].GivenAt) {
+				items[i].GivenAt = delegation.GivenAt
+			}
+			continue
+		}
+		index[achievement.ID] = len(items)
 		items = append(items, models.WrappedAchievement{ID: achievement.ID, Name: achievement.Name, Category: achievement.Category,
-			CategoryColor: achievement.CategoryColor, GivenAt: delegation.GivenAt})
+			CategoryColor: achievement.CategoryColor, Times: 1, GivenAt: delegation.GivenAt})
 	}
 	if len(items) == 0 {
 		return nil
 	}
-	sort.SliceStable(items, func(i, j int) bool { return items[i].GivenAt.Before(items[j].GivenAt) })
-	return &models.WrappedAchievements{Count: len(items), Items: items}
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].Times != items[j].Times {
+			return items[i].Times > items[j].Times
+		}
+		return items[i].GivenAt.Before(items[j].GivenAt)
+	})
+	return &models.WrappedAchievements{Count: count, Unique: len(items), Items: items}
 }
 
 // wrappedFunFacts picks up to wrappedMaxFunFacts facts that apply, in a fixed order of how

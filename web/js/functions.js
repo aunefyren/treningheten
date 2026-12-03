@@ -107,6 +107,20 @@ function closeNotifications(category, additionalData) {
     });
 }
 
+// Prefix of the keys that remember a hidden year-in-review banner, one per year, so next
+// year's banner shows again. Per device, like the other front-page notices. Set by the
+// banner's Hide button (frontpage.js) and by reaching Wrapped's last slide (wrapped.js).
+const WRAPPED_BANNER_HIDDEN_KEY = 'trh_wrapped_banner_hidden_';
+
+// rememberWrappedBannerHidden keeps the year-in-review banner hidden for that year on this device.
+function rememberWrappedBannerHidden(year) {
+    try {
+        localStorage.setItem(WRAPPED_BANNER_HIDDEN_KEY + year, '1');
+    } catch (e) {
+        // localStorage unavailable; the banner returns next visit.
+    }
+}
+
 window.addEventListener('offline', () => {
     window.location.href = '/offline';
 });

@@ -565,11 +565,15 @@ never-pulled.
   stores nothing) rather than pulling every user's plays. Reconnect / re-save the
   server URL to (re)resolve it.
 - **Artwork (Plex):** the pull stores each row's PMS-relative thumb path (e.g.
-  `/library/metadata/…/thumb/…`) in `ArtworkURL`. History usually **omits a track's own
-  `thumb`** (tracks inherit their album's cover), so the stored cover is
-  `thumb`, else `parentThumb` (the album), else `grandparentThumb` (the artist);
-  `grandparentThumb` is also kept on its own in `ArtistArtworkURL`. Reading only `thumb`
-  was why most songs had no cover. That path needs the server token to
+  `/library/metadata/…/thumb/…`) in `ArtworkURL` (`plexPlaybackArtwork`). Tracks inherit
+  their album's cover: history usually **omits a track's own `thumb`**, and when it does
+  name one the server may not have it (the proxy then 404s and the tile stays blank). So the
+  stored cover is `parentThumb` (the album, or a podcast's show), else `thumb`, else
+  `grandparentThumb` (the artist). `grandparentThumb`
+  is also kept on its own in `ArtistArtworkURL`. Each sync deletes and rewrites a
+  workout's Plex rows, so a re-sync picks up a changed rule. When the server answers a
+  thumb request with anything but an image, `streamProxiedImage` logs the status and
+  content type. That path needs the server token to
   fetch, which must never be exposed, so the **read layer** (`resolveMediaArtworkURL` in
   `ConvertMediaPlaybackToObjects`) rewrites a Plex `/library/…` value to an authenticated
   proxy URL — `GET /api/auth/media/plex/artwork?path=…` (`APIGetPlexArtwork`, in the

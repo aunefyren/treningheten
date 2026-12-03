@@ -109,7 +109,7 @@ func TestBuildWrappedTickedDaysOnly(t *testing.T) {
 	if wrapped.Mix != nil || wrapped.Distance != nil || wrapped.Strength != nil || wrapped.Records != nil || wrapped.Effort != nil || wrapped.Soundtrack != nil {
 		t.Errorf("activity sections must be nil for ticked days")
 	}
-	if wrapped.Achievements == nil || wrapped.Achievements.Count != 1 || wrapped.Achievements.Items[0].Name != "Week warrior" {
+	if wrapped.Achievements == nil || wrapped.Achievements.Count != 1 || wrapped.Achievements.Unique != 1 || wrapped.Achievements.Items[0].Name != "Week warrior" || wrapped.Achievements.Items[0].Times != 1 {
 		t.Errorf("achievements = %+v, want the one given in 2025", wrapped.Achievements)
 	}
 	if len(wrapped.FunFacts) == 0 || wrapped.FunFacts[len(wrapped.FunFacts)-1].Key != "busiest_week" {
@@ -658,5 +658,40 @@ func TestWrappedAPISeasonsAchievementsAndSoundtrack(t *testing.T) {
 	}
 	if asMap(current["data_quality"])["has_media"] != true {
 		t.Errorf("data quality = %v, want media", current["data_quality"])
+	}
+}
+
+// Stackable achievements are given again and again: Wrapped counts every time but lists each
+// achievement once, the most given first and the earliest first among equals.
+func TestWrappedAchievementsGroupsRepeats(t *testing.T) {
+	joker, garfield, candle := uuid.New(), uuid.New(), uuid.New()
+	achievements := map[uuid.UUID]models.Achievement{
+		joker:    {GormModel: models.GormModel{ID: joker}, Name: "Joker"},
+		garfield: {GormModel: models.GormModel{ID: garfield}, Name: "Garfield"},
+		candle:   {GormModel: models.GormModel{ID: candle}, Name: "Candle"},
+	}
+	delegations := []models.AchievementDelegation{
+		{AchievementID: candle, GivenAt: wDay(2025, 1, 5)},
+		{AchievementID: joker, GivenAt: wDay(2025, 6, 1)},
+		{AchievementID: garfield, GivenAt: wDay(2025, 3, 1)},
+		{AchievementID: joker, GivenAt: wDay(2025, 2, 1)},
+		{AchievementID: garfield, GivenAt: wDay(2025, 4, 1)},
+		{AchievementID: joker, GivenAt: wDay(2025, 9, 1)},
+		{AchievementID: joker, GivenAt: wDay(2024, 9, 1)}, // last year: not counted
+	}
+	got := wrappedAchievements(delegations, achievements, wDay(2025, 1, 1), wDay(2025, 12, 31))
+	if got == nil || got.Count != 6 || got.Unique != 3 || len(got.Items) != 3 {
+		t.Fatalf("achievements = %+v, want 6 given, 3 different", got)
+	}
+	want := []struct {
+		name  string
+		times int
+		first time.Time
+	}{{"Joker", 3, wDay(2025, 2, 1)}, {"Garfield", 2, wDay(2025, 3, 1)}, {"Candle", 1, wDay(2025, 1, 5)}}
+	for i, w := range want {
+		item := got.Items[i]
+		if item.Name != w.name || item.Times != w.times || !item.GivenAt.Equal(w.first) {
+			t.Errorf("item %d = %s ×%d first %s, want %s ×%d first %s", i, item.Name, item.Times, item.GivenAt, w.name, w.times, w.first)
+		}
 	}
 }
