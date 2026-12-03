@@ -215,7 +215,7 @@
     color: var(--white);
     font-family: var(--font-body);
     font-size: 0.95rem; font-weight: 600;
-    line-height: 1.2; text-align: center; white-space: nowrap;
+    line-height: 1.2; text-align: center; white-space: nowrap; text-decoration: none;
     cursor: pointer; user-select: none;
     transition: background-color 0.15s, filter 0.15s, transform 0.15s;
   }

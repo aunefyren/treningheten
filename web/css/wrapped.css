@@ -302,6 +302,8 @@
 
 /* Buttons on the night sky: the shared .btn, recoloured. */
 .wrapped .btn { background: var(--gold); color: var(--night-950); }
+/* The slides are left-aligned, so their button rows are too (the shared .btn-group centres). */
+.wrapped .btn-group { justify-content: flex-start; margin-top: 0.75rem; }
 .wrapped .btn--ghost { background: transparent; color: var(--frost); border-color: var(--night-700); }
 .wrapped .btn--ghost:hover { background: var(--night-700); }
 .wrapped .btn:focus-visible { box-shadow: 0 0 0 0.2rem var(--gold-pale); }

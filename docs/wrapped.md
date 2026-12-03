@@ -34,7 +34,7 @@ every page in `web/html`.
   distance, strength, records, effort, seasons, achievements, soundtrack, fun facts, group,
   outro. An empty year gets a single slide that links to the other years. The outro links to
   the other years, the front page and the statistics page.
-- **The group slide only celebrates.** The percentile is shown when it is 50% or more.
+- **The group slide only celebrates.** The percentile is shown when it is 50% or more, and 100% reads "#1 … more than anyone else".
   Below that, the slide says how many people worked out in the year and that the user was one
   of them, rather than ranking them near the bottom.
 - **Fun comparisons** are display text, so they live in `wrapped.js`, not in the API:

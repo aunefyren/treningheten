@@ -127,6 +127,12 @@ function isMileUnit(unit) {
     return ["mi", "mile", "miles"].indexOf(String(unit).toLowerCase()) !== -1;
 }
 
+// "a", "a and b", "a, b and c".
+function listJoin(items) {
+    if (items.length < 2) return items.join("");
+    return items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+}
+
 function plural(count, one, many) {
     return count === 1 ? one : many;
 }
@@ -150,7 +156,7 @@ function recordValue(record, entry) {
         case "elevation":
             return formatNumber(entry.value, 0) + " m";
         case "weight":
-            return formatNumber(entry.value, entry.value % 1 === 0 ? 0 : 1) + " " + entry.unit + (entry.reps ? " × " + formatNumber(entry.reps, 0) : "");
+            return formatNumber(entry.value, entry.value % 1 === 0 ? 0 : 1) + " " + entry.unit + (record.key === "heaviest_set" && entry.reps ? " × " + formatNumber(entry.reps, 0) : "");
         case "reps":
             return formatNumber(entry.value, 0) + " reps";
     }
@@ -388,10 +394,19 @@ function slideAchievements(w) {
     var badges = achievements.items.map(function(item) {
         return `<li><img src="${achievementImageURL(item.id, true)}" alt="${escapeHTML(item.name)}" title="${escapeHTML(item.name)}" data-fallback="placeholder" loading="lazy"></li>`;
     }).join("");
+    // Name them too: the title tooltip never shows on a phone.
+    var names = achievements.items.slice(0, 3).map(function(item) {
+        return `<strong>${escapeHTML(item.name)}</strong>`;
+    });
+    var more = achievements.count - names.length;
+    var namesText = names.length
+        ? `<p class="wr-text">${more > 0 ? names.join(", ") + " and " + more + " more" : listJoin(names)}.</p>`
+        : "";
     return `
         <p class="wr-numeral">${achievements.count}</p>
         <p class="wr-lead">${plural(achievements.count, "achievement", "achievements")} earned</p>
-        <ul class="wr-badges">${badges}</ul>`;
+        <ul class="wr-badges">${badges}</ul>
+        ${namesText}`;
 }
 
 function coverHTML(item, sub) {
@@ -457,12 +472,19 @@ function slideFunFacts(w) {
 function slideGroup(w) {
     var group = w.group;
     // The percentile is only told when it is something to celebrate; otherwise the slide
-    // talks about the group instead of ranking the user near the bottom.
-    var head = group.percentile >= 50
-        ? `<p class="wr-numeral">${group.percentile}<span class="wr-numeral-unit">%</span></p>
-           <p class="wr-lead">You worked out more than ${group.percentile}% of the people on ${appName()} in ${w.year}</p>`
-        : `<p class="wr-numeral">${group.active_users}</p>
+    // talks about the group instead of ranking the user near the bottom. It is the share of
+    // the *other* active users the user out-trained, so 100 means all of them.
+    var head;
+    if (group.percentile >= 100) {
+        head = `<p class="wr-numeral">#1</p>
+           <p class="wr-lead">You worked out more than anyone else on ${appName()} in ${w.year}</p>`;
+    } else if (group.percentile >= 50) {
+        head = `<p class="wr-numeral">${group.percentile}<span class="wr-numeral-unit">%</span></p>
+           <p class="wr-lead">You worked out more than ${group.percentile}% of the other people on ${appName()} in ${w.year}</p>`;
+    } else {
+        head = `<p class="wr-numeral">${group.active_users}</p>
            <p class="wr-lead">people worked out on ${appName()} in ${w.year}, and you were one of them</p>`;
+    }
     var twin = "";
     if (group.twin) {
         var name = escapeHTML(group.twin.user.first_name + " " + group.twin.user.last_name);
