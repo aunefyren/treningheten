@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aunefyren/treningheten/database"
+	"github.com/aunefyren/treningheten/internal/testdb"
 	"github.com/aunefyren/treningheten/logger"
 	"github.com/aunefyren/treningheten/middlewares"
 	"github.com/aunefyren/treningheten/models"
@@ -47,6 +49,7 @@ func get(router *gin.Engine, path string) *httptest.ResponseRecorder {
 // URL and render through its template without error — a broken {{ }} in any page or
 // script would otherwise only show up in a browser.
 func TestInitRouterServesEveryWebFile(t *testing.T) {
+	useTestDB(t) // /wrapped reads the server settings
 	router := initRouter(testConfig())
 
 	special := map[string]string{
@@ -89,6 +92,36 @@ func TestInitRouterServesEveryWebFile(t *testing.T) {
 	}
 	if checked < 30 {
 		t.Errorf("only %d web files checked; did the directory layout change?", checked)
+	}
+}
+
+// useTestDB points the database at a fresh migrated test database for one test.
+func useTestDB(t *testing.T) {
+	t.Helper()
+	previous := database.Instance
+	database.Instance = testdb.Open(t, nil)
+	database.Migrate()
+	t.Cleanup(func() { database.Instance = previous })
+}
+
+// A page a server setting switches off (pageGuards) redirects to the front page while it is off.
+func TestWrappedPageRedirectsWhenTurnedOff(t *testing.T) {
+	useTestDB(t)
+	router := initRouter(testConfig())
+
+	if code := get(router, "/wrapped?year=2025").Code; code != http.StatusOK {
+		t.Fatalf("Wrapped on: status = %d, want 200", code)
+	}
+
+	if _, err := database.SaveServerSettings(models.ServerSettings{WrappedDisabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	response := get(router, "/wrapped?year=2025")
+	if response.Code != http.StatusFound || response.Header().Get("Location") != "/" {
+		t.Errorf("Wrapped off: status = %d, Location = %q, want 302 to /", response.Code, response.Header().Get("Location"))
+	}
+	if code := get(router, "/statistics").Code; code != http.StatusOK {
+		t.Errorf("an unguarded page changed: /statistics status = %d", code)
 	}
 }
 

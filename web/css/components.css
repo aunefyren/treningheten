@@ -654,7 +654,7 @@ input[type=checkbox]
   cursor: pointer;
 }
 
-.current-week-user-photo-img, .user-active-profile-photo-img, .leaderboard-week-member-image-img, .achievement-img, .user-photo-img {
+.current-week-user-photo-img, .user-active-profile-photo-img, .leaderboard-week-member-image-img, .user-photo-img {
   width: 100%;
   height: 100%;
   border-radius: var(--radius-circle);
@@ -814,62 +814,10 @@ input[type=checkbox]
   font-size: 0.75rem;
 }
 
-/* The achievement icon uses the shared avatar circle pattern documented above: the WRAPPER is
-   the circle — it carries the ring, clips its content, and is `border-box` so the ring sits
-   inside the fixed 6rem instead of adding to it. The image inside carries no radius of its
-   own; see .achievement-img-logo. */
-.achievement-image {
-  border-radius: var(--radius-circle);
-  margin: 0;
-  width: 6rem;
-  height: 6rem;
-  background-color: var(--white);
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.achievement-season {
-  border: solid 0.2rem var(--yellow-light);
-}
-
-.achievements-box {
-  width: 100%;
-  width: -webkit-fill-available;
-  width: -moz-available;
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-content: center;
-  justify-content: center;
-  align-items: center;
-  box-sizing: border-box;
-}
-
-.achievement-title {
-  margin: 0.25rem;
-  font-size: 0.8rem;
-  text-align: center;
-}
-
-.achievement-date {
-  font-size: 0.60rem;
-  text-align: center;
-  margin: 0.25rem;
-  font-style: italic;
-}
-
-.achievement {
-  position: relative;
-}
-
 .exercise-object {
   position: relative;
   overflow: hidden;
   box-sizing: content-box;
-}
-
-.achievement:focus .overlay {
-  opacity: 1;
 }
 
 .exercise-object:hover .overlay {
@@ -896,27 +844,6 @@ input[type=checkbox]
   padding: 0.5rem;
 }
 
-.text-achievement {
-  color: var(--white);
-  font-size: 0.9rem;
-  text-align: center;
-  box-sizing: content-box;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  flex-wrap: wrap;
-  align-content: center;
-  justify-content: space-around;
-  align-items: center;
-  height: -webkit-fill-available;
-  height: -moz-available;
-  height: 100%;
-}
-
-.achievement-description {
-  font-size: 0.8rem;
-}
-
 .text-exercise {
   color: var(--white);
   font-size: 0.75rem;
@@ -924,25 +851,6 @@ input[type=checkbox]
   box-sizing: content-box;
   overflow-y: auto;
   margin: auto;
-}
-
-.achievement-base {
-  margin: 0.5rem;
-  width: 8rem;
-  max-height: 15rem;
-  min-height: 12rem;
-  display: flex;
-  flex-direction: column;
-  flex-wrap: wrap;
-  align-content: center;
-  justify-content: space-evenly;
-  align-items: center;
-  box-sizing: border-box;
-  border-radius: 0.5rem;
-  padding: 0.5rem;
-  background-color: rgba(119, 141, 169, 0.25);
-  transition: 1s;
-  cursor: pointer;
 }
 
 .progress-bar-wrapper {
@@ -1138,12 +1046,6 @@ input[type=checkbox]
   align-content: center;
   justify-content: center;
   align-items: center;
-}
-
-.new-achievement {
-  border: solid  0.2rem var(--lightblue);
-  /* background-color: var(--white) !important; */
-  box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2), 0 3px 10px 0 rgba(0, 0, 0, 0.19);
 }
 
 .max-size {
@@ -1481,24 +1383,6 @@ label {
   align-content: center;
   justify-content: center;
   align-items: center;
-}
-
-.achievement-delegation-sum {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  border: 0.15rem solid var(--lightblue);
-  background-color: var(--yellow);
-  border-radius: 100%;
-  width: 2rem;
-  height: 2rem;
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-content: center;
-  justify-content: center;
-  align-items: center;
-  color: var(--black);
 }
 
 .strava-stack {
@@ -2376,10 +2260,9 @@ label {
    divider and display-font conventions from the front page; adds the light metric tile, segmented
    tab, meta tag and skeleton size classes (all documented in docs/styleguide.md). */
 
-/* Profile+stats row and achievements each read as a module panel. (Achievements is targeted by
-   its id — the element is `class="module" id="achievements-module"`, shared by /users + /achievements.) */
+/* Profile+stats row and the achievements panel (.ach-panel) each read as a module panel. */
 .card .user-profile-row,
-.card #achievements-module {
+.card .ach-panel {
   background: var(--white);
   color: var(--black);
   border: 1px solid var(--grey);
@@ -2391,7 +2274,6 @@ label {
   margin: var(--space-4) auto;
   max-width: 48rem;
 }
-.card #achievements-module { flex-direction: column; align-items: center; }
 
 /* The two sections are the panel's inner columns — the panel supplies the outer padding, so they
    carry only inner spacing around the one grey hairline divider (was a bluish --trans-lightblue). */
@@ -2437,35 +2319,6 @@ label {
   color: var(--white);
   border-color: var(--mediumblue);
 }
-
-/* Achievement tiles → inset fill (used by /users and /achievements, both light). The category
-   colour comes in as --cat-color from the markup (data-driven). */
-.card .achievement-base { background-color: var(--inset-bg); }
-.card .achievement-title,
-.card .achievement-date { color: var(--darkblue); }
-.card .achievement-image { border: solid 0.2em var(--cat-color, var(--grey)); }
-/* The wrapper does the clipping, so the image itself has no radius. It used to carry
-   `border-radius: 50%` inherited from .achievement-img, which clips at the image's *border*
-   box while a padded glyph is drawn inside its *padding* box — so the circle cut the glyph's
-   corners as soon as the padding was small enough for them to reach it. Harmless for the
-   unlocked state (a photo with no padding, clipped by the wrapper either way), latent for the
-   locked glyph. */
-.achievement-img-logo { border-radius: 0; }
-
-/* Locked achievements (.transparent) have no photo, just the padlock glyph. `contain` so a
-   glyph is never cropped to fill (`cover` is for the photos), on a transparent backing so the
-   ring's interior shows the tile rather than a white disc — on the container AND the <img>,
-   which carries a white background from the shared .achievement-img rule.
-
-   The padding sets how large the lock reads inside the ring. lock.svg's ink spans 18 of its
-   24 viewBox units, so the visible glyph is 75% of the content box: at the previous 1.1em it
-   came to 47% of the circle's diameter and floated with a wide gap; 0.6em puts it at ~55%,
-   which is the usual proportion for a glyph inscribed in a ring. Its corners stay well inside
-   the clip (2.33rem against a 2.8rem inner radius). */
-.transparent .achievement-image,
-.transparent .achievement-img,
-.transparent .achievement-img-logo { background-color: transparent; }
-.transparent .achievement-img-logo { padding: 0.6em; object-fit: contain; }
 
 /* /achievements progress bar → inset track + blue fill (matches the front-page bars). */
 .card .progress-bar-wrapper { background-color: var(--inset-bg); border: 1px solid var(--grey); }
@@ -2780,3 +2633,174 @@ label {
 /* Wheel page: the module and the Reset / Replay buttons start with the `hidden` attribute and
    are revealed from JS; these win over .module / .btn, which set their own display. */
 #wheel-module[hidden], .canvas-buttons [hidden] { display: none; }
+
+
+/* ===== /achievements (web/js/achievements.js) =====
+   New achievements open the page as spotlight cards: the image large in its category ring,
+   the name in the display font, one halo pulse on arrival. Below, a progress line and the
+   Earned and Locked grids of tile buttons; a tile opens the details in the shared dialog.
+   --cat-color comes from data-cat-color (functions.js), as on the profile's tiles. */
+.ach-page { width: 100%; max-width: 62em; margin: 0 auto; text-align: left; }
+
+.ach-heading {
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-body);
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--darkblue);
+}
+.ach-note { margin: calc(-1 * var(--space-2)) 0 var(--space-3); font-size: 0.85rem; color: var(--mediumblue); }
+
+.ach-spotlight { margin-bottom: var(--space-6); }
+.ach-spotlight-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: var(--space-3);
+}
+.ach-feature {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    background: var(--white);
+    border: 1px solid var(--grey);
+    border-left: 4px solid var(--cat-color, var(--module-accent));
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+}
+.ach-feature-ring {
+    flex: 0 0 auto;
+    width: 6.5rem;
+    height: 6.5rem;
+    border: 0.3rem solid var(--cat-color, var(--grey));
+    border-radius: var(--radius-circle);
+    background: var(--white);
+    overflow: hidden;
+    box-sizing: border-box;
+}
+.ach-spotlight-cards--solo .ach-feature { padding: var(--space-5) var(--space-6); gap: var(--space-5); }
+.ach-spotlight-cards--solo .ach-feature-ring { width: 9rem; height: 9rem; border-width: 0.35rem; }
+.ach-feature-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ach-feature-text { min-width: 0; }
+.ach-feature-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.ach-feature-tags .meta-tag { margin: 0; }
+.ach-feature-name {
+    margin: var(--space-2) 0 var(--space-1);
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--darkblue);
+}
+.ach-spotlight-cards--solo .ach-feature-name { font-size: 2.1rem; }
+.ach-feature-desc { margin: 0 0 var(--space-2); font-size: 0.95rem; line-height: 1.45; color: var(--darkblue); }
+.ach-feature-when { margin: 0; font-size: 0.8rem; color: var(--mediumblue); }
+
+/* The one arrival moment: the ring settles in and sends out a single halo in its colour. */
+@media (prefers-reduced-motion: no-preference) {
+    .ach-feature-ring { animation: ach-ring-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both, ach-halo 1.4s 0.5s ease-out 1; }
+    .ach-feature:nth-child(2) .ach-feature-ring { animation-delay: 0.12s, 0.62s; }
+    .ach-feature:nth-child(3) .ach-feature-ring { animation-delay: 0.24s, 0.74s; }
+    .ach-feature:nth-child(n+4) .ach-feature-ring { animation-delay: 0.36s, 0.86s; }
+}
+@keyframes ach-ring-in { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes ach-halo {
+    from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cat-color, var(--success)) 55%, transparent); }
+    to { box-shadow: 0 0 0 1.4rem transparent; }
+}
+
+.ach-progress { margin-bottom: var(--space-5); }
+.ach-progress-text { margin: 0 0 var(--space-2); font-size: 0.95rem; color: var(--darkblue); }
+.ach-progress-track {
+    height: 0.6rem;
+    background: var(--inset-bg);
+    border: 1px solid var(--inset-border);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+}
+.ach-progress-fill { height: 100%; width: 0; background: var(--module-accent); }
+
+.ach-section { margin-bottom: var(--space-5); }
+.ach-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: var(--space-2);
+}
+.ach-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    padding: var(--space-3) var(--space-2);
+    font: inherit;
+    text-align: center;
+    color: var(--darkblue);
+    background: var(--white);
+    border: 1px solid var(--grey);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+}
+.ach-tile:hover { border-color: var(--module-accent); }
+.ach-tile:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
+.ach-tile.is-new { background: var(--white); border-color: var(--success); }
+.ach-tile-ring {
+    position: relative;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin-bottom: var(--space-1);
+    border: 0.2rem solid var(--cat-color, var(--grey));
+    border-radius: var(--radius-circle);
+    background: var(--white);
+    box-sizing: border-box;
+}
+.ach-tile-img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-circle); }
+.ach-tile-img--lock { padding: 0.9rem; object-fit: contain; border-radius: 0; box-sizing: border-box; opacity: 0.7; }
+.ach-tile-count {
+    position: absolute;
+    right: -0.45rem;
+    bottom: -0.2rem;
+    padding: 0 0.35rem;
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--white);
+    background: var(--darkblue);
+    border-radius: var(--radius-pill);
+}
+.ach-tile-name { font-size: 0.85rem; font-weight: 600; line-height: 1.25; }
+.ach-tile-when { font-size: 0.72rem; color: var(--mediumblue); }
+.ach-tile-when .meta-tag { margin: 0; }
+/* Locked: a flat tile tinted with its category colour (no shadow), so it reads as its own
+   solid surface rather than a faded outline; the ring stays full colour around a white disc. */
+.ach-tile.is-locked {
+    background: color-mix(in srgb, var(--cat-color, var(--grey)) 16%, var(--white));
+    border-color: color-mix(in srgb, var(--cat-color, var(--grey)) 45%, var(--white));
+    box-shadow: none;
+}
+.ach-tile.is-locked .ach-tile-name { font-weight: 500; }
+.ach-tile.is-locked .ach-tile-when { color: var(--darkblue); opacity: 0.7; }
+
+/* The profile's panel (/users/:id, user.js): the same heading, progress and tiles. */
+.ach-panel .ach-progress { margin-bottom: var(--space-4); }
+.ach-panel-link { margin-top: var(--space-4); }
+
+/* Details dialog. */
+.ach-detail { text-align: center; }
+.ach-detail-ring { width: 8rem; height: 8rem; margin: 0 auto var(--space-4); }
+.ach-detail-ring.is-locked { background: transparent; }
+.ach-detail-desc { margin: 0 0 var(--space-3); font-size: 1rem; line-height: 1.45; }
+.ach-detail-status { margin: 0; font-size: 0.85rem; font-weight: 600; }
+.ach-detail-note { margin: var(--space-2) 0 0; font-size: 0.8rem; color: var(--mediumblue); }
+
+@media (max-width: 480px) {
+    .ach-feature,
+    .ach-spotlight-cards--solo .ach-feature { flex-direction: column; text-align: center; padding: var(--space-4); }
+    .ach-feature-tags { justify-content: center; }
+    .ach-spotlight-cards--solo .ach-feature-ring { width: 7.5rem; height: 7.5rem; }
+    .ach-spotlight-cards--solo .ach-feature-name { font-size: 1.8rem; }
+    .ach-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+    .ach-tile-ring { width: 3.75rem; height: 3.75rem; }
+}

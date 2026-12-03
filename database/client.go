@@ -191,6 +191,7 @@ func Migrate() {
 	Instance.AutoMigrate(&models.UserSportMaxHeartrate{})
 	Instance.AutoMigrate(&models.IntegrationStatus{})
 	Instance.AutoMigrate(&models.BestEffort{})
+	Instance.AutoMigrate(&models.ServerSettings{})
 
 	// One-time cleanup: MediaPlayback moved from per-operation to per-session. The
 	// AutoMigrate above adds the NOT NULL exercise_id column, which backfills existing

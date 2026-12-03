@@ -42,6 +42,18 @@ function load_page(result) {
 
                     </div>
 
+                    <div class="admin-module" id="features-module">
+
+                        <h3 id="features-module-title">Features:</h3>
+
+                        <div class="field-check">
+                            <input type="checkbox" id="setting-wrapped" data-action="setWrappedEnabled" disabled>
+                            <label for="setting-wrapped">Wrapped (year in review)</label>
+                        </div>
+                        <p class="field-hint">When off, the front-page banner and the Statistics link are hidden, and Wrapped can't be opened by anyone.</p>
+
+                    </div>
+
                     <div class="admin-module admin-module--wide" id="users-module">
 
                         <h3 id="users-module-title">Users:</h3>
@@ -296,6 +308,7 @@ function load_page(result) {
             error("You are not an admin.")
         } else {
             getServerInfo();
+            getFeatureSettings();
             getAdminStats();
             getAdminUsers();
             getInvites();
@@ -1149,6 +1162,49 @@ function syncIntegration(integration) {
 }
 
 
+// getFeatureSettings fills the Features switches (docs/server-settings.md).
+function getFeatureSettings() {
+    getServerSettings(function(settings) {
+        var wrapped = document.getElementById("setting-wrapped");
+        wrapped.checked = !!settings.wrapped_enabled;
+        wrapped.disabled = false;
+    });
+}
+
+// setWrappedEnabled saves the Wrapped switch at once; on failure the box goes back.
+function setWrappedEnabled(checkbox) {
+    var wanted = checkbox.checked;
+    checkbox.disabled = true;
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState != 4) {
+            return;
+        }
+        checkbox.disabled = false;
+        var result;
+        try {
+            result = JSON.parse(this.responseText);
+        } catch (e) {
+            console.log(e + ' - Response: ' + this.responseText);
+            checkbox.checked = !wanted;
+            error("Could not reach API.");
+            return;
+        }
+        if (result.error) {
+            checkbox.checked = !wanted;
+            error(result.error);
+            return;
+        }
+        checkbox.checked = !!result.settings.wrapped_enabled;
+        success(result.settings.wrapped_enabled ? "Wrapped is on." : "Wrapped is off.");
+    };
+    xhttp.withCredentials = true;
+    xhttp.open("put", api_url + "admin/settings");
+    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send(JSON.stringify({ wrapped_enabled: wanted }));
+}
+
 // Page bootstrap (formerly an inline <script> in web/html/admin.html).
 var groups;
 var jwt;
@@ -1166,6 +1222,9 @@ function bindAdminActions() {
     on_action(body, {
         placeSavedWorkoutsRule: function() { placeSavedWorkoutsRule(); }
     }, 'input');
+    on_action(body, {
+        setWrappedEnabled: function(element) { setWrappedEnabled(element); }
+    }, 'change');
     on_action(body, {
         loadFixWeek: function(element, event) { event.preventDefault(); loadFixWeek(); },
         addFixWorkout: function(element, event) { event.preventDefault(); addFixWorkout(element); },

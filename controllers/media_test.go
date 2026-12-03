@@ -34,6 +34,33 @@ func TestResolveMediaArtworkURL(t *testing.T) {
 		}
 	})
 
+	t.Run("audiobookshelf cover path is rewritten to the cover proxy", func(t *testing.T) {
+		got := resolveMediaArtworkURL(models.MediaProviderAudiobookshelf, strPtr("/api/items/li_abc-1/cover"))
+		want := "/api/auth/media/audiobookshelf/cover?item=li_abc-1"
+		if got == nil || *got != want {
+			t.Errorf("abs artwork: got %v, want %q", got, want)
+		}
+	})
+
+	t.Run("audiobookshelf value that is not a cover path is dropped", func(t *testing.T) {
+		for _, value := range []string{"https://evil.test/x.jpg", "/api/items/../me/cover", "/api/items/a/b/cover", "/api/me"} {
+			if got := resolveMediaArtworkURL(models.MediaProviderAudiobookshelf, strPtr(value)); got != nil {
+				t.Errorf("abs artwork %q: got %v, want nil", value, *got)
+			}
+		}
+	})
+
+	t.Run("abs cover path is only built from a valid item id", func(t *testing.T) {
+		if got := absCoverPath("3f2c-uuid_like"); got != "/api/items/3f2c-uuid_like/cover" {
+			t.Errorf("absCoverPath = %q", got)
+		}
+		for _, id := range []string{"", "../x", "a/b", "a?b", "a.b"} {
+			if got := absCoverPath(id); got != "" {
+				t.Errorf("absCoverPath(%q) = %q, want empty", id, got)
+			}
+		}
+	})
+
 	t.Run("plex non-library value is not rewritten", func(t *testing.T) {
 		got := resolveMediaArtworkURL(models.MediaProviderPlex, strPtr("http://evil/x"))
 		if got == nil || *got != "http://evil/x" {

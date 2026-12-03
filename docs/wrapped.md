@@ -7,6 +7,10 @@ and the page only lays them out. Planned in issue #83.
 
 ## Where it is offered
 
+Only while an admin has Wrapped switched on (`/admin` → Features, on by default). Switched off,
+every entry point below disappears, the API answers 404 and `/wrapped` redirects to the front
+page; see [server-settings.md](server-settings.md).
+
 - **Front page, 1 December to 31 January** (by the browser's date): a banner in the hero
   (`loadWrappedBanner` in `web/js/frontpage.js`). In December it offers the current year,
   labelled "so far"; in January the year that just ended. Hiding it is remembered per year

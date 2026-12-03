@@ -168,12 +168,15 @@ func buildPlexPlaybackForWindow(items []models.PlexHistoryMetadata, sections map
 			// The show (podcast) or artist (music) where Plex names one, else the album.
 			providerParentID: firstNonEmpty(item.GrandparentRatingKey, item.ParentRatingKey),
 			providerGUID:     item.Guid,
-			// The raw PMS-relative thumb path; the read layer rewrites it to the
-			// authenticated artwork proxy (the thumb needs the server token to fetch).
-			artworkURL:     item.Thumb,
-			startedAt:      startedAt,
-			coverageEnd:    coverageEnd,
-			trackLengthSec: lengthSeconds,
+			// Raw PMS-relative thumb paths; the read layer rewrites them to the
+			// authenticated artwork proxy (a thumb needs the server token to fetch).
+			// History rarely carries a track's own thumb, so fall back to the album's
+			// cover, then the artist's image.
+			artworkURL:       firstNonEmpty(item.Thumb, item.ParentThumb, item.GrandparentThumb),
+			artistArtworkURL: item.GrandparentThumb,
+			startedAt:        startedAt,
+			coverageEnd:      coverageEnd,
+			trackLengthSec:   lengthSeconds,
 		})
 	}
 

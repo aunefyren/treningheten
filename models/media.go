@@ -65,6 +65,10 @@ type MediaPlayback struct {
 	Artist     *string   `json:"artist" gorm:"type:varchar(255); default: null"`
 	Album      *string   `json:"album" gorm:"type:varchar(255); default: null"`
 	ArtworkURL *string   `json:"artwork_url" gorm:"type:varchar(512); default: null"`
+	// ArtistArtworkURL is the artist's own image where the provider names one (Plex
+	// grandparentThumb), for the "top artist" tile; ArtworkURL is the track/album cover.
+	// Both hold a provider-relative reference that the read layer rewrites to a proxy.
+	ArtistArtworkURL *string `json:"artist_artwork_url" gorm:"type:varchar(512); default: null"`
 
 	// Provider identity. Every provider id it hands us is captured, even where nothing
 	// reads it yet — they cost one nullable column each and are impossible to
@@ -134,6 +138,7 @@ type MediaPlaybackObject struct {
 	ProviderGUID      *string    `json:"provider_guid"`
 	ProviderSessionID *string    `json:"provider_session_id"`
 	ArtworkURL        *string    `json:"artwork_url"`
+	ArtistArtworkURL  *string    `json:"artist_artwork_url"`
 	StartedAt         time.Time  `json:"started_at"`
 	EndedAt           *time.Time `json:"ended_at"`
 	StartedBefore     bool       `json:"started_before"`

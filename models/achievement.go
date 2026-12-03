@@ -32,6 +32,12 @@ type AchievementDelegation struct {
 	Seen          bool        `json:"seen" gorm:"not null; default: false;"`
 }
 
+// AchievementSeenRequest is the /achievements "seen" payload: the delegation ids the page
+// showed as new.
+type AchievementSeenRequest struct {
+	DelegationIDs []string `json:"delegation_ids" sanitize:"trim"`
+}
+
 type AchievementUserObject struct {
 	GormModel
 	Enabled               bool                     `json:"enabled"`

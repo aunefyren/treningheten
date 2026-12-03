@@ -2,8 +2,27 @@
 
 The page for a user's own training, in five tabs: **Overview**, **Records**, **Activity
 types**, **Seasons** and **Body**. Every number is computed server-side; `web/js/statistics.js`
-only lays them out. The tab and the chosen activity type live in the URL (`?tab=types&action=<id>`),
-so a view can be reloaded or linked; each tab loads its data the first time it opens.
+only lays them out. The tab and what is chosen in it live in the URL, so a view can be
+reloaded or linked: `?tab=types&action=<id>`, `?tab=seasons&season=<id>`, and the Records
+filters `?tab=records&category=strength&muscle=legs&q=squat`. Only the open tab's choices are
+kept; each tab loads its data the first time it opens.
+
+**Categories and muscle groups.** Both the Records filters and the Activity types dropdown sort
+types by the action's `category` (Cardio, Strength, Sport, Mobility, General; none counts as
+General) and split strength by **muscle group**, read from the action's `body_part` (Hevy's
+primary muscle group, or a curated seed's word) and folded into a few groups in
+`statistics.js` (`muscleGroups`):
+
+| Group | `body_part` values |
+|---|---|
+| Chest | chest |
+| Back | back, lats, upper_back, lower_back, traps |
+| Shoulders | shoulders, neck |
+| Arms | arms, biceps, triceps, forearms |
+| Legs | legs, quadriceps, hamstrings, calves, glutes, abductors, adductors |
+| Core | core, abdominals |
+| Full body | full_body, full body |
+| Other | anything else, or empty |
 
 ## What counts
 
@@ -82,6 +101,23 @@ Epley drifts badly above 10 reps, so those sets don't feed the one-rep max. Each
 the activity type's Strava sport (`sport`) so the page can show a best effort as pace (foot
 sports) or speed.
 
+**The Records tab** ([#50](https://github.com/aunefyren/treningheten/issues/50)). Someone who
+lifts has dozens of strength types, each with up to four records, which used to be a wall of
+panels that buried the runs. So:
+
+- Every type that is **not** a lifting type keeps its panel of record tiles, most logged first.
+- Every **lifting type** (category strength, and all its records are lifting records:
+  heaviest set, estimated 1RM, most reps, most volume) is a row in **one Strength table**
+  below them: the name (a button into Activity types) over its muscle group and how often it
+  was logged, then one column per record. Each value is a button into that record's history,
+  like a tile; a row with a record under 30 days old is tagged New once, by its name. A strength type with another kind of
+  record (a plank's longest hold) keeps its tiles.
+- Above them, with two or more types: **category segments** (All plus the categories the user
+  has records in), a **search** on the name (English or Norwegian), and under Strength the
+  **muscle-group segments**. Filtering is client-side over the one `/records` response; the
+  endpoint takes no filters. A filter that matches nothing says so and offers "Show all
+  records".
+
 ### Best efforts
 
 A best effort is the fastest stretch of an activity over a fixed distance — the 5 km inside a
@@ -134,6 +170,9 @@ replaced the earlier all-NULL rollup backfill, which couldn't pick up a new colu
 `GET /api/auth/actions/:action_id/heatmap?start=&end=` → `APIGetActionHeatmap`. Both take whole
 days (`YYYY-MM-DD`; an RFC 3339 timestamp is still accepted from older clients).
 
+The type dropdown groups the types the user has logged with `<optgroup>`s: one per category,
+strength split by muscle group ("Strength: Legs"), alphabetical inside each.
+
 `buildActionStatistics` returns:
 
 - **Totals**: activities, workouts, distance per unit, time and moving time, reps, and volume
@@ -162,8 +201,10 @@ endpoint returns only GPS tracks, so the statistics response never carries raw s
 
 ## Seasons and Body
 
-**Seasons** reads `GET /seasons/:id/weeks-personal` as before and opens on the season running
-now (else the latest one that has started). The figures are tiles; the weekly chart draws the
+**Seasons** reads `GET /seasons/:id/weeks-personal` as before and opens on the season in
+`?season=` when it is one the user joined and that has started, else the season running now
+(else the latest one that has started). The `/seasons` page links each such season here with a
+**Statistics** button. The figures are tiles; the weekly chart draws the
 goal as a dashed line and sick-leave weeks as grey points.
 
 **Body** reads `GET /weights`: latest weight, change over 30 and 90 days (against the last

@@ -395,6 +395,10 @@ func generateWrappedSummary(ctx context.Context, userID uuid.UUID, year int, now
 // APIGetWrappedAI returns the AI summary of the year in review: GET /api/auth/wrapped/ai?year=.
 // An empty year has no summary (an empty string); the page only asks when Ollama is enabled.
 func APIGetWrappedAI(context *gin.Context) {
+	if !requireWrappedEnabled(context) {
+		return
+	}
+
 	userID, err := middlewares.GetAuthUsername(context.GetHeader("Authorization"))
 	if err != nil {
 		logger.Log.Info("Failed to verify user ID. Error: " + err.Error())

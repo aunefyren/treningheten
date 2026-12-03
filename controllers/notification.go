@@ -329,7 +329,17 @@ func APIUpdateSubscriptionForEndpoint(context *gin.Context) {
 
 }
 
-func PushNotificationsForAchievements(userID uuid.UUID) (err error) {
+// achievementPushBody is the text of an achievement push: it names the achievement.
+func achievementPushBody(achievement models.Achievement) string {
+	if strings.TrimSpace(achievement.Name) == "" {
+		return "You just got a new achievement 🏆"
+	}
+	return "You earned “" + achievement.Name + "” 🏆"
+}
+
+// PushNotificationsForAchievements tells the user about one new achievement. Its id goes in
+// additional_data, so tapping the notification opens /achievements on it.
+func PushNotificationsForAchievements(userID uuid.UUID, achievement models.Achievement) (err error) {
 	err = nil
 
 	// Return if in test environment
@@ -347,10 +357,11 @@ func PushNotificationsForAchievements(userID uuid.UUID) (err error) {
 	}
 
 	title := "Treningheten"
-	body := "You just got a new achievement 🏆"
+	body := achievementPushBody(achievement)
 	category := "achievement"
+	achievementID := achievement.ID.String()
 
-	_, err = PushNotificationToSubscriptions(category, body, title, subscriptions, nil, pushTTLDefault)
+	_, err = PushNotificationToSubscriptions(category, body, title, subscriptions, &achievementID, pushTTLDefault)
 	if err != nil {
 		logger.Log.Info("Failed to push notification(s). Error: " + err.Error())
 		return errors.New("Failed to push notification(s).")

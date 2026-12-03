@@ -79,15 +79,57 @@ func APIGetAchievements(context *gin.Context) {
 		})
 	}
 
+	// Reading never marks anything seen (the profile page reads them too); /achievements
+	// says what it showed through APISetAchievementsSeen.
 	context.JSON(http.StatusOK, gin.H{"message": "Achievements found.", "achievements": achievementObjectsArray})
+}
 
-	// Mark all achievements as seen
-	if requestedUser != nil && userID == *requestedUser {
-		_, err = database.SetAchievementsToSeenForUser(userID)
-		if err != nil {
-			logger.Log.Info("Failed to set achievements to seen for user. Error: " + err.Error())
-		}
+// maxAchievementSeenIDs caps one "seen" request; a user holds far fewer delegations.
+const maxAchievementSeenIDs = 1000
+
+// APISetAchievementsSeen marks the caller's achievement delegations seen, by id: the ones
+// /achievements has just shown as new. Ids that aren't the caller's are ignored.
+func APISetAchievementsSeen(context *gin.Context) {
+	userID, err := middlewares.GetAuthUsername(context.GetHeader("Authorization"))
+	if err != nil {
+		logger.Log.Info("Failed to get user ID. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get user ID."})
+		context.Abort()
+		return
 	}
+
+	var request models.AchievementSeenRequest
+	if err := bindJSON(context, &request); err != nil {
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to parse request."})
+		context.Abort()
+		return
+	}
+	if len(request.DelegationIDs) > maxAchievementSeenIDs {
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Too many achievements."})
+		context.Abort()
+		return
+	}
+
+	delegationIDs := []uuid.UUID{}
+	for _, value := range request.DelegationIDs {
+		delegationID, err := uuid.Parse(value)
+		if err != nil {
+			context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to parse achievement ID."})
+			context.Abort()
+			return
+		}
+		delegationIDs = append(delegationIDs, delegationID)
+	}
+
+	updates, err := database.SetAchievementDelegationsSeenForUser(userID, delegationIDs)
+	if err != nil {
+		logger.Log.Info("Failed to set achievements to seen for user. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update achievements."})
+		context.Abort()
+		return
+	}
+
+	context.JSON(http.StatusOK, gin.H{"message": "Achievements seen.", "updated": updates})
 }
 
 func CheckIfAchievementsExist() (bool, error) {
@@ -751,7 +793,7 @@ func grantAchievement(userID uuid.UUID, achievementID uuid.UUID, achievementTime
 	if options.Notify {
 		time.Sleep(achievementPushDelayUnit * time.Duration(options.DelaySeconds))
 
-		err = PushNotificationsForAchievements(userID)
+		err = PushNotificationsForAchievements(userID, achievement)
 		if err != nil {
 			logger.Log.Info("Failed to give achievement notification. Error: " + err.Error())
 		}

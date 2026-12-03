@@ -706,17 +706,6 @@ func APIGetPlexArtwork(context *gin.Context) {
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
-		context.JSON(http.StatusNotFound, gin.H{"error": "Artwork not found."})
-		context.Abort()
-		return
-	}
-
-	contentType := resp.Header.Get("Content-Type")
-	if contentType == "" {
-		contentType = "image/jpeg"
-	}
-	// Private (per-user token) but immutable for a day — thumbs don't change under a ratingKey.
-	context.Header("Cache-Control", "private, max-age=86400")
-	context.DataFromReader(http.StatusOK, resp.ContentLength, contentType, resp.Body, nil)
+	// Thumbs don't change under a ratingKey, so the day-long private cache is safe.
+	streamProxiedImage(context, resp)
 }

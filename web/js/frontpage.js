@@ -453,7 +453,7 @@ function wrappedBannerYear(now) {
 }
 
 // loadWrappedBanner shows the year-in-review banner from 1 December to 31 January, unless the
-// user hid it for that year.
+// user hid it for that year or an admin switched Wrapped off.
 function loadWrappedBanner(now) {
     var banner = document.getElementById('wrapped-banner');
     var year = wrappedBannerYear(now);
@@ -463,6 +463,14 @@ function loadWrappedBanner(now) {
     } catch (e) {
         // localStorage unavailable; show the banner.
     }
+    getServerSettings(function(settings) {
+        if (settings.wrapped_enabled) {
+            placeWrappedBanner(banner, now, year);
+        }
+    });
+}
+
+function placeWrappedBanner(banner, now, year) {
 
     var detail = now.getMonth() === 11 ? 'Your year so far, told in slides.' : 'Look back at your year, told in slides.';
     banner.innerHTML = `

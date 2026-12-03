@@ -306,3 +306,46 @@ func TestResolveSessionWindow(t *testing.T) {
 		t.Errorf("expected ok=false for a date-only midnight session")
 	}
 }
+
+// TestBuildPlexPlaybackArtworkFallback: history rarely carries a track's own thumb, so the
+// cover falls back to the album's, then the artist's; the artist image is kept apart for
+// the "top artist" tile.
+func TestBuildPlexPlaybackArtworkFallback(t *testing.T) {
+	start := time.Date(2026, 6, 27, 10, 0, 0, 0, time.UTC)
+	end := start.Add(time.Hour)
+	at := func(min int) int64 { return start.Add(time.Duration(min) * time.Minute).Unix() }
+
+	items := []models.PlexHistoryMetadata{
+		{RatingKey: "1", Title: "Own Thumb", GrandparentTitle: "A", Type: "track", ViewedAt: at(10), Thumb: "/library/metadata/1/thumb/1", ParentThumb: "/library/metadata/10/thumb/1", GrandparentThumb: "/library/metadata/100/thumb/1"},
+		{RatingKey: "2", Title: "Album Thumb", GrandparentTitle: "A", Type: "track", ViewedAt: at(20), ParentThumb: "/library/metadata/10/thumb/1", GrandparentThumb: "/library/metadata/100/thumb/1"},
+		{RatingKey: "3", Title: "Artist Thumb", GrandparentTitle: "A", Type: "track", ViewedAt: at(30), GrandparentThumb: "/library/metadata/100/thumb/1"},
+		{RatingKey: "4", Title: "No Thumb", Type: "track", ViewedAt: at(40)},
+	}
+
+	want := map[string][2]string{
+		"Own Thumb":    {"/library/metadata/1/thumb/1", "/library/metadata/100/thumb/1"},
+		"Album Thumb":  {"/library/metadata/10/thumb/1", "/library/metadata/100/thumb/1"},
+		"Artist Thumb": {"/library/metadata/100/thumb/1", "/library/metadata/100/thumb/1"},
+		"No Thumb":     {"", ""},
+	}
+	value := func(s *string) string {
+		if s == nil {
+			return ""
+		}
+		return *s
+	}
+
+	rows := buildPlexPlaybackForWindow(items, nil, start, end)
+	if len(rows) != len(want) {
+		t.Fatalf("rows = %d, want %d", len(rows), len(want))
+	}
+	for _, row := range rows {
+		expected := want[row.Title]
+		if got := value(row.ArtworkURL); got != expected[0] {
+			t.Errorf("%s: artwork = %q, want %q", row.Title, got, expected[0])
+		}
+		if got := value(row.ArtistArtworkURL); got != expected[1] {
+			t.Errorf("%s: artist artwork = %q, want %q", row.Title, got, expected[1])
+		}
+	}
+}

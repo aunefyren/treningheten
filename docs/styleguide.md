@@ -422,7 +422,22 @@ column (`.stats-page`, capped at `62em` like `.stat-panel`). See
   history in a `.trm` modal: a stepped chart and a list of the days it was beaten, each a link.
   In Activity types the same tile shows a **period's best**: tagged "All-time record" when it is
   one, otherwise a quiet "Record 22:10 from 12 Aug" line in place of what it beat.
-- Empty tabs use `.user-stats-empty` with a reason and what to do.
+- **Records filters** (`.records-filters`) reuse the controls rather than inventing chips: the
+  category is a `.stats-segments` single choice, the muscle group a `--small` segment row that
+  appears only under Strength, and the search a plain `type="search"` field (the one field
+  skin). Single-choice filters are segments, not `.tag-chip`s (those are multi-select tags).
+- **Strength table** (`.records-table` in a `.records-table-scroll`): lifting types as rows,
+  their records as columns, inside one `.stat-panel`. Numbers are right-aligned so they line
+  up down a column, in the display font at a smaller size than a tile; the detail (the reps
+  behind a weight) sits under the value. "New" is **one** `.meta-tag--success` per row, after
+  the muscle group, when any of its records is under 30 days old: per cell it tagged nearly
+  every value of an active lifter. Each value is a
+  `.records-table-value` button with the tile's hover (inset fill, accent border) and opens the
+  same history modal. On a phone the table scrolls sideways with the name column sticky.
+  `base.css` still right-aligns every `th`/`td` with `!important` (legacy), so the name column
+  overrides it the same way.
+- Empty tabs use `.user-stats-empty` with a reason and what to do; a filter that matches
+  nothing says what was searched and offers a ghost "Show all records" button.
 
 ### Auth panel
 
@@ -485,6 +500,23 @@ small for the page's main status line).
 workouts" as `.btn--ghost.btn--sm` in a `.btn-group`, and a `.week-actions-hint` line (muted
 `--mediumblue`, `0.85rem`) saying what using saved workouts would do. The block hides when none
 of it shows.
+
+### Achievements
+
+`/achievements` (`components.css`, the `.ach-*` rules; behaviour in
+[achievements.md](achievements.md)). Its one bold element is the **spotlight**
+(`.ach-feature`): a white card with a `--cat-color` left bar, the image large in a thick
+category ring, the name in the display font, and a single halo from the ring on arrival
+(`ach-ring-in` + `ach-halo`, off under reduced motion). The rest stays quiet: sentence-case
+`h2.ach-heading`s, a thin progress track, and **tiles** (`.ach-tile`) that are buttons on the
+white cards (hairline, `--shadow-sm`) with a small ring. A new tile adds a `--success` border
+and a New `.meta-tag--success`. A locked one is a flat tile tinted with its category colour
+(`color-mix` 16% into white, no shadow) with a full-colour ring and navy text, so it is easy to
+read yet clearly not earned; an earlier transparent tile with a faded ring was too dim. A
+stackable earned again gets a `×N` pill on its ring. Details open in the `.trm` dialog, never a
+hover overlay. The profile's achievements panel (`.ach-panel`, `/users/:id`) is the same
+heading, progress and tiles inside a module panel; both pages render them through
+`web/js/achievement-tiles.js`. The legacy `.achievement-*` tile rules are gone.
 
 ### Chips & tags
 
@@ -1118,6 +1150,10 @@ blocks. Dynamic (`${…}`) values go through the `data-*` styles (rule 6 below).
   and the `!important` is gone: nothing in the stylesheets competes for the property, so it was
   presumably beating a Bootstrap-era rule that has since been removed. Applies to every page —
   they all use the same shell.
+- **Achievements redesigned on `.ach-*`, shared by `/achievements` and `/users/:id`.** The tile
+  and details dialog live in `achievement-tiles.js`; the old `.achievement-*` tile, overlay and
+  delegation-count rules (and the notes below about them) no longer apply. Locked tiles became
+  category-tinted surfaces after the faded-outline version proved hard to read.
 - **Locked achievement icons moved onto the shared avatar circle pattern.** `.achievement-image`
   did not clip its content and was `content-box`, so the ring added to the tile's footprint
   (6.4rem for a nominal 6rem) instead of sitting inside it, and the `<img>` carried its own

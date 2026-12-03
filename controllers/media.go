@@ -313,6 +313,7 @@ func ConvertMediaPlaybackToObjects(playback []models.MediaPlayback) []models.Med
 			ProviderGUID:      item.ProviderGUID,
 			ProviderSessionID: item.ProviderSessionID,
 			ArtworkURL:        resolveMediaArtworkURL(item.Provider, item.ArtworkURL),
+			ArtistArtworkURL:  resolveMediaArtworkURL(item.Provider, item.ArtistArtworkURL),
 			StartedAt:         item.StartedAt,
 			EndedAt:           item.EndedAt,
 			StartedBefore:     item.StartedBefore,
@@ -326,13 +327,23 @@ func ConvertMediaPlaybackToObjects(playback []models.MediaPlayback) []models.Med
 // resolveMediaArtworkURL turns a stored artwork reference into a URL the browser can
 // load. Spotify (and other public-URL providers) pass through unchanged; a Plex row
 // stores a PMS-relative thumb path (which needs the server token to fetch), so it is
-// rewritten to the authenticated artwork proxy rather than exposing the credential.
+// rewritten to the authenticated artwork proxy rather than exposing the credential. An
+// Audiobookshelf row stores its server-relative cover path and goes to the ABS cover proxy.
 func resolveMediaArtworkURL(provider string, artwork *string) *string {
 	if artwork == nil || *artwork == "" {
 		return artwork
 	}
 	if provider == models.MediaProviderPlex && strings.HasPrefix(*artwork, "/library/") {
 		proxied := "/api/auth/media/plex/artwork?path=" + url.QueryEscape(*artwork)
+		return &proxied
+	}
+	if provider == models.MediaProviderAudiobookshelf {
+		// A stored ABS cover path is never usable as-is (it needs the token); anything
+		// that is not one absCoverPath built is dropped rather than passed through.
+		proxied := absCoverProxyURL(*artwork)
+		if proxied == "" {
+			return nil
+		}
 		return &proxied
 	}
 	return artwork
