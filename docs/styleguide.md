@@ -509,10 +509,14 @@ of it shows.
 category ring, the name in the display font, and a single halo from the ring on arrival
 (`ach-ring-in` + `ach-halo`, off under reduced motion). The rest stays quiet: sentence-case
 `h2.ach-heading`s, a thin progress track, and **tiles** (`.ach-tile`) that are buttons on the
-inset convention with a small ring. A new tile is white with a `--success` border and a New
-`.meta-tag--success`; a locked one is transparent with a faded ring and padlock, so earned
-reads first. A stackable earned again gets a `×N` pill on its ring. Details open in the
-`.trm` dialog, never a hover overlay. The older `.achievement-*` tiles remain on `/users`.
+white cards (hairline, `--shadow-sm`) with a small ring. A new tile adds a `--success` border
+and a New `.meta-tag--success`. A locked one is a flat tile tinted with its category colour
+(`color-mix` 16% into white, no shadow) with a full-colour ring and navy text, so it is easy to
+read yet clearly not earned; an earlier transparent tile with a faded ring was too dim. A
+stackable earned again gets a `×N` pill on its ring. Details open in the `.trm` dialog, never a
+hover overlay. The profile's achievements panel (`.ach-panel`, `/users/:id`) is the same
+heading, progress and tiles inside a module panel; both pages render them through
+`web/js/achievement-tiles.js`. The legacy `.achievement-*` tile rules are gone.
 
 ### Chips & tags
 
@@ -1146,6 +1150,10 @@ blocks. Dynamic (`${…}`) values go through the `data-*` styles (rule 6 below).
   and the `!important` is gone: nothing in the stylesheets competes for the property, so it was
   presumably beating a Bootstrap-era rule that has since been removed. Applies to every page —
   they all use the same shell.
+- **Achievements redesigned on `.ach-*`, shared by `/achievements` and `/users/:id`.** The tile
+  and details dialog live in `achievement-tiles.js`; the old `.achievement-*` tile, overlay and
+  delegation-count rules (and the notes below about them) no longer apply. Locked tiles became
+  category-tinted surfaces after the faded-outline version proved hard to read.
 - **Locked achievement icons moved onto the shared avatar circle pattern.** `.achievement-image`
   did not clip its content and was `content-box`, so the ring added to the tile's footprint
   (6.4rem for a nominal 6rem) instead of sitting inside it, and the `<img>` carried its own

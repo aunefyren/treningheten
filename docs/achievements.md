@@ -29,6 +29,18 @@ Every tile is a button that opens the achievement's **details** in the shared di
 locked), when it was earned or "Not earned yet.", and whether it can be earned again. This
 replaced a hover overlay that phones couldn't reach.
 
+## On a profile (`/users/:id`)
+
+The profile shows off what its owner has: an **Achievements** panel with "N of M earned" and
+the earned tiles, newest first. Locked ones stay on `/achievements`. The tiles open the same
+details. On your own profile unseen ones carry the New tag and an "All achievements" button
+links to `/achievements`, but the profile never marks anything seen.
+
+The tiles, the details dialog and the progress line are one script,
+`web/js/achievement-tiles.js`, loaded by both pages. It keeps the shown catalog and the
+owner's entries (`achievementTilesRegister`), so a tile click opens details without another
+request; "earned" always means the profile owner's own delegations.
+
 ## What counts as seen
 
 A delegation is **unseen** until `/achievements` has shown it. After rendering, the page posts
