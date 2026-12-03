@@ -132,3 +132,40 @@ services:
       - ./data/treningheten/config:/tt-config
     entrypoint: ["sh", "-c", "apk add --no-cache -q curl jq sqlite tzdata >/dev/null && sh /seed-saved-workouts.sh --in-container"]
     restart: "no"
+
+  # One-shot: ./screenshot.sh <paths>. The harness's headless browser (pinned Playwright +
+  # Chromium, see screenshot/Dockerfile), on the harness network so it reaches the app as
+  # treningheten:8080. The script is mounted, not copied, so editing it needs no rebuild.
+  screenshot:
+    build: ./screenshot
+    profiles: ["screenshot"]
+    init: true
+    shm_size: 1gb # Chromium crashes on Docker's default 64 MB /dev/shm
+    environment:
+      HOME: /tmp
+      TT_BASE: http://treningheten:8080
+      TT_EMAIL: ${TT_EMAIL:-admin@test.local}
+      TT_PASSWORD: ${TT_PASSWORD:-Password123}
+    volumes:
+      - ./screenshot/screenshot.js:/screenshot.js:ro
+      - ./data/screenshots:/screenshots
+    entrypoint: ["node", "/screenshot.js"]
+    restart: "no"
+
+  # One-shot: ./seed-wrapped.sh, after ./seed.sh (and optionally ./seed-saved-workouts.sh).
+  # Seeds a year of varied training plus two more users, for the year in review. Writes the
+  # SQLite database directly, like seed-saved-workouts.
+  seed-wrapped:
+    image: alpine:3.20
+    profiles: ["seed"]
+    environment:
+      TZ: Europe/Oslo
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      TT_PORT: ${TT_PORT:-8080}
+      TT_EMAIL: ${TT_EMAIL:-admin@test.local}
+      TT_PASSWORD: ${TT_PASSWORD:-Password123}
+    volumes:
+      - ./seed-wrapped.sh:/seed-wrapped.sh:ro
+      - ./data/treningheten/config:/tt-config
+    entrypoint: ["sh", "-c", "apk add --no-cache -q curl jq sqlite tzdata >/dev/null && sh /seed-wrapped.sh --in-container"]
+    restart: "no"

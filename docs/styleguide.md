@@ -93,7 +93,7 @@ One blue-themed light system. Four groups:
 > progress fills and the accent read as **one family**. `--mediumblue`/`--lightblue` were
 > previously a slate ~213° that clashed with the brighter `--blue` accent; they were warmed onto
 > the accent's hue. Change one, keep them on-hue.
-| **Exceptions** | `--strava` `#fc4c02` (external brand); fireworks celebration hues; the **streak-heat scale** `--flame-1/2/3` (amber→orange→red, for the 🔥 by streak length); the dark instrument sub-palette (navy shades, `--ink-*`) | intentional, documented; not for general UI |
+| **Exceptions** | `--strava` `#fc4c02` (external brand); fireworks celebration hues; the **streak-heat scale** `--flame-1/2/3` (amber→orange→red, for the 🔥 by streak length); the dark instrument sub-palette (navy shades, `--ink-*`); the **New Year night** palette `--night-950/900/700`, `--gold`, `--gold-pale`, `--frost`, `--frost-dim` (the year in review only, see [Wrapped](#wrapped-year-in-review)) | intentional, documented; not for general UI |
 
 **Rules:** blue is the theme; signal hues appear *only* to communicate state (success/warning/
 error); external-brand colours only for that brand; decorative/instrument palettes stay inside
@@ -675,6 +675,29 @@ the 310×150 wide tile). ImageMagick ignores `<style>` in SVG, so `favicon.svg` 
 previewed that way. Check it in a browser. When icons change, bump `OFFLINE_VERSION` in
 `service-worker.js`: it precaches `/manifest.json` and `favicon.ico`.
 
+### Wrapped (year in review)
+
+`/wrapped` ([wrapped.md](wrapped.md)) is the **one dark page**, a deliberate exception to "light
+everywhere". The year in review is a once-a-year celebration that people share, so it gets a New
+Year night sky: midnight navy (`--night-950` → `--night-900`, a faint `--night-700` glow along the
+horizon) with champagne gold (`--gold`, `--gold-pale`) and frost text (`--frost`, `--frost-dim`).
+These tokens are not used anywhere else, except in the small `.wrapped-banner` that offers the
+story on the front page in December and January.
+
+- **One numeral per slide** (`.wr-numeral`, or `.wr-year` on the intro and outro) in the display
+  font, gold, at full size; its unit is smaller and pale gold. Everything else uses the body font,
+  left-aligned: `.wr-lead` says what the numeral counts, `.wr-text` adds detail.
+- **The calendar is a starfield** (`.wr-sky`, `.wr-star[data-level]`), with one row per month and
+  one star per day. Unlit days are faint `--night-700` dots; days with workouts are gold, larger
+  and brighter (with a soft glow at levels 3–4) the more workouts there were. It is the page's
+  signature and its one orchestrated animation: the stars light up month by month.
+- **Shared parts, recoloured:** buttons are the shared `.btn`, gold with navy text (`--ghost`:
+  frost text on a `--night-700` edge). Fireworks are the existing `.pyro`, on the intro and outro
+  only. Progress segments and fact rows are hairlines in `--night-700`. There are no cards or
+  shadows.
+- **Motion:** a slide fades in on a tap, the stars light up, and the fireworks play. All of it
+  is off under `prefers-reduced-motion`.
+
 ### Utilities — `.u-*`
 
 Atomic helpers in `utilities.css`, loaded last so a single utility class wins over the
@@ -725,6 +748,10 @@ blocks. Dynamic (`${…}`) values go through the `data-*` styles (rule 6 below).
 
 ## Decisions log
 
+- **Wrapped is the one dark page (#83).** The year in review breaks "light everywhere" on
+  purpose. It is a once-a-year celebration designed to be shared, so it gets its own New Year
+  night palette (`--night-*`, `--gold*`, `--frost*` in `tokens.css`). The tokens stay inside
+  `/wrapped` and its front-page banner. See [Wrapped](#wrapped-year-in-review).
 - **Strict CSP, no inline styles (#52).** Every `style="…"` left the markup. Initially hidden
   elements carry `hidden` instead of `display: none`, made reliable by a global
   `[hidden] { display: none !important; }` in `base.css` (the per-page `.day-page [hidden]` /

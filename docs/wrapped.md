@@ -5,6 +5,78 @@ they log: someone who only ticks days on the front page gets a shorter one than 
 imports Strava runs with heart rate or Hevy sets. The server decides which slides there are
 and the page only lays them out. Planned in issue #83.
 
+## Where it is offered
+
+- **Front page, 1 December to 31 January** (by the browser's date): a banner in the hero
+  (`loadWrappedBanner` in `web/js/frontpage.js`). In December it offers the current year,
+  labelled "so far"; in January the year that just ended. Hiding it is remembered per year
+  and per device (`localStorage` key `trh_wrapped_banner_hidden_<year>`), so next year's
+  banner shows again.
+- **Statistics, any time**: a "Year in review" panel on the Overview tab links to `/wrapped`.
+- **`/wrapped?year=YYYY`** works for any year. Without `?year=` the page shows the year that
+  just ended in January and the current year otherwise.
+
+## The page
+
+`web/html/wrapped.html`, `web/js/wrapped.js`, `web/css/wrapped.css`, served at `/wrapped` like
+every page in `web/html`.
+
+- **A full-screen story.** On a phone it fills the screen; on a larger screen it is a
+  phone-shaped frame in the middle of the night sky. Progress segments run along the top, and
+  a close button leads back to the front page. The navbar is in the markup, because the
+  shared login code expects it, but it is hidden.
+- **Moving through it.** Tap the left third to go back and anywhere else to go forward. You
+  can also swipe sideways (pointer events) or use the arrow keys; Escape closes the story.
+  There is no autoplay. The tap zones are two real buttons under the slide content. The
+  content lets taps through (`pointer-events: none`), except on its own links and buttons.
+- **Slides, in this order**, each only when its section is in the response: intro, big
+  numbers (with the "+23% vs 2025" chips when `previous` is present), calendar, activity mix,
+  distance, strength, records, effort, seasons, achievements, soundtrack, fun facts, group,
+  outro. An empty year gets a single slide that links to the other years. The outro links to
+  the other years, the front page and the statistics page.
+- **The group slide only celebrates.** The percentile is shown when it is 50% or more, and 100% reads "#1 … more than anyone else".
+  Below that, the slide says how many people worked out in the year and that the user was one
+  of them, rather than ranking them near the bottom.
+- **Fun comparisons** are display text, so they live in `wrapped.js`, not in the API:
+  distances (a marathon, Oslo to Lillehammer, Oslo to Bergen, Lindesnes to Nordkapp, around
+  the Earth, to the Moon; km and miles only), lifted weight (moose, family cars, humpback and
+  blue whales), and elevation (Galdhøpiggen, Mount Everest). The page picks the largest one
+  that fits at least once.
+- **The instance name** is read from the hidden navbar rather than templated into the JS file.
+  `/js/*.js` is rendered with `text/template`, which does no escaping, so a templated name
+  would land unescaped inside the markup strings.
+
+### Theme
+
+A New Year night sky: midnight navy with champagne gold, from the `--night-*`, `--gold*` and
+`--frost*` tokens in `tokens.css`. This is a deliberate exception to the light system,
+recorded in [styleguide.md](styleguide.md#wrapped-year-in-review).
+
+- **Type:** the display font is used only for the one big numeral per slide and the year.
+  Everything else uses the body font, left-aligned.
+- **The calendar is a starfield.** There is one row per month and one star per day, and a
+  day with workouts lights up gold, brighter with more workouts. The stars light up month by
+  month when the slide opens. That is the page's one orchestrated animation.
+- **Other motion:** a slide fades in when you move to it. The existing `.pyro` fireworks play
+  on the intro and outro only.
+- `prefers-reduced-motion` turns off all of it.
+
+## Checking it
+
+Check it in the harness ([conventions → Checking UI changes](conventions.md#checking-ui-changes)).
+`docker-test/seed-wrapped.sh` seeds every case:
+
+```bash
+cd docker-test
+./seed.sh && ./seed-saved-workouts.sh && ./seed-wrapped.sh
+./screenshot.sh --steps 14 /wrapped                                  # data-rich (the admin)
+./screenshot.sh --email kari@test.local --steps 8 /wrapped           # only ticks days
+./screenshot.sh "/wrapped?year=2001" "/wrapped?year=2025"            # empty year, past year
+./screenshot.sh --full / /statistics                                 # banner and stats panel
+```
+
+`TestWebAssetsAreCSPClean` and `TestInitRouterServesEveryWebFile` cover the assets.
+
 ## Endpoint
 
 `GET /api/auth/wrapped?year=YYYY` → `APIGetWrapped` (`controllers/wrapped.go`) returns

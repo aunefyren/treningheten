@@ -120,6 +120,13 @@ function statisticsPageHTML() {
                     </div>
                     <div id="overview-records"></div>
                 </div>
+                <div class="stat-panel">
+                    <div class="stats-panel-head">
+                        <h2 class="stats-heading">Year in review</h2>
+                        <a class="btn btn--ghost btn--sm" id="overview-wrapped-link" href="/wrapped">See your year</a>
+                    </div>
+                    <p class="stats-note">A look back at a whole year of training, told in slides. Pick another year at the end.</p>
+                </div>
             </section>
 
             <section class="stats-panel" role="tabpanel" id="stats-panel-records" aria-labelledby="stats-tab-records" hidden>
