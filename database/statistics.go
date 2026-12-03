@@ -28,12 +28,12 @@ func applyStatisticsDates(query *gorm.DB, filter StatisticsFilter) *gorm.DB {
 	return query
 }
 
-// GetStatisticsSessionRows returns one row per visible workout with its duration. Workouts
-// without activities (the front page's "+") are included: they are workouts too.
+// GetStatisticsSessionRows returns one row per visible workout with its duration and start
+// time. Workouts without activities (the front page's "+") are included: they are workouts too.
 func GetStatisticsSessionRows(userID uuid.UUID, filter StatisticsFilter) ([]models.StatisticsSessionRow, error) {
 	rows := []models.StatisticsSessionRow{}
 	query := Instance.Table("exercises AS e").
-		Select("e.id AS exercise_id, d.date AS date, e.counts_toward_goal AS counts_toward_goal, "+
+		Select("e.id AS exercise_id, d.date AS date, e.time AS time, e.counts_toward_goal AS counts_toward_goal, "+
 			"CASE WHEN e.duration > 0 THEN e.duration ELSE COALESCE(SUM(os.time), 0) END AS duration_seconds").
 		Joins("JOIN exercise_days AS d ON d.id = e.exercise_day_id AND d.enabled = true").
 		Joins("LEFT JOIN operations AS o ON o.exercise_id = e.id AND o.enabled = true").
@@ -41,7 +41,7 @@ func GetStatisticsSessionRows(userID uuid.UUID, filter StatisticsFilter) ([]mode
 		Where("e.enabled = true").
 		Where("e.is_on = true").
 		Where("d.user_id = ?", userID).
-		Group("e.id, d.date, e.counts_toward_goal, e.duration").
+		Group("e.id, d.date, e.time, e.counts_toward_goal, e.duration").
 		Order("d.date ASC")
 	if filter.ActionID != nil {
 		query = query.Where("EXISTS (SELECT 1 FROM operations AS fo WHERE fo.exercise_id = e.id AND fo.enabled = true AND fo.action_id = ?)", *filter.ActionID)

@@ -25,7 +25,8 @@ logged in.
 
 The queries are in `database/statistics.go` (`GetStatisticsSessionRows`,
 `GetStatisticsActivityRows`, `GetStatisticsSetRows`, `GetActionTracksForUser`), one flat row per
-workout, activity or set, so the controllers never walk GORM trees or parse streams.
+workout, activity or set, so the controllers never walk GORM trees or parse streams. The same
+rows feed the year in review ([wrapped.md](wrapped.md)).
 
 ## Overview
 

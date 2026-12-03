@@ -174,6 +174,10 @@ var closedDBCalls = []struct {
 	{"GetMediaConnectionsForProvider", true, func() error { _, err := GetMediaConnectionsForProvider(""); return err }},
 	{"GetMediaConnectionsForUser", true, func() error { _, err := GetMediaConnectionsForUser(uuid.UUID{}); return err }},
 	{"GetMediaPlaybackForExercise", true, func() error { _, err := GetMediaPlaybackForExercise(uuid.UUID{}); return err }},
+	{"GetMediaPlaybackForUserBetweenDates", true, func() error {
+		_, err := GetMediaPlaybackForUserBetweenDates(uuid.UUID{}, time.Time{}, time.Time{})
+		return err
+	}},
 	{"GetNewsPostByNewsID", true, func() error { _, err := GetNewsPostByNewsID(uuid.UUID{}); return err }},
 	{"GetNewsPosts", true, func() error { _, err := GetNewsPosts(); return err }},
 	{"GetOAuthClientByClientID", true, func() error { _, err := GetOAuthClientByClientID(""); return err }},
@@ -241,6 +245,7 @@ var closedDBCalls = []struct {
 		return err
 	}},
 	{"GetWheelviewByDebtIDAndUserID", true, func() error { _, _, err := GetWheelviewByDebtIDAndUserID(uuid.UUID{}, uuid.UUID{}); return err }},
+	{"GetWorkoutDaysForAllUsersBetweenDates", true, func() error { _, err := GetWorkoutDaysForAllUsersBetweenDates(time.Time{}, time.Time{}); return err }},
 	{"PruneUnusedOAuthClients", true, func() error { _, err := PruneUnusedOAuthClients(time.Time{}); return err }},
 	{"RegisterAchievementDelegationInDB", true, func() error { _, err := RegisterAchievementDelegationInDB(models.AchievementDelegation{}); return err }},
 	{"RegisterAchievementInDB", true, func() error { _, err := RegisterAchievementInDB(models.Achievement{}); return err }},

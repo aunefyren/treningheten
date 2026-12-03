@@ -14,10 +14,11 @@ import (
 // StatisticsSessionRow is one workout with its duration (the workout's own duration, else
 // its summed set times — the same cascade as the /exercises feed).
 type StatisticsSessionRow struct {
-	ExerciseID       uuid.UUID `json:"exercise_id"`
-	Date             time.Time `json:"date"`
-	CountsTowardGoal bool      `json:"counts_toward_goal"`
-	DurationSeconds  int64     `json:"duration_seconds"`
+	ExerciseID       uuid.UUID  `json:"exercise_id"`
+	Date             time.Time  `json:"date"`
+	Time             *time.Time `json:"time"`
+	CountsTowardGoal bool       `json:"counts_toward_goal"`
+	DurationSeconds  int64      `json:"duration_seconds"`
 }
 
 // StatisticsActivityRow is one activity with its sets rolled up and its stream rollups.
