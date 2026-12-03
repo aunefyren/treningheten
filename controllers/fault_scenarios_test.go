@@ -202,6 +202,7 @@ func faultScenarios() []faultScenario {
 		scenario("user statistics", 200, get("/api/auth/users/{member}/statistics", true)),
 		scenario("other user statistics", 200, get("/api/auth/users/{member}/statistics", false)),
 		scenario("statistics overview", 200, get("/api/auth/statistics/overview?period=12w", true)),
+		scenario("year in review", 200, get("/api/auth/wrapped", true)),
 		scenario("personal records", 200, get("/api/auth/records", true)),
 		scenario("record history", 200, func(t *testing.T, h *apiHarness, w faultWorld) faultRequest {
 			return faultRequest{"GET", "/api/auth/records/history?action_id=" + w.actionID.String() + "&key=longest_duration", w.memberToken, nil, nil}
