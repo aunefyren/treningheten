@@ -139,7 +139,7 @@ func buildWrappedAIPayload(w models.WrappedYear, firstName string) wrappedAIPayl
 		}
 	}
 	if s := w.Seasons; s != nil {
-		add("In the seasons you were in (%s), you reached the weekly goal in %d of %d weeks (%d%%), with a longest streak of %s.", joinAnd(s.Seasons), s.WeeksMet, s.WeeksJudged, s.PercentMet, pluralize(s.BestStreak, "week", "weeks"))
+		add("In the seasons you were in (%s), you reached the weekly goal in %d of %d weeks (%d%%), with a longest streak of %s in one season.", joinAnd(s.Seasons), s.WeeksMet, s.WeeksJudged, s.PercentMet, pluralize(s.BestStreak, "week", "weeks"))
 		if s.SickLeaveWeeks > 0 {
 			add("You took sick leave for %s.", pluralize(s.SickLeaveWeeks, "week", "weeks"))
 		}

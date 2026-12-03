@@ -216,7 +216,8 @@ its Monday.
 - The running week is judged only once its goal is met, so a week that isn't over yet never
   counts as missed.
 - `percent_met` is `weeks_met / weeks_judged`, rounded. `best_streak` is the longest run of met
-  weeks inside the year.
+  weeks inside the year, counted per season (a streak never carries from one season into the
+  next), so the page labels it "Longest streak in a season".
 - `spins_lost` are the wheel spins the user had to take, and `spins_won` those they were drawn
   as winner of. Both count debts dated in the year.
 

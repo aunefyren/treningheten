@@ -371,7 +371,7 @@ function slideSeasons(w) {
     var facts = [];
     if (seasons.weeks_judged > 0) {
         facts.push(["Weeks at the goal", seasons.weeks_met + " of " + seasons.weeks_judged]);
-        facts.push(["Longest streak", seasons.best_streak + " " + plural(seasons.best_streak, "week", "weeks")]);
+        facts.push(["Longest streak in a season", seasons.best_streak + " " + plural(seasons.best_streak, "week", "weeks")]);
     }
     if (seasons.sick_leave_weeks > 0) {
         facts.push(["Sick leave", seasons.sick_leave_weeks + " " + plural(seasons.sick_leave_weeks, "week", "weeks")]);
@@ -410,11 +410,15 @@ function slideAchievements(w) {
         ${namesText}`;
 }
 
-function coverHTML(item, sub) {
-    var art = item.artwork ? ` data-bg-image="${escapeHTML(item.artwork)}"` : "";
+// coverHTML renders a soundtrack item beside its cover. Without artwork the tile shows a glyph
+// for the kind of item instead, so it doesn't read as an image that failed to load.
+function coverHTML(item, sub, glyph) {
+    var art = item.artwork
+        ? `<span class="wr-cover-art" data-bg-image="${escapeHTML(item.artwork)}"></span>`
+        : `<span class="wr-cover-art wr-cover-art--glyph" aria-hidden="true">${glyph}</span>`;
     return `
         <div class="wr-cover">
-            <span class="wr-cover-art"${art}></span>
+            ${art}
             <span class="wr-cover-text">
                 <span class="wr-cover-title">${escapeHTML(item.title)}</span>
                 <span class="wr-cover-sub">${sub}</span>
@@ -426,10 +430,10 @@ function slideSoundtrack(w) {
     var s = w.soundtrack;
     var minutes = Math.round(((s.listening_time || 0) + (s.spoken_time || 0)) / 60);
     var covers = "";
-    if (s.top_artist) covers += coverHTML(s.top_artist, "Top artist, " + s.top_artist.count + " " + plural(s.top_artist.count, "play", "plays"));
-    if (s.top_track) covers += coverHTML(s.top_track, "Top song" + (s.top_track.artist ? ", by " + escapeHTML(s.top_track.artist) : ""));
-    if (s.top_audiobook) covers += coverHTML(s.top_audiobook, "Top audiobook" + (s.top_audiobook.artist ? ", by " + escapeHTML(s.top_audiobook.artist) : ""));
-    if (s.top_podcast) covers += coverHTML(s.top_podcast, "Top podcast, " + s.top_podcast.count + " " + plural(s.top_podcast.count, "episode", "episodes"));
+    if (s.top_artist) covers += coverHTML(s.top_artist, "Top artist, " + s.top_artist.count + " " + plural(s.top_artist.count, "play", "plays"), "♫");
+    if (s.top_track) covers += coverHTML(s.top_track, "Top song" + (s.top_track.artist ? ", by " + escapeHTML(s.top_track.artist) : ""), "♪");
+    if (s.top_audiobook) covers += coverHTML(s.top_audiobook, "Top audiobook" + (s.top_audiobook.artist ? ", by " + escapeHTML(s.top_audiobook.artist) : ""), "📖");
+    if (s.top_podcast) covers += coverHTML(s.top_podcast, "Top podcast, " + s.top_podcast.count + " " + plural(s.top_podcast.count, "episode", "episodes"), "🎙");
     var kinds = [];
     if (s.listening_time) kinds.push("music");
     if (s.audiobook_time) kinds.push("audiobooks");

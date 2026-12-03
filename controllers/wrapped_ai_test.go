@@ -81,7 +81,7 @@ func TestBuildWrappedAIPayload(t *testing.T) {
 		"Your highest heart rate was 192 bpm, during Bicycling on 1 February.",
 		"You climbed 1234.6 m in total.",
 		"Your hardest workout was Run on 11 April: 2 h 1 min at 150 bpm on average.",
-		"In the seasons you were in (Spring), you reached the weekly goal in 7 of 8 weeks (88%), with a longest streak of 5 weeks.",
+		"In the seasons you were in (Spring), you reached the weekly goal in 7 of 8 weeks (88%), with a longest streak of 5 weeks in one season.",
 		`You earned 1 achievement: "One of us".`,
 		"You listened to 60 minutes of music and audio while working out; your top artist was Aurora, with 84 plays, and your top song Runaway by Aurora.",
 		"Your earliest workout started at 07:08, on 17 March.",
@@ -110,7 +110,7 @@ func TestBuildWrappedAIPayload(t *testing.T) {
 	// Sick leave and the wheel are told only when they happened.
 	wheel := buildWrappedAIPayload(models.WrappedYear{Seasons: &models.WrappedSeasons{Seasons: []string{"A", "B"}, WeeksJudged: 2, WeeksMet: 1, PercentMet: 50, BestStreak: 1, SickLeaveWeeks: 1, SpinsWon: 2, SpinsLost: 1}}, "Ola")
 	for _, fact := range []string{
-		"In the seasons you were in (A and B), you reached the weekly goal in 1 of 2 weeks (50%), with a longest streak of 1 week.",
+		"In the seasons you were in (A and B), you reached the weekly goal in 1 of 2 weeks (50%), with a longest streak of 1 week in one season.",
 		"You took sick leave for 1 week.",
 		"You won the prize on the wheel 2 times.",
 		"You had to spin the wheel 1 time for missing your goal.",
