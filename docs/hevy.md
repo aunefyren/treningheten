@@ -20,6 +20,11 @@ no refresh/redirect lifecycle.
   `User.HevyProfileURL` (cleared on disconnect; kept only when it is an absolute `https` URL,
   see `hevyProfileURL`) so a Hevy link can be shown on the profile,
   gated by the `User.HevyPublic` visibility toggle (default true; mirrors `StravaPublic`).
+- `User.HevyImportPrivate` (default false; "Make new Hevy workouts private" on the account
+  page) makes a **newly imported** workout private (`Exercise.Private`). Hevy's API has no
+  per-workout visibility field, so this per-user default stands in for it. It is applied on
+  the first import only: a re-sync never touches `Private`, so a session the user made public
+  (or private) in the builder stays that way.
 - `User.HevyConnected` (`bool`, `gorm:"-"`) is a derived flag set only on the user's own
   `GET /api/auth/users/:id` response so the frontend can show connect vs. disconnect
   state without ever seeing the key.

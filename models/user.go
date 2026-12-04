@@ -59,8 +59,12 @@ type User struct {
 	HevyLastSync           *time.Time `json:"-" gorm:"default: null"`
 	HevyProfileURL         *string    `json:"hevy_profile_url" gorm:"default: null"`
 	HevyPublic             *bool      `json:"hevy_public" gorm:"default: true"`
-	HevyConnected          bool       `json:"hevy_connected" gorm:"-"`
-	StravaConnected        bool       `json:"strava_connected" gorm:"-"`
+	// HevyImportPrivate makes newly imported Hevy workouts private (hidden from the feeds).
+	// Hevy's API has no per-workout visibility, so this per-user default stands in for it.
+	// Applied on first import only; re-syncs keep whatever the user set in the builder.
+	HevyImportPrivate *bool `json:"hevy_import_private" gorm:"default: false"`
+	HevyConnected     bool  `json:"hevy_connected" gorm:"-"`
+	StravaConnected   bool  `json:"strava_connected" gorm:"-"`
 	// IntegrationHealth is set only when a user reads their own account: the health of
 	// their Strava / Hevy connections, keyed by provider. See docs/integration-health.md.
 	IntegrationHealth map[string]IntegrationHealthObject `json:"integration_health,omitempty" gorm:"-"`
@@ -174,6 +178,7 @@ type UserPartialUpdateRequest struct {
 	// duplicate detection off.
 	ActivitySourcePriority *string `json:"activity_source_priority" sanitize:"trim"`
 	HevyPublic             *bool   `json:"hevy_public"`
+	HevyImportPrivate      *bool   `json:"hevy_import_private"`
 	WheelColor             *string `json:"wheel_color" sanitize:"trim"`
 	WheelBorderColor       *string `json:"wheel_border_color" sanitize:"trim"`
 	WheelEmoji             *string `json:"wheel_emoji" sanitize:"trim"`

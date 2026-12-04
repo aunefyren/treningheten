@@ -202,9 +202,12 @@ func TestAccountSettings(t *testing.T) {
 	}
 
 	h.ok("PATCH", userPath, token, models.UserPartialUpdateRequest{
-		SundayAlert: boolPtr(true), StravaPublic: boolPtr(true), HevyPublic: boolPtr(false),
+		SundayAlert: boolPtr(true), StravaPublic: boolPtr(true), HevyPublic: boolPtr(false), HevyImportPrivate: boolPtr(true),
 		WheelColor: stringPtr("#112233"), WheelBorderColor: stringPtr("#445566"), WheelEmoji: stringPtr("🔥"),
 	})
+	if importPrivate := field(t, h.ok("GET", userPath, token, nil), "user", "hevy_import_private"); importPrivate != true {
+		t.Errorf("hevy_import_private = %v after PATCH, want true", importPrivate)
+	}
 	h.expect(http.StatusBadRequest, "PATCH", userPath, token, models.UserPartialUpdateRequest{WheelColor: stringPtr("red; drop table")})
 	// The path id is ignored: a PATCH always updates the caller, so another user's
 	// request can't touch this account.

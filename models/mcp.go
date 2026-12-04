@@ -93,6 +93,7 @@ type MCPActivity struct {
 	HasStreams       bool             `json:"has_streams" jsonschema:"true if this activity has Strava sensor streams. For the ANALYSIS layer (per-km/mile splits, heart-rate zones, aerobic decoupling, walk/stop breaks, HR-by-gradient) re-call get_activity with the include parameter — that is far cheaper than get_activity_streams, which is only needed for the raw second-by-second series"`
 	HasSoundtrack    bool             `json:"has_soundtrack" jsonschema:"true if listening history (music/podcast/audiobook) was matched to this session; call get_activity_soundtrack for the tracks. The soundtrack is a session-level fact, so every activity in the same session shares it"`
 	CountsTowardGoal bool             `json:"counts_toward_goal" jsonschema:"whether the parent session tallies toward the user's weekly goal; false means it is logged but deliberately excluded (a session-level flag, so every activity in the same session shares it)"`
+	Private          bool             `json:"private" jsonschema:"whether the parent session is private: hidden from the other users' feeds, but still counted in goals, streaks and statistics (a session-level flag)"`
 	Sets             []MCPActivitySet `json:"sets,omitempty"`
 	// AnalysisHint is an in-band nudge: on a stream-backed activity fetched WITHOUT include,
 	// it names the include blocks the caller can re-request for the analysis layer, so the
@@ -150,6 +151,7 @@ type MCPActivitySummary struct {
 	HasStreams           bool       `json:"has_streams" jsonschema:"true if this activity has Strava sensor streams. For splits, heart-rate zones and derived metrics (decoupling, breaks) call get_activity with include; get_activity_streams is only for the raw second-by-second series"`
 	Source               string     `json:"source" jsonschema:"where this activity came from: strava, hevy or manual"`
 	CountsTowardGoal     bool       `json:"counts_toward_goal" jsonschema:"whether the parent session tallies toward the user's weekly goal; false means it is logged but deliberately excluded"`
+	Private              bool       `json:"private" jsonschema:"whether the parent session is private: hidden from the other users' feeds, but still counted in goals, streaks and statistics"`
 	SessionID            string     `json:"session_id" jsonschema:"id of the parent session; activities sharing a session_id were logged together"`
 	SessionActivityCount int        `json:"session_activity_count" jsonschema:"total number of activities in the parent session, independent of the current search filter"`
 }
@@ -180,6 +182,7 @@ type MCPWorkoutSummary struct {
 	HasStreams       bool                 `json:"has_streams" jsonschema:"true if any activity in this workout has Strava sensor streams; the activity ids inside are what get_activity and get_activity_streams take"`
 	Source           string               `json:"source" jsonschema:"where this workout came from: strava, hevy or manual"`
 	CountsTowardGoal bool                 `json:"counts_toward_goal" jsonschema:"whether this workout tallies toward the user's weekly goal; false means it is logged but deliberately excluded"`
+	Private          bool                 `json:"private" jsonschema:"whether this workout is private: hidden from the other users' feeds, but still counted in goals, streaks and statistics"`
 	ActivityCount    int                  `json:"activity_count" jsonschema:"how many activities the workout is made of; 0 means the user logged the workout without recording what they did"`
 	Activities       []MCPActivitySummary `json:"activities" jsonschema:"the activities this workout was made of, in the order they were logged; empty when the user just logged that they worked out"`
 }

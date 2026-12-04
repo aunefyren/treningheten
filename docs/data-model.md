@@ -149,7 +149,10 @@ Strava and media features read.
     session still tallies toward the goal, the season streak and the leaderboard — it hides
     *what* you did, not *that* you trained. Strava mirrors its own privacy setting onto it
     on every sync (see [strava.md](strava.md)); manual and Hevy sessions use the builder
-    toggle.
+    toggle. A new Hevy import starts private when the user turned on
+    `User.HevyImportPrivate` (Hevy itself has no per-workout visibility; see
+    [hevy.md](hevy.md)). There is no bulk privacy (hide a week, hide everything by default):
+    decided against in #32.
 
     On the **profile statistics** (`GET /api/auth/users/:user_id/statistics`) the same
     reasoning splits one level finer. A private session keeps counting toward the session

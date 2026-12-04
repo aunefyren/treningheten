@@ -356,6 +356,8 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 		exercise.Enabled = true
 		exercise.IsOn = true
 		exercise.CountsTowardGoal = true
+		// Hevy has no per-workout visibility, so the user's import default decides.
+		exercise.Private = user.HevyImportPrivate != nil && *user.HevyImportPrivate
 	}
 	// Stored in UTC, like Strava's StartDate: SQLite compares datetimes as text, so a zoned
 	// value would fall outside the UTC bounds the duplicate-window queries use.

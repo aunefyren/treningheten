@@ -1100,6 +1100,10 @@ func APIPartialUpdateUser(context *gin.Context) {
 		userObject.HevyPublic = userUpdateRequest.HevyPublic
 	}
 
+	if userUpdateRequest.HevyImportPrivate != nil {
+		userObject.HevyImportPrivate = userUpdateRequest.HevyImportPrivate
+	}
+
 	// Wheel appearance. An empty value clears the field (reverts to auto-assignment).
 	if userUpdateRequest.WheelColor != nil {
 		color := *userUpdateRequest.WheelColor
