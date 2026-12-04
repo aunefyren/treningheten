@@ -149,10 +149,43 @@ strength); user-created actions pick it in the "Add exercise" form or default fr
 (lifting → strength, moving → cardio, timing → general). `backfillActionCategories` filled
 existing rows once.
 
-Actions are global, so a name one user creates is shown to everyone. `APICreateAction`
-rejects names longer than `models.MaxActionNameLength` (64 runes) or containing `<`, `>`,
-`"`, `` ` ``, `\` or control characters (`models.ValidActionName`); the frontend escapes them
-as well.
+A user-created action's name shows to everyone who sees that user's activities, even when the
+action is private (below). `APICreateAction` rejects names longer than
+`models.MaxActionNameLength` (64 runes) or containing `<`, `>`, `"`, `` ` ``, `\` or control
+characters (`models.ValidActionName`), and the frontend escapes them as well.
+
+### Private activity types
+
+An `Action` with `UserID` set is **private**: it belongs to that user. `UserID` NULL means
+the shared catalog.
+
+**Where they come from:**
+- **The builder:** "Add activity type" creates a private action. Only an admin sees a
+  **Share with everyone** checkbox, which sends `shared: true` and creates a global action.
+  A non-admin sending `shared` gets 403. Sharing needs an admin-scoped token and an account
+  that is still an admin, as the admin routes do.
+- **Hevy:** custom exercises become private actions keyed by template
+  ([hevy.md](hevy.md#exercise--action-mapping-building-blocks-implemented)).
+
+**Rules:**
+- **Picker:** `GET /api/auth/actions` returns the catalog plus the caller's own actions
+  (`GetEnabledActionsVisibleToUser`). The picker tags the caller's own with a "Private"
+  `.meta-tag`.
+- **Using one:** creating or updating an operation resolves the action with
+  `GetVisibleActionByID` / `GetVisibleActionByName`. A user's own action wins over a catalog
+  namesake. Another user's private action is "not found", and so is its
+  `/actions/:id/statistics` and goal-setting validation.
+- **Names:** a new action's English or Norwegian name must not match any action the user can
+  already see, ignoring case (409, `ActionNameTakenForUser`). The builder selects by name, so
+  names stay unambiguous. Two users may each have a private "Kettlebell Flow".
+- **Catalog lookups** match global actions only: `GetGlobalEnabledActions` (the seeders' dedupe),
+  `GetActionByStravaName`, `GetActionByHevyTemplateID`, `GetEnabledActionByName`,
+  `GetActionByName` and `GetActivityTypeActions`. A private action never captures a Strava
+  sport, a catalog Hevy template or a name match.
+- **Showing one:** rendering an operation (`ConvertOperationToOperationObject`) loads its
+  action unscoped. Private only keeps the action out of other users' pickers; its name still
+  shows on the owner's activities in the feed, leaderboards and Wrapped.
+- **Promotion:** a private action can't yet be promoted to the catalog.
 
 ### Equipment
 
@@ -278,8 +311,30 @@ imported from Hevy adds a **Floors** or **Steps** tile from `OperationSet.Floors
 In the editor, a set's time field edits `moving_time`, but shows `time` while `moving_time` is
 empty, since imports (Hevy, Strava) fill `time`. A **Floors** or **Steps** column appears when
 a set of the activity carries one (`we-has-floors`/`we-has-steps`); the inputs are always in the
-DOM, so every set update sends both and a cleared field clears the count. An activity without an action (a Hevy custom
-exercise with no namesake) shows its title as the activity-type placeholder.
+DOM, so every set update sends both and a cleared field clears the count. An activity without
+an action (an imported title that matched none) shows its title as the activity-type placeholder.
+
+### Order of activities and sets
+
+`Operation.Position` orders a session's activities and `OperationSet.Position` an activity's
+sets. The Convert layer sorts by `(position, created_at)`, so rows from before the column (all
+0) keep their creation order. There is no backfill.
+
+**How positions are set:**
+- **New rows:** manual and Strava creates append (`GetNextOperationPosition` /
+  `GetNextOperationSetPosition`, max + 1 over enabled rows).
+- **Hevy:** imports take Hevy's `index`.
+- **Builder:** each activity card has a stacked up/down pair at the end of its head, and each
+  set row has one as its last column (`moveButtonsHTML`). The first item's up and the last
+  item's down are disabled. A move updates the cache and re-renders at once, then sends the
+  whole new order. If the API refuses, the old order comes back.
+
+**Endpoints:**
+- `PUT /api/auth/exercises/:exercise_id/operation-order` with `{"operation_ids": [...]}`.
+- `PUT /api/auth/operations/:operation_id/set-order` with `{"operation_set_ids": [...]}`.
+
+The list must be exactly the parent's enabled children, each once (else 400). The parent is
+looked up scoped to the caller (else 404). Positions are rewritten 0..n-1 in one transaction.
 
 All of it consumes one server-computed `models.StreamSummary` attached to each `OperationObject`
 (`stream_summary` — the same shape the MCP `get_activity_streams` tool returns), rather than

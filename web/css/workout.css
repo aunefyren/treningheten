@@ -1583,3 +1583,43 @@ button.day-week-tile:hover { background: var(--white); border-color: var(--modul
   }
   .day-season-rest { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* ── Reorder controls (moveOperation / moveOperationSet in exercise.js) ──────
+   A stacked up/down pair: narrow enough to sit in the activity head and as the last
+   set column on a phone. The end of the list disables its button rather than hiding
+   it, so rows stay aligned. */
+.we-move { display: inline-flex; flex-direction: column; gap: 0.15rem; flex-shrink: 0; }
+.we-move-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7rem;
+  height: 1.15rem;
+  padding: 0;
+  margin: 0;
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.we-move-btn img { width: 0.85rem; height: 0.85rem; opacity: 0.7; }
+.we-move-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--blue-050); }
+.we-move-btn:hover:not(:disabled) img { opacity: 1; }
+.we-move-btn:disabled { cursor: default; opacity: 0.35; }
+.we-col-move { flex: 0 0 1.7rem; display: flex; justify-content: center; }
+
+/* "Private" marker on a user's own activity type in the picker. */
+.we-private-tag { margin-left: 0.35rem; color: var(--text-dim); vertical-align: middle; }
+
+/* "Share with everyone" in the new-activity-type modal (admins only). */
+#trm-root .trm-body .trm-field.we-share-field { flex-direction: row; align-items: center; gap: 0.5rem; cursor: pointer; }
+#trm-root .trm-body .we-share-field input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
+#trm-root .trm-body .we-share-hint { font-size: 0.8rem; margin: 0.25rem 0 0.9rem; }
+
+/* On a phone the activity head holds the type, the name, two icons and the move pair; trim
+   the icon padding so the name keeps its room. */
+@media (max-width: 480px) {
+  .we-exercise-head { gap: 0.3rem; }
+  .we-exercise-head .wv-action-icon { padding: 0.35rem; }
+}

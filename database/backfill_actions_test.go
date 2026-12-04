@@ -220,3 +220,197 @@ func TestGetEnabledActionByName(t *testing.T) {
 		}
 	}
 }
+
+func TestBackfillHevyCustomActions(t *testing.T) {
+	newTestDB(t)
+	alice := makeTestUser(t, "alice-custom@test.dev", nil)
+	bob := makeTestUser(t, "bob-custom@test.dev", nil)
+
+	newSession := func(userID uuid.UUID, hevyWorkoutID *string) uuid.UUID {
+		day := models.ExerciseDay{UserID: &userID, Enabled: true, Date: time.Now()}
+		day.ID = uuid.New()
+		insertRow(t, &day)
+		exercise := models.Exercise{ExerciseDayID: day.ID, Enabled: true, IsOn: true, HevyWorkoutID: hevyWorkoutID}
+		exercise.ID = uuid.New()
+		insertRow(t, &exercise)
+		return exercise.ID
+	}
+	aliceHevy := newSession(alice.ID, strPtr("workout-a"))
+	aliceHevy2 := newSession(alice.ID, strPtr("workout-a2"))
+	bobHevy := newSession(bob.ID, strPtr("workout-b"))
+	aliceManual := newSession(alice.ID, nil)
+
+	padel := models.Action{Enabled: true, Name: "Padel", NorwegianName: "Padel", Type: "timing", Category: models.ActionCategorySport}
+	padel.ID = uuid.New()
+	insertRow(t, &padel)
+
+	newOperation := func(exerciseID uuid.UUID, note string, operationType string) uuid.UUID {
+		operation := models.Operation{ExerciseID: exerciseID, Enabled: true, Type: operationType, WeightUnit: "kg", DistanceUnit: "km", Note: strPtr(note)}
+		operation.ID = uuid.New()
+		insertRow(t, &operation)
+		return operation.ID
+	}
+	aliceFlow := newOperation(aliceHevy, "Kettlebell Flow", "lifting")
+	aliceFlowAgain := newOperation(aliceHevy2, " kettlebell flow ", "lifting")
+	bobFlow := newOperation(bobHevy, "Kettlebell Flow", "timing")
+	alicePadel := newOperation(aliceHevy, "padel", "timing")
+	placeholder := newOperation(aliceHevy, "Custom exercise", "lifting")
+	manual := newOperation(aliceManual, "Kettlebell Flow", "lifting")
+
+	backfillHevyCustomActions()
+
+	aliceAction := loadOperation(t, aliceFlow)
+	if aliceAction.ActionID == nil || aliceAction.Note != nil {
+		t.Fatalf("alice's custom exercise = action %v note %v, want an action and no note", aliceAction.ActionID, deref(aliceAction.Note))
+	}
+	private := loadAction(t, *aliceAction.ActionID)
+	if private.UserID == nil || *private.UserID != alice.ID || private.Name != "Kettlebell Flow" || private.Type != "lifting" || private.Category != models.ActionCategoryStrength {
+		t.Errorf("alice's private action = %+v, want hers, named Kettlebell Flow, lifting/strength", private)
+	}
+	if again := loadOperation(t, aliceFlowAgain); again.ActionID == nil || *again.ActionID != private.ID {
+		t.Errorf("the same title in another session got action %v, want %s", again.ActionID, private.ID)
+	}
+	bobOperation := loadOperation(t, bobFlow)
+	if bobOperation.ActionID == nil || *bobOperation.ActionID == private.ID {
+		t.Fatalf("bob's custom exercise got action %v, want his own", bobOperation.ActionID)
+	}
+	if bobAction := loadAction(t, *bobOperation.ActionID); bobAction.UserID == nil || *bobAction.UserID != bob.ID || bobAction.Type != "timing" {
+		t.Errorf("bob's private action = %+v, want his, timing", bobAction)
+	}
+	if padelOperation := loadOperation(t, alicePadel); padelOperation.ActionID == nil || *padelOperation.ActionID != padel.ID {
+		t.Errorf("a title matching a catalog action got %v, want Padel", padelOperation.ActionID)
+	}
+	if untouched := loadOperation(t, placeholder); untouched.ActionID != nil || deref(untouched.Note) != "Custom exercise" {
+		t.Errorf("the placeholder title was backfilled: %v/%v", untouched.ActionID, deref(untouched.Note))
+	}
+	if untouched := loadOperation(t, manual); untouched.ActionID != nil {
+		t.Errorf("a non-Hevy activity was backfilled: %v", untouched.ActionID)
+	}
+
+	// Self-limiting: a second run creates nothing.
+	var before, after int64
+	Instance.Model(&models.Action{}).Count(&before)
+	backfillHevyCustomActions()
+	Instance.Model(&models.Action{}).Count(&after)
+	if before != after {
+		t.Errorf("second run created %d actions", after-before)
+	}
+}
+
+func TestActionVisibility(t *testing.T) {
+	newTestDB(t)
+	owner := makeTestUser(t, "owner-visibility@test.dev", nil)
+	other := makeTestUser(t, "other-visibility@test.dev", nil)
+
+	global := models.Action{Enabled: true, Name: "Run", NorwegianName: "Løp", Type: "moving", StravaName: "Run", Category: models.ActionCategoryCardio}
+	global.ID = uuid.New()
+	insertRow(t, &global)
+	templateID := "tmpl-private"
+	private := models.Action{Enabled: true, Name: "Secret Run", NorwegianName: "Hemmelig løp", Type: "moving", StravaName: "SecretRun", HevyTemplateID: &templateID, Category: models.ActionCategoryCardio, UserID: &owner.ID}
+	private.ID = uuid.New()
+	insertRow(t, &private)
+	shadow := models.Action{Enabled: true, Name: "Run", Type: "moving", Category: models.ActionCategoryCardio, UserID: &owner.ID}
+	shadow.ID = uuid.New()
+	insertRow(t, &shadow)
+
+	// Catalog lookups see global actions only.
+	if globals, _ := GetGlobalEnabledActions(); len(globals) != 1 || globals[0].ID != global.ID {
+		t.Errorf("GetGlobalEnabledActions = %v, want only the catalog action", globals)
+	}
+	if action, _ := GetActionByStravaName("SecretRun"); action != nil {
+		t.Error("a private action matched a Strava sport lookup")
+	}
+	if action, _ := GetActionByHevyTemplateID(templateID); action != nil {
+		t.Error("a private action matched a catalog Hevy template lookup")
+	}
+	if action, _ := GetEnabledActionByName("Run"); action == nil || action.ID != global.ID {
+		t.Errorf("GetEnabledActionByName(Run) = %v, want the catalog action despite a private namesake", action)
+	}
+	if types, _ := GetActivityTypeActions(); len(types) != 1 {
+		t.Errorf("GetActivityTypeActions returned %d actions, want only the catalog one", len(types))
+	}
+
+	// Visible lookups add the user's own.
+	if visible, _ := GetEnabledActionsVisibleToUser(owner.ID); len(visible) != 3 {
+		t.Errorf("owner sees %d actions, want 3", len(visible))
+	}
+	if visible, _ := GetEnabledActionsVisibleToUser(other.ID); len(visible) != 1 {
+		t.Errorf("other user sees %d actions, want 1", len(visible))
+	}
+	if _, err := GetVisibleActionByID(private.ID, owner.ID); err != nil {
+		t.Errorf("owner can't see their action: %v", err)
+	}
+	if _, err := GetVisibleActionByID(private.ID, other.ID); err == nil {
+		t.Error("another user sees a private action by id")
+	}
+	if action, err := GetVisibleActionByName("run", owner.ID); err != nil || action.ID != shadow.ID {
+		t.Errorf("owner's \"run\" = %v (%v), want their own action first", action.ID, err)
+	}
+	if action, err := GetVisibleActionByName("RUN", other.ID); err != nil || action.ID != global.ID {
+		t.Errorf("other's \"RUN\" = %v (%v), want the catalog action", action.ID, err)
+	}
+	if action, _ := GetPrivateActionByHevyTemplateID(other.ID, templateID); action != nil {
+		t.Error("a private Hevy template matched for another user")
+	}
+	if taken, _ := ActionNameTakenForUser(other.ID, []string{"hemmelig løp"}); taken {
+		t.Error("another user's private name counts as taken")
+	}
+	if taken, _ := ActionNameTakenForUser(owner.ID, []string{"", "HEMMELIG LØP"}); !taken {
+		t.Error("the owner's own Norwegian name is not taken")
+	}
+}
+
+func TestOperationPositions(t *testing.T) {
+	newTestDB(t)
+	user := makeTestUser(t, "positions@test.dev", nil)
+	day := models.ExerciseDay{UserID: &user.ID, Enabled: true, Date: time.Now()}
+	day.ID = uuid.New()
+	insertRow(t, &day)
+	exercise := models.Exercise{ExerciseDayID: day.ID, Enabled: true, IsOn: true}
+	exercise.ID = uuid.New()
+	insertRow(t, &exercise)
+
+	if next, err := GetNextOperationPosition(exercise.ID); err != nil || next != 0 {
+		t.Fatalf("first position = %d (%v), want 0", next, err)
+	}
+	ids := []uuid.UUID{}
+	for i := 0; i < 3; i++ {
+		operation := models.Operation{ExerciseID: exercise.ID, Enabled: true, Type: "lifting", WeightUnit: "kg", DistanceUnit: "km", Position: i * 5}
+		operation.ID = uuid.New()
+		insertRow(t, &operation)
+		ids = append(ids, operation.ID)
+	}
+	if next, _ := GetNextOperationPosition(exercise.ID); next != 11 {
+		t.Errorf("next position = %d, want 11", next)
+	}
+	if err := SetOperationPositions(exercise.ID, []uuid.UUID{ids[2], ids[0], ids[1]}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[uuid.UUID]int{ids[2]: 0, ids[0]: 1, ids[1]: 2} {
+		if got := loadOperation(t, id).Position; got != want {
+			t.Errorf("position of %s = %d, want %d", id, got, want)
+		}
+	}
+
+	if next, err := GetNextOperationSetPosition(ids[0]); err != nil || next != 0 {
+		t.Fatalf("first set position = %d (%v), want 0", next, err)
+	}
+	setIDs := []uuid.UUID{}
+	for i := 0; i < 2; i++ {
+		set := models.OperationSet{OperationID: ids[0], Enabled: true, Position: i}
+		set.ID = uuid.New()
+		insertRow(t, &set)
+		setIDs = append(setIDs, set.ID)
+	}
+	if next, _ := GetNextOperationSetPosition(ids[0]); next != 2 {
+		t.Errorf("next set position = %d, want 2", next)
+	}
+	if err := SetOperationSetPositions(ids[0], []uuid.UUID{setIDs[1], setIDs[0]}); err != nil {
+		t.Fatal(err)
+	}
+	var reordered models.OperationSet
+	Instance.Where("operation_sets.id = ?", setIDs[1]).First(&reordered)
+	if reordered.Position != 0 {
+		t.Errorf("reordered set position = %d, want 0", reordered.Position)
+	}
+}

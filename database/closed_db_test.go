@@ -8,6 +8,7 @@ import "testing"
 // the zero-value arguments the sweep uses (an empty id list, a zero heart-rate peak, an
 // empty playback list) — correctly, since there is nothing to read or write.
 var shortCircuitOnEmptyInput = map[string]bool{
+	"ActionNameTakenForUser":                         true,
 	"BumpObservedMaxHeartrate":                       true,
 	"CountStravaActivitiesForExercises":              true,
 	"GetCarryOverUsesForGoalIDsBetweenDates":         true,

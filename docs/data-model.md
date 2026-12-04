@@ -171,7 +171,9 @@ Strava and media features read.
 - **Operation** (`models/operation.go`) — **one activity type** inside a session (a run,
   a lift). Points at an `Action` and optionally a `Gear`. Carries per-operation
   `WeightUnit`/`DistanceUnit` (free-form — never blindly sum across them), `Tags`
-  (`TagList`, JSON column), and `Duration` (seconds).
+  (`TagList`, JSON column), and `Duration` (seconds). `Position` orders the activities of a
+  session (sorted with `CreatedAt` as the tie-break; see
+  [exercises.md](exercises.md#order-of-activities-and-sets)).
   Also carries the **stream rollups** (average/max heart rate, cadence, temperature,
   elevation gain, average power) and `StreamDerivedVersion`, the version they were computed
   with; see [statistics.md](statistics.md#stream-derived-data-and-its-version).
@@ -182,12 +184,16 @@ Strava and media features read.
 - **OperationSet** (`models/operation.go`) — a **set / lap** of an operation:
   `Repetitions`, `Weight`, `Distance`, `Time`/`MovingTime` (both seconds), `Floors`/`Steps`
   (stair-machine counts, only from Hevy so far), plus the Strava per-set data (`StravaStreams` JSON blob, retrieval guards). This is the leaf
-  where the raw numbers live.
+  where the raw numbers live. `Position` orders the sets of an activity, like `Operation.Position`.
 - **Action** (`models/operation.go`) — the **catalog** of activity types (run, bench
   press, …): names (incl. `NorwegianName`, `StravaName`, `HevyTemplateID` for import
   mapping), `Type` (how it is measured), `Category` (what kind of training — drives the
-  session headline), `Equipment`, `BodyPart`, `HasLogo`. Shared reference data, not per-user.
-  See [exercises.md](exercises.md#session-headline-title-feed-phrase-logos).
+  session headline), `Equipment`, `BodyPart`, `HasLogo`. Shared reference data, except where
+  `UserID` is set: then the action is **private** to that user (their builder-made
+  types and Hevy custom exercises). Catalog lookups ignore private actions; the picker and
+  per-action reads use "visible to the user" lookups (catalog plus own). See
+  [exercises.md](exercises.md#private-activity-types) and
+  [exercises.md](exercises.md#session-headline-title-feed-phrase-logos).
 - **Gear** (`models/gear.go`) — a piece of equipment (shoe/bike) a user logs against,
   linked per-operation via `Operation.GearID`. Total distance is **computed** from
   linked operations, not stored (`GearObject.Distance`). See [gear.md](gear.md).

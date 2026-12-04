@@ -14,6 +14,7 @@ func GetActivityTypeActions() (actions []models.Action, err error) {
 	actions = []models.Action{}
 	record := Instance.
 		Where("actions.enabled = ?", true).
+		Where("actions.user_id IS NULL").
 		Where("actions.strava_name <> ?", "").
 		Order("actions.name asc").
 		Find(&actions)

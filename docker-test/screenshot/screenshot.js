@@ -15,8 +15,9 @@
 //                          so nothing is caught mid-animation)
 //   --base URL             another server (default the harness app, $TT_BASE)
 //   --select SEL=VALUE     pick VALUE in the <select> SEL before shooting (repeatable)
-//   --check SEL            tick the checkbox SEL before shooting (repeatable); the actions run
-//                          in the order given, after the page has loaded
+//   --check SEL            tick the checkbox SEL before shooting (repeatable)
+//   --click SEL            click SEL before shooting (repeatable), e.g. to open an editor or
+//                          a modal; the actions run in the order given, after the page loads
 //   --element SEL          shoot only that element (scrolled into view), not the viewport
 //
 //   ./docker-test/screenshot.sh --select '#push-target=seasons' --check '#push-seasons input' \
@@ -58,6 +59,7 @@ function parseArgs(argv) {
             options.actions.push({ kind: "select", selector, choice });
         }
         else if (arg === "--check") options.actions.push({ kind: "check", selector: value() });
+        else if (arg === "--click") options.actions.push({ kind: "click", selector: value() });
         else if (arg === "--element") options.element = value();
         else if (arg.startsWith("--")) throw new Error("unknown option " + arg);
         else options.paths.push(arg);
@@ -110,6 +112,7 @@ async function main() {
             for (const action of options.actions) {
                 if (action.kind === "select") await page.selectOption(action.selector, action.choice);
                 // .first(): a selector may match a list (the first checkbox of a group).
+                else if (action.kind === "click") await page.locator(action.selector).first().click();
                 else await page.locator(action.selector).first().check();
                 await page.waitForLoadState("networkidle");
                 await page.waitForTimeout(300);

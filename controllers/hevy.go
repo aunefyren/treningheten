@@ -130,16 +130,28 @@ func hevyTypeToActionType(hevyType string) string {
 	return models.HevyActionType(hevyType)
 }
 
-// getOrCreateHevyAction resolves the global Action for a Hevy exercise template.
-// Custom exercises (is_custom=true) are private to a single user, so they never create
-// a global Action — the caller represents those on the Operation itself. Official-catalog
-// templates are looked up by HevyTemplateID and auto-created on miss.
-func getOrCreateHevyAction(template models.HevyExerciseTemplate) (*models.Action, error) {
-	if template.IsCustom || strings.TrimSpace(template.ID) == "" {
+// getOrCreateHevyAction resolves the Action for one exercise of a Hevy workout. Official
+// catalog templates map onto the global Action keyed by HevyTemplateID, auto-created on miss.
+// Custom exercises (is_custom=true) belong to the importing user and resolve, in order:
+//  1. the user's private action for that template;
+//  2. the user's private action of the same name that has no template yet (made by the
+//     backfillHevyCustomActions migration from an older import's title), which is adopted;
+//  3. the one global action of that name (a custom "Padel", or a copy of a catalog lift);
+//  4. a new private action built from the template.
+//
+// It returns nil only when the template is unknown (missing from the template map); the
+// caller then keeps the title on the Operation.
+func getOrCreateHevyAction(userID uuid.UUID, template models.HevyExerciseTemplate, title string) (*models.Action, error) {
+	templateID := strings.TrimSpace(template.ID)
+	if templateID == "" {
 		return nil, nil
 	}
 
-	action, err := database.GetActionByHevyTemplateID(template.ID)
+	if template.IsCustom {
+		return getOrCreateHevyCustomAction(userID, template, title)
+	}
+
+	action, err := database.GetActionByHevyTemplateID(templateID)
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +164,58 @@ func getOrCreateHevyAction(template models.HevyExerciseTemplate) (*models.Action
 	// imported on-demand is identical to one seeded at startup.
 	newAction := template.ToAction()
 	newAction.ID = uuid.New()
+
+	created, err := database.CreateActionInDB(newAction)
+	if err != nil {
+		return nil, err
+	}
+	return &created, nil
+}
+
+// getOrCreateHevyCustomAction is the custom-exercise branch of getOrCreateHevyAction.
+func getOrCreateHevyCustomAction(userID uuid.UUID, template models.HevyExerciseTemplate, title string) (*models.Action, error) {
+	templateID := strings.TrimSpace(template.ID)
+
+	action, err := database.GetPrivateActionByHevyTemplateID(userID, templateID)
+	if err != nil || action != nil {
+		return action, err
+	}
+
+	name := strings.TrimSpace(template.Title)
+	if name == "" {
+		name = strings.TrimSpace(title)
+	}
+	if name == "" {
+		return nil, nil
+	}
+
+	action, err = database.GetPrivateActionByNameWithoutTemplate(userID, name)
+	if err != nil {
+		return nil, err
+	} else if action != nil {
+		action.HevyTemplateID = &templateID
+		adopted, err := database.UpdateActionInDB(*action)
+		if err != nil {
+			return nil, err
+		}
+		return &adopted, nil
+	}
+
+	action, err = database.GetEnabledActionByName(name)
+	if err != nil || action != nil {
+		return action, err
+	}
+
+	newAction := template.ToAction()
+	newAction.ID = uuid.New()
+	newAction.Name = name
+	newAction.NorwegianName = name
+	newAction.UserID = &userID
+	// A custom exercise often has no muscle group; then its measurement type decides the
+	// category rather than the catalog's strength default.
+	if strings.TrimSpace(template.PrimaryMuscleGroup) == "" {
+		newAction.Category = models.DefaultActionCategory(newAction.Type)
+	}
 
 	created, err := database.CreateActionInDB(newAction)
 	if err != nil {
@@ -312,20 +376,12 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 	}
 
 	actionIDs := []uuid.UUID{}
-	for operationIndex, hevyExercise := range workout.Exercises {
+	for _, hevyExercise := range workout.Exercises {
 		template := templates[hevyExercise.ExerciseTemplateID]
 
-		action, err := getOrCreateHevyAction(template)
+		action, err := getOrCreateHevyAction(user.ID, template, hevyExercise.Title)
 		if err != nil {
 			return errors.New("failed to resolve Hevy action: " + err.Error())
-		}
-		if action == nil && strings.TrimSpace(hevyExercise.Title) != "" {
-			// A custom exercise that shares its name with an existing action (a custom
-			// "Padel", or a copy of a catalog lift) is that action.
-			action, err = database.GetEnabledActionByName(hevyExercise.Title)
-			if err != nil {
-				return errors.New("failed to match Hevy custom exercise to an action: " + err.Error())
-			}
 		}
 		if action != nil {
 			actionIDs = append(actionIDs, action.ID)
@@ -333,9 +389,9 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 
 		operation := models.Operation{}
 		operation.ID = uuid.New()
-		// Activities and sets are listed by CreatedAt, so one millisecond per step keeps
-		// Hevy's order; identical timestamps would come back in any order.
-		operation.CreatedAt = now.Add(time.Duration(operationIndex) * time.Millisecond)
+		// Hevy's own order; the builder lists activities and sets by Position.
+		operation.Position = hevyExercise.Index
+		operation.CreatedAt = now
 		operation.UpdatedAt = now
 		operation.Enabled = true
 		operation.ExerciseID = finalExercise.ID
@@ -344,8 +400,7 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 
 		notes := strings.TrimSpace(hevyExercise.Notes)
 		if action != nil {
-			// Official catalog, or a custom exercise matched by name: the Action carries
-			// the exercise name. The user's
+			// Catalog or custom exercise: the Action carries the exercise name. The user's
 			// per-exercise note is a description, not a title — Note is what the card
 			// shows as the activity title, so it stays empty here.
 			operation.ActionID = &action.ID
@@ -354,7 +409,7 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 				operation.Description = &notes
 			}
 		} else {
-			// Custom (or unknown) exercise with no matching action: preserve the title on
+			// Unknown template (missing from Hevy's template list): preserve the title on
 			// the operation itself (the frontend uses note as the title fallback).
 			operation.Type = hevyTypeToActionType(template.Type)
 			title := strings.TrimSpace(hevyExercise.Title)
@@ -373,10 +428,11 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 		}
 
 		stairMetric := models.HevyStairMetric(template.Type)
-		for setIndex, set := range hevyExercise.Sets {
+		for _, set := range hevyExercise.Sets {
 			operationSet := models.OperationSet{}
 			operationSet.ID = uuid.New()
-			operationSet.CreatedAt = now.Add(time.Duration(setIndex) * time.Millisecond)
+			operationSet.Position = set.Index
+			operationSet.CreatedAt = now
 			operationSet.UpdatedAt = now
 			operationSet.Enabled = true
 			operationSet.OperationID = createdOperation.ID

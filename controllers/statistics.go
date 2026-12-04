@@ -305,18 +305,19 @@ func APIGetActionStatistics(context *gin.Context) {
 		return
 	}
 
-	action, err := database.GetActionByID(actionID)
-	if err != nil {
-		logger.Log.Error("Failed to get action by ID. Error: " + err.Error())
-		context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to get action by ID."})
-		context.Abort()
-		return
-	}
-
 	userID, err := middlewares.GetAuthUsername(context.GetHeader("Authorization"))
 	if err != nil {
 		logger.Log.Error("Failed to verify user ID. Error: " + err.Error())
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to verify user ID."})
+		context.Abort()
+		return
+	}
+
+	// Another user's private action is treated as unknown.
+	action, err := database.GetVisibleActionByID(actionID, userID)
+	if err != nil {
+		logger.Log.Info("Failed to get action by ID. Error: " + err.Error())
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to get action by ID."})
 		context.Abort()
 		return
 	}

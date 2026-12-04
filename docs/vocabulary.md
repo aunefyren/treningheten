@@ -10,6 +10,7 @@ this page is the bridge between the two.
 | **Workout** | One logged workout: a run, a gym visit, a padel match. What counts toward the weekly goal. | `Exercise` | "exercise" (routes, JSON), "session" (feed internals, docs) |
 | **Activity** | One part of a workout: the run, the bench press, the plank. A workout holds one or more. | `Operation` | "operation", "activity" (feed, MCP) |
 | **Activity type** | The catalogue entry an activity is: Running, Bench Press (Barbell). | `Action` | "action" |
+| **Private activity type** | An activity type only its owner can pick: one they made in the builder, or a Hevy custom exercise. Its name still shows on their activities. See [exercises.md](exercises.md#private-activity-types). | `Action` with `UserID` | "private action" |
 | **Set** | One set or lap inside an activity. | `OperationSet` | "operation set" |
 | **Day**, **day note** | A calendar day and its note. Its page is `/exercises/:id`. | `ExerciseDay` | "exercise day" |
 | **Weekly goal** | How many workouts per week a user commits to in a season. | `Goal.ExerciseInterval` | "exercise interval" |

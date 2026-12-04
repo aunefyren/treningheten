@@ -168,6 +168,23 @@ value that matches nothing. Two tests hold the line:
   UUID and a random UUID, and require the same answer, none of another user's data, and no
   extra writes.
 
+## Catalog vs. visible action lookups
+
+`Action.UserID` makes an action private to one user
+([exercises.md](exercises.md#private-activity-types)). Pick the lookup by its purpose:
+
+- **Catalog matching** (seeders, Strava sport names, Hevy catalog templates, free-text name
+  matching, the activity-type list) must filter `actions.user_id IS NULL`, so one user's
+  action never captures another user's import.
+- **A user choosing or reading an action** (picker, operation create/update, per-action
+  statistics, goal settings) goes through `GetEnabledActionsVisibleToUser` /
+  `GetVisibleActionByID` / `GetVisibleActionByName`: catalog plus the user's own.
+- **Rendering an existing operation** loads its action unscoped (`GetActionByID`). Its name
+  is visible wherever the activity is.
+
+A new actions query that fits neither of the first two is a bug waiting to happen. Decide
+which one it is.
+
 ## Related
 
 - [seasons-and-goals.md](seasons-and-goals.md) — entities that use these conventions

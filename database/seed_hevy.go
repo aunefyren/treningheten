@@ -54,7 +54,7 @@ func SeedHevyActions() {
 		return
 	}
 
-	existing, err := GetAllEnabledActions()
+	existing, err := GetGlobalEnabledActions()
 	if err != nil {
 		logger.Log.Printf("could not fetch existing actions for Hevy seed: %v", err)
 		return

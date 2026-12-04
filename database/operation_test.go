@@ -205,9 +205,9 @@ func TestActionCRUDAndLookups(t *testing.T) {
 		t.Fatalf("CreateActionInDB returned error: %v", err)
 	}
 
-	all, err := GetAllEnabledActions()
+	all, err := GetGlobalEnabledActions()
 	if err != nil {
-		t.Fatalf("GetAllEnabledActions returned error: %v", err)
+		t.Fatalf("GetGlobalEnabledActions returned error: %v", err)
 	}
 	if len(all) != 1 {
 		t.Errorf("got %d actions, want 1", len(all))
