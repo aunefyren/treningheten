@@ -317,6 +317,120 @@ func TestBuildWrappedPreviousYearBelowThreshold(t *testing.T) {
 	}
 }
 
+// A user who logs long walks but doesn't count them toward the goal: the story is told from the
+// training, and the walks are summed up on the side. Records and effort still see them.
+func TestBuildWrappedSideWorkouts(t *testing.T) {
+	now := wDay(2026, 1, 15)
+	run, walk, hike := uuid.New(), uuid.New(), uuid.New()
+	in := wrappedInputs{userID: uuid.New()}
+	heartrate := 190
+
+	// Ten counted runs of 30 minutes and 5 km in 2025.
+	for i := 0; i < 10; i++ {
+		day := wDay(2025, 4, 1).AddDate(0, 0, i*7)
+		session := wSession(day, 1800)
+		activity := wActivity(day, run, "Run", 5, "km", 1800)
+		activity.ExerciseID = session.ExerciseID
+		in.sessions = append(in.sessions, session)
+		in.activities = append(in.activities, activity)
+	}
+	// Twenty walks of two hours and 8 km, and one hike, none counting. The first walk shares a
+	// day with a run; the hike has the year's highest heart rate.
+	addSide := func(day time.Time, action uuid.UUID, name string, km float64, seconds int64) *models.StatisticsActivityRow {
+		session := wSession(day, seconds)
+		session.CountsTowardGoal = false
+		activity := wActivity(day, action, name, km, "km", seconds)
+		activity.ExerciseID = session.ExerciseID
+		in.sessions = append(in.sessions, session)
+		in.activities = append(in.activities, activity)
+		return &in.activities[len(in.activities)-1]
+	}
+	for i := 0; i < 20; i++ {
+		addSide(wDay(2025, 4, 1).AddDate(0, 0, i*3), walk, "Walking", 8, 7200)
+	}
+	addSide(wDay(2025, 8, 10), hike, "Hiking", 15, 3600).MaxHeartrate = &heartrate
+	// A lifting set on a walk (a weighted vest) stays out of strength.
+	for _, row := range in.activities {
+		if row.ActionName == "Walking" {
+			for i := 0; i < 12; i++ {
+				set := wSet(row.Date, walk, 10, 20)
+				set.OperationID = row.OperationID
+				in.sets = append(in.sets, set)
+			}
+			break
+		}
+	}
+
+	w := buildWrapped(2025, now, in)
+	if w.Empty || w.Totals.Workouts != 10 || w.Totals.ActiveDays != 10 {
+		t.Fatalf("totals = %+v, want the 10 runs only", w.Totals)
+	}
+	if w.Totals.DurationSeconds == nil || *w.Totals.DurationSeconds != 18000 {
+		t.Errorf("duration = %v, want 5 h of running", w.Totals.DurationSeconds)
+	}
+	if len(w.Totals.Distances) != 1 || w.Totals.Distances[0].Amount != 50 {
+		t.Errorf("distances = %+v, want 50 km", w.Totals.Distances)
+	}
+	if w.Mix == nil || w.Mix.Distinct != 1 || w.Mix.Top[0].Name != "Run" {
+		t.Errorf("mix = %+v, want Run alone", w.Mix)
+	}
+	if w.Distance == nil || w.Distance.Longest.ActionName != "Run" {
+		t.Errorf("distance = %+v, want the runs only", w.Distance)
+	}
+	if w.Strength != nil || w.DataQuality.HasSets {
+		t.Errorf("strength = %+v, want nil: the sets belong to a walk", w.Strength)
+	}
+	for _, fact := range w.FunFacts {
+		if fact.Key == "longest_workout" && fact.Value != 1800 {
+			t.Errorf("longest workout = %v, want a 30-minute run", fact.Value)
+		}
+	}
+	if w.Effort == nil || w.Effort.MaxHeartrate == nil || w.Effort.MaxHeartrate.ActionName != "Hiking" {
+		t.Errorf("effort = %+v, want the hike's heart rate: effort reads every workout", w.Effort)
+	}
+
+	side := w.Side
+	if side == nil || side.Workouts != 21 || side.DurationSeconds == nil || *side.DurationSeconds != 20*7200+3600 {
+		t.Fatalf("side = %+v, want 21 workouts and 41 h", side)
+	}
+	if side.Top == nil || side.Top.Name != "Walking" || side.Top.Activities != 20 || side.OtherTypes != 1 {
+		t.Errorf("side top = %+v (others %d), want Walking and 1 other", side.Top, side.OtherTypes)
+	}
+
+	walkDay := wDay(2025, 4, 4).YearDay() - 1
+	if w.Calendar.Days[walkDay] != 0 || w.Calendar.SideDays[walkDay] != 1 {
+		t.Errorf("a walk-only day = %d counted, %d side; want 0 and 1", w.Calendar.Days[walkDay], w.Calendar.SideDays[walkDay])
+	}
+	sharedDay := wDay(2025, 4, 1).YearDay() - 1
+	if w.Calendar.Days[sharedDay] != 1 || w.Calendar.SideDays[sharedDay] != 1 {
+		t.Errorf("a run-and-walk day must be in both arrays")
+	}
+
+	// Last year's walks don't count in the comparison either.
+	for i := 0; i < 10; i++ {
+		addSide(wDay(2024, 5, 1).AddDate(0, 0, i), walk, "Walking", 8, 7200)
+	}
+	if again := buildWrapped(2025, now, in); again.Previous != nil {
+		t.Errorf("previous = %+v, want nil: 2024 has only walks", again.Previous)
+	}
+}
+
+// A year of only side workouts still has a story: the calendar and the side line.
+func TestBuildWrappedOnlySideWorkouts(t *testing.T) {
+	session := wSession(wDay(2025, 6, 1), 3600)
+	session.CountsTowardGoal = false
+	w := buildWrapped(2025, wDay(2026, 1, 15), wrappedInputs{sessions: []models.StatisticsSessionRow{session}})
+	if w.Empty || w.Totals.Workouts != 0 || w.Side == nil || w.Side.Workouts != 1 || w.Side.Top != nil {
+		t.Fatalf("wrapped = empty %v, totals %+v, side %+v", w.Empty, w.Totals, w.Side)
+	}
+	if w.Calendar == nil || w.Calendar.BusiestMonth != 0 || w.Calendar.SideDays[wDay(2025, 6, 1).YearDay()-1] != 1 {
+		t.Errorf("calendar = %+v, want only the side day", w.Calendar)
+	}
+	if len(w.FunFacts) != 0 || w.Mix != nil {
+		t.Errorf("fun facts = %+v, mix = %+v; want none", w.FunFacts, w.Mix)
+	}
+}
+
 // ── Sections in detail ───────────────────────────────────────────────────────
 
 func TestWrappedCalendarStreaksAndFavourites(t *testing.T) {
@@ -327,22 +441,26 @@ func TestWrappedCalendarStreaksAndFavourites(t *testing.T) {
 		sessions = append(sessions, wSession(wDay(2025, 6, 2).AddDate(0, 0, i), 0))
 	}
 	sessions = append(sessions, wSession(wDay(2025, 6, 9), 0), wSession(wDay(2025, 6, 16), 0), wSession(wDay(2025, 6, 16), 0))
-	notCounting := wSession(wDay(2025, 6, 24), 0)
-	notCounting.CountsTowardGoal = false
-	sessions = append(sessions, notCounting)
+	side := []models.StatisticsSessionRow{wSession(wDay(2025, 6, 24), 0), wSession(wDay(2025, 6, 16), 0)}
 
-	calendar := wrappedCalendar(2025, sessions)
+	calendar := wrappedCalendar(2025, sessions, side)
 	if calendar.LongestDayStreak != 5 || calendar.LongestWeekStreak != 3 {
 		t.Errorf("streaks = %d days, %d weeks; want 5 and 3", calendar.LongestDayStreak, calendar.LongestWeekStreak)
 	}
 	if calendar.FavouriteWeekday != 1 || calendar.FavouriteCount != 4 {
 		t.Errorf("favourite = %d (%d), want Monday with 4", calendar.FavouriteWeekday, calendar.FavouriteCount)
 	}
-	if calendar.BusiestMonth != 6 || calendar.BusiestMonthCount != 9 {
-		t.Errorf("busiest = %d (%d), want June with 9", calendar.BusiestMonth, calendar.BusiestMonthCount)
+	if calendar.BusiestMonth != 6 || calendar.BusiestMonthCount != 8 {
+		t.Errorf("busiest = %d (%d), want June with 8", calendar.BusiestMonth, calendar.BusiestMonthCount)
 	}
 	if calendar.Days[wDay(2025, 6, 16).YearDay()-1] != 2 {
 		t.Error("a day with two workouts must count two")
+	}
+	if calendar.SideDays[wDay(2025, 6, 24).YearDay()-1] != 1 || calendar.Days[wDay(2025, 6, 24).YearDay()-1] != 0 {
+		t.Error("a side workout must land in side_days only")
+	}
+	if calendar.SideDays[wDay(2025, 6, 16).YearDay()-1] != 1 || len(calendar.SideDays) != len(calendar.Days) {
+		t.Error("side_days must run parallel to days")
 	}
 }
 

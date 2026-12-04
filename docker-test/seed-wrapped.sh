@@ -6,8 +6,9 @@
 #     strength on Mondays and Thursdays (three activity types, getting heavier through the
 #     year), runs on Tuesdays and long runs on Saturdays (heart rate, elevation, a soundtrack),
 #     rides in miles on some Sundays, swims on Wednesdays from May (a new activity), a workout
-#     on 1 January, and 40 achievements (many repeats). Last year: runs twice a week, so the
-#     "+N% vs last year" chips show.
+#     on 1 January, and 40 achievements (many repeats). Walks on most Fridays and now and then
+#     after training, which don't count toward the goal: the "on the side" line and the silver
+#     stars. Last year: runs twice a week, so the "+N% vs last year" chips show.
 #   Kari Nordmann (kari@test.local) ticks days only, mostly on the admin's days (the twin).
 #   Ola Nordmann (ola@test.local) ticks the odd Friday. Three active users: the group slide.
 #
@@ -95,11 +96,12 @@ kari=$(user_id kari@test.local)
 ola=$(user_id ola@test.local)
 run=$(action_id "strava_name = 'Run'")
 ride=$(action_id "strava_name = 'Ride'")
+walk=$(action_id "strava_name = 'Walk'")
 swim=$(action_id "strava_name = 'Swim'")
 curl_id=$(action_id "name = 'Bicep Curl'")
 row=$(action_id "name = 'Low Row'")
 pulldown=$(action_id "name = 'Vertical Pulldown'")
-for value in "$admin" "$kari" "$ola" "$run" "$ride" "$swim" "$curl_id" "$row" "$pulldown"; do
+for value in "$admin" "$kari" "$ola" "$run" "$ride" "$walk" "$swim" "$curl_id" "$row" "$pulldown"; do
     [ -n "$value" ] || fail "a user or activity type is missing"
 done
 
@@ -115,7 +117,7 @@ while [ "$(date -d "@$t" +%Y-%m-%d)" != "$today" ]; do
 done
 
 awk -v year="$year" -v suffix="$suffix" -v admin="$admin" -v kari="$kari" -v ola="$ola" \
-    -v run="$run" -v ride="$ride" -v swim="$swim" -v curl_id="$curl_id" -v row="$row" -v pulldown="$pulldown" '
+    -v run="$run" -v ride="$ride" -v walk="$walk" -v swim="$swim" -v curl_id="$curl_id" -v row="$row" -v pulldown="$pulldown" '
 function r16() { return int(rand() * 65536) }
 function uuid() { return sprintf("%04x%04x-%04x-4%03x-%04x-%04x%04x%04x", r16(), r16(), r16(), int(rand() * 4096), 32768 + int(rand() * 16384), r16(), r16(), r16()) }
 function between(low, high) { return low + int(rand() * (high - low + 1)) }
@@ -125,10 +127,11 @@ function day(user, date,    id) {
     printf "INSERT INTO exercise_days (id, created_at, updated_at, date, note, enabled, user_id) VALUES (%s, %s, %s, %s, %s, true, %s);\n", q(id), q(date suffix), q(date suffix), q(date suffix), q(""), q(user)
     return id
 }
-# workout DAY DATE HOUR DURATION: the clock time is stored in UTC, an hour before Norwegian winter time.
-function workout(dayID, date, hour, duration,    id) {
+# workout DAY DATE HOUR DURATION [SIDE]: the clock time is stored in UTC, an hour before
+# Norwegian winter time. SIDE set: the workout does not count toward the goal.
+function workout(dayID, date, hour, duration, side,    id) {
     id = uuid()
-    printf "INSERT INTO exercises (id, created_at, updated_at, note, duration, enabled, is_on, counts_toward_goal, private, exercise_day_id, time) VALUES (%s, %s, %s, %s, %s, true, true, true, false, %s, %s);\n", q(id), q(date suffix), q(date suffix), q("Wrapped seed"), duration, q(dayID), q(sprintf("%s %02d:%02d:00+00:00", date, hour - 1, between(0, 59)))
+    printf "INSERT INTO exercises (id, created_at, updated_at, note, duration, enabled, is_on, counts_toward_goal, private, exercise_day_id, time) VALUES (%s, %s, %s, %s, %s, true, true, %s, false, %s, %s);\n", q(id), q(date suffix), q(date suffix), q("Wrapped seed"), duration, (side ? "false" : "true"), q(dayID), q(sprintf("%s %02d:%02d:00+00:00", date, hour - 1, between(0, 59)))
     return id
 }
 function activity(exerciseID, date, action, kind, unit, avgHR, maxHR, elevation,    id) {
@@ -153,6 +156,13 @@ function moving(user, date, action, unit, km, pace, hour, withMedia,    dayID, e
             song(exerciseID, date, titles[i % 5 == 0 ? 0 : between(0, 4)], artists[between(0, 2)], i * 4)
         }
     }
+}
+function stroll(date,    dayID, exerciseID, operationID, km) {
+    dayID = day(admin, date)
+    km = between(4, 8)
+    exerciseID = workout(dayID, date, 16, "NULL", 1)
+    operationID = activity(exerciseID, date, walk, "moving", "km", "NULL", "NULL", between(10, 80))
+    set(operationID, date, "NULL", "NULL", km, km * between(660, 780))
 }
 function strength(date, doy,    dayID, exerciseID, operationID, s) {
     dayID = day(admin, date)
@@ -191,6 +201,8 @@ BEGIN {
     else if (weekday == 3 && part[2] >= 5 && rand() < 0.5) { moving(admin, date, swim, "km", between(1, 2), 1500, 19, 0); trained = 1 }
     else if (weekday == 6 && rand() < 0.8) { moving(admin, date, run, "km", between(12, 21), between(310, 345), 9, 1); trained = 1 }
     else if (weekday == 7 && rand() < 0.4) { moving(admin, date, ride, "miles", between(12, 30), 180, 11, 0); trained = 1 }
+
+    if ((weekday == 5 && rand() < 0.7) || (trained && rand() < 0.15)) stroll(date)
 
     if ((trained && rand() < 0.55) || (!trained && rand() < 0.12)) tick(kari, date)
     if (weekday == 5 && rand() < 0.5) tick(ola, date)

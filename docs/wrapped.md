@@ -68,6 +68,13 @@ recorded in [styleguide.md](styleguide.md#wrapped-year-in-review).
 - **The calendar is a starfield.** There is one row per month and one star per day, and a
   day with workouts lights up gold, brighter with more workouts. The stars light up month by
   month when the slide opens. That is the page's one orchestrated animation.
+- **Side days are silver.** A day with only workouts that don't count toward the goal is a
+  silver star: a different kind of day, not a dimmer gold one. When there is one, a legend line
+  under the sky explains it ("Silver: days with only Walking", or "…only workouts you don't count
+  toward your goal" for several types), and the sky's `aria-label` counts those days.
+- **The side line.** Under the big numbers, a quiet `.wr-aside` sums up the side workouts:
+  "Plus 90 h of Walking on the side." With several types it says "Plus 90 h on the side, mostly
+  Walking."; without durations it counts workouts ("Plus 85 Walking workouts on the side.").
 - **Other motion:** a slide fades in when you move to it. The existing `.pyro` fireworks play
   on the intro and outro only.
 - `prefers-reduced-motion` turns off all of it.
@@ -87,8 +94,8 @@ outro: one paragraph about the year, written by the instance's own model.
 ### Share image
 
 The outro draws a 1080×1920 card (a phone story's size) on a canvas: the instance name, the
-year, the starfield of active days, the headline numbers (workouts, active days, top activity,
-then distance or time) and one fun fact. Colours and fonts are read from `tokens.css`, and the
+year, the starfield of active days (side days in silver), the headline numbers (workouts, active
+days, top activity, then distance or time, all goal-counting) and one fun fact. Colours and fonts are read from `tokens.css`, and the
 fonts are loaded before drawing, because a canvas uses whatever is loaded at that moment.
 
 - **Where the browser can share files** (`navigator.canShare({files})`, most phones), the
@@ -146,6 +153,10 @@ itself only exists on a real phone, so the maintainer checks that by hand.
   front-page message ([ollama.md](ollama.md)): with nested numbers, small models flipped
   meanings, reading a percentile of 100 as "everyone trained more than you", so nothing is left
   for the model to interpret. The prompt asks it to pick three facts and phrase them.
+- **Side workouts come last.** When `side` is present, the facts end with one sentence about
+  them, the lowest priority, worded so a small model can't fold it into the training totals:
+  "Separately from your training, you also logged 90 h of Walking, which you don't count toward
+  your goal." (`wrappedAISideFact`).
 - **What it sees.** The facts include the training twin's first name. The model runs on the
   instance, so nothing leaves the server. The group standing is told only when it is 50% or
   more, like on the slide.
@@ -167,10 +178,32 @@ without a database (`controllers/wrapped_test.go`).
 
 ## What counts
 
-The same as [statistics](statistics.md#what-counts): every visible workout, whether or not it
-counts toward the goal. The exceptions are the day and week runs on the calendar, which use
-only goal-counting workouts, as the [personal streaks](streaks.md) do. Days are calendar days
-in the server zone (`localDay`), from 1 January to 31 December. Distances and weights stay
+Wrapped tells the story of the training the user counts: the workouts that count toward the
+goal (`Exercise.CountsTowardGoal`). The rest, typically imported walks a user excluded on the
+settings page, are summed up **on the side**: one line on the big-numbers slide and silver stars
+on the calendar. Planned in issue #92, after one user's 130 hours of walking swamped their
+headline numbers.
+
+- **No setting of its own.** The goal flag already says what the user thinks of as training. A
+  user who counts walks keeps them in the story, and one who doesn't sees them moved aside.
+- **Goal-counting workouts only:** `totals`, `previous`, `calendar` (`days`, busiest month,
+  favourite weekday, the day and week runs), `mix`, `distance`, `strength`, `fun_facts` and
+  `group`.
+- **Every visible workout:** `records`, `effort`, `seasons` (goal-based already),
+  `achievements`, `soundtrack`, `available_years` and `empty`. A long walk is still a fair
+  personal best, and the heart rate it reached is still real.
+- **The split** (`wrappedSplitCounted`) only drops rows of a *known* non-counting workout:
+  activities by their workout ID, sets through their activity (set rows carry no workout ID). A
+  row whose workout isn't among the sessions counts, as unknown types do at import.
+- **A year with only side workouts isn't empty.** Its counted sections are null or zero, and the
+  page shows "0 workouts toward your goal", the side line and the silver starfield.
+- **This differs from [statistics](statistics.md#what-counts) on purpose.** Statistics is the
+  full record and counts everything. Wrapped is the story people share.
+- **The flag is a snapshot.** It is copied from the per-type setting at import, so walks
+  imported before a user switched walking off still count until they are toggled one by one.
+  That matches the leaderboard.
+
+Days are calendar days in the server zone (`localDay`), from 1 January to 31 December. Distances and weights stay
 per unit (`[]UnitAmount`) and are never summed across units.
 
 The workout, activity and set rows are read for **all time** and filtered in memory, so last
@@ -183,9 +216,10 @@ named constants at the top of `controllers/wrapped.go`.
 
 | Field | Shown when | Content |
 |---|---|---|
-| `totals` | always | Workouts, active days, distances. `duration_seconds` is only set when at least half the workouts carry a duration (`wrappedMinDurationShare`). Otherwise the total would undercount badly. |
-| `previous` | last year has ≥ 10 workouts in the compared span (`wrappedComparisonMinWorkouts`) | The same totals for the same span of last year: the whole year, or 1 January up to today's date while this year is `so_far`. Its duration is left out whenever this year's is. The page turns it into "+23% vs 2025" chips. |
-| `calendar` | ≥ 1 workout | Workouts per day (`days[0]` is 1 January; 365 or 366 entries), the busiest month, the favourite weekday (0 = Sunday, as in JS; ties go to the earlier weekday, Monday first), and the longest runs of active days and weeks inside the year. |
+| `totals` | always | Goal-counting workouts, active days, distances. `duration_seconds` is only set when at least half the workouts carry a duration (`wrappedMinDurationShare`). Otherwise the total would undercount badly. |
+| `side` | the year has workouts that don't count toward the goal | `workouts`, `duration_seconds` (the same 50% rule as `totals`, over the side workouts), `top` (the side activity type with the most time, then the most activities, then by name; null when none has a type) and `other_types` (how many other side types). |
+| `previous` | last year has ≥ 10 goal-counting workouts in the compared span (`wrappedComparisonMinWorkouts`) | The same totals for the same span of last year: the whole year, or 1 January up to today's date while this year is `so_far`. Its duration is left out whenever this year's is. The page turns it into "+23% vs 2025" chips. |
+| `calendar` | ≥ 1 workout | Goal-counting workouts per day (`days[0]` is 1 January; 365 or 366 entries), the other workouts per day in the parallel `side_days`, the busiest month, the favourite weekday (0 = Sunday, as in JS; ties go to the earlier weekday, Monday first), and the longest runs of active days and weeks inside the year. |
 | `mix` | an activity with a type | The top 5 types by time (then by count), the number of distinct types, and `new_activity`: the type most recently tried for the first time ever. It is only named for users who trained before the year, because for a new user every type is new. |
 | `distance` | ≥ 3 activities with a distance | Totals per unit, and the longest activity (compared in metres). |
 | `strength` | ≥ 10 lifting sets | Volume (weight × reps) per weight unit, reps, sets, and the heaviest set (more reps break a tie). |
@@ -252,8 +286,9 @@ The first four that apply are returned.
 
 ### Group
 
-The group section compares the user with every enabled user who logged a workout in the
-year (`GetWorkoutDaysForAllUsersBetweenDates`). It is shown only when there are at least 3
+The group section compares the user with every enabled user who logged a goal-counting workout
+in the year (`GetWorkoutDaysForAllUsersBetweenDates`). Like the leaderboard, it compares like with
+like, so one person's walks don't push everyone else down. It is shown only when there are at least 3
 active users and the user is one of them.
 
 - `percentile` is the share of the *other* active users with fewer workouts. It is anonymous.

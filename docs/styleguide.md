@@ -722,7 +722,15 @@ story on the front page in December and January.
 - **The calendar is a starfield** (`.wr-sky`, `.wr-star[data-level]`), with one row per month and
   one star per day. Unlit days are faint `--night-700` dots; days with workouts are gold, larger
   and brighter (with a soft glow at levels 3–4) the more workouts there were. It is the page's
-  signature and its one orchestrated animation: the stars light up month by month.
+  signature and its one orchestrated animation: the stars light up month by month. A day with only
+  workouts that don't count toward the goal is a **silver star** (`.wr-star[data-side]`: 4 px,
+  `--frost-dim` at 0.9, no glow), not a dimmer gold one. A dim gold would read as "fewer workouts"
+  and blur into level 1, while a cool star reads as a different kind of day. It is no larger than
+  the faintest gold star, so the gold days still own the sky. A `.wr-sky-legend` line explains it,
+  and only appears when the year has one.
+- **`.wr-aside`** is a footnote under the big numbers for those workouts ("Plus 90 h of Walking on
+  the side."): `--frost-dim`, smaller than `.wr-text`, with no numeral, chip or icon. It must
+  never compete with the headline.
 - **Shared parts, recoloured:** buttons are the shared `.btn`, gold with navy text (`--ghost`:
   frost text on a `--night-700` edge). Fireworks are the existing `.pyro`, on the intro and outro
   only. Progress segments and fact rows are hairlines in `--night-700`. There are no cards or
@@ -730,7 +738,7 @@ story on the front page in December and January.
 - **The AI summary** is the one slide that is a paragraph: `.wr-summary-text` at 1.3rem in frost
   (1.05rem when it is long), under a `.wr-kicker`, with a small `.wr-note` saying the server's
   AI model wrote it. While it is written, three gold dots twinkle (`.wr-twinkle`).
-- **The share image** repeats the page on a 1080×1920 canvas: the year in gold, the starfield, the
+- **The share image** repeats the page on a 1080×1920 canvas: the year in gold, the starfield (silver days included), the
   fact rows as hairlines, one fun fact in `--gold-pale`, all left-aligned on a 96 px margin. It
   reads the colours and fonts from the tokens, so it changes with them.
 - **Motion:** a slide fades in on a tap, the stars light up, the fireworks play, and the summary
