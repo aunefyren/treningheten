@@ -74,7 +74,7 @@ func TestComputeBestEfforts(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got := effortsByDistance(ComputeBestEfforts(test.stream, test.sport))
+			got := effortsByDistance(ComputeBestEfforts(test.stream, test.sport, nil))
 			for distance, want := range test.want {
 				seconds, found := got[distance]
 				if want == 0 {
@@ -104,7 +104,7 @@ func TestComputeBestEffortsFromSpeedOnly(t *testing.T) {
 		Time:           &StravaStream[int]{Data: times},
 		VelocitySmooth: &StravaStream[float64]{Data: velocity},
 	}
-	got := effortsByDistance(ComputeBestEfforts(streams, "Run"))
+	got := effortsByDistance(ComputeBestEfforts(streams, "Run", nil))
 	if got[1000] != 200 {
 		t.Errorf("1 km from speed = %d s, want 200", got[1000])
 	}
@@ -141,5 +141,29 @@ func TestRecordedAt(t *testing.T) {
 	}
 	if got := RecordedAt(&zero, day); !got.Equal(day) {
 		t.Errorf("with a zero time: got %v", got)
+	}
+}
+
+func TestComputeBestEfforts_CalibratedTreadmillRun(t *testing.T) {
+	// The watch's stream covers 8.82 km in 50 minutes; the activity was corrected to 10.00 km.
+	stream := treadmill(3000, 2.94)
+
+	uncalibrated := effortsByDistance(ComputeBestEfforts(stream, "Run", nil))
+	if got := uncalibrated[5000]; got < 1700 || got > 1702 {
+		t.Errorf("uncalibrated 5 km = %d s, want ~1701 (5000 m at 2.94 m/s)", got)
+	}
+	if _, ok := uncalibrated[10000]; ok {
+		t.Error("uncalibrated stream should not reach 10 km")
+	}
+
+	calibrated := effortsByDistance(ComputeBestEfforts(stream, "Run", ptr(10.0)))
+	if got := calibrated[5000]; got < 1499 || got > 1501 {
+		t.Errorf("calibrated 5 km = %d s, want ~1500 (5:00/km)", got)
+	}
+	if got, ok := calibrated[10000]; !ok || got < 2999 || got > 3000 {
+		t.Errorf("calibrated 10 km = %d s (present %v), want ~3000", got, ok)
+	}
+	if stream.VelocitySmooth.Data[0] != 2.94 {
+		t.Error("ComputeBestEfforts modified the stored stream")
 	}
 }

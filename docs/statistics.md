@@ -133,7 +133,10 @@ A best effort is the fastest stretch of an activity over a fixed distance — th
 
 - **Distance** is the same cumulative distance the splits use (`models.CumulativeDistanceMeters`:
   haversine over GPS, else integrated `velocity_smooth`), so a treadmill run with a speed stream
-  gets best efforts too.
+  gets best efforts too. Without GPS that stream is first **calibrated to the recorded
+  distance** (`models.CalibratedStreams`, see
+  [mcp.md](mcp.md#activity-streams-get_activity_streams)), so a treadmill run corrected from
+  8.8 to 10 km gets the 5 km effort of a 10 km run.
 - **Time is the recorded clock.** A pause inside the window counts, as on a stopwatch.
 - **The window covers exactly the distance**: its start is interpolated between samples.
 - **GPS jumps are removed first.** A step between two samples faster than 1.5× the sport's cap
@@ -149,7 +152,9 @@ data, always replaced as a set (`database.ReplaceBestEffortsForOperation`):
 
 - **Strava sync** writes them with the stream (`StravaSyncOperationForActivity`).
 - **Changing an activity's type** in the builder recomputes them from the stored stream
-  (`refreshBestEfforts`), since the sport decides the distances and the cap.
+  (`refreshBestEfforts`), since the sport decides the distances and the cap. **Editing the
+  distance** of a set with a stream, or the activity's distance unit, does too, because a stream
+  without GPS is calibrated to that distance.
 - **The stream backfill** (`backfillStreamDerivedData` in `database/client.go`) computes them for
   existing activities, together with the rollups (below).
 
@@ -165,6 +170,11 @@ activity below the current version, then stamps it, so it is self-limiting. **Bu
 when a derivation changes** and every stored stream is reprocessed once on the next boot. It
 replaced the earlier all-NULL rollup backfill, which couldn't pick up a new column such as
 `avg_watts`.
+
+| Version | Change |
+|---|---|
+| 1 | Rollups and best efforts |
+| 2 | Best efforts on activities without GPS are calibrated to the recorded distance |
 
 ## Activity types
 

@@ -184,7 +184,7 @@ and the page can't disagree:
   which is also far cheaper.
 - **Workouts vs activities.** Each window reports both: `workouts` is the unit the app counts
   (a "+" workout with no activities included), `activities` the older count of activity rows.
-  Distance stays normalised to km in the windows (`distanceToKm`); the overview and the type
+  Distance stays normalised to km in the windows (`models.DistanceToKm`); the overview and the type
   statistics keep distances **per unit**.
 - **`period`** adds the Overview tab (`buildStatisticsOverview`) as `MCPOverview`.
 - **Activity types are named in plain text.** `action` takes a name in any case, a fragment
@@ -262,6 +262,27 @@ A **flat altitude channel** (every sample the same value) is likewise ignored by
 indoor activities without GPS (treadmill runs, padel), so there is no `elevation` block,
 `elevation_profile`, biggest climb, HR-by-gradient view or per-split gain, and the detail page
 draws no flat "0 m" chart. `available` still lists `altitude`, and the raw `series` keeps it.
+**Distance calibration.** On an activity **without GPS** the distance behind every split, half,
+pace and speed is the integral of `velocity_smooth`, which is the device's own per-second
+estimate. When the total was corrected after recording, that estimate disagrees with the
+recorded distance (`OperationSet.Distance`, in the operation's `distance_unit`). Examples: a
+Garmin treadmill run calibrated from 8.8 to 10 km before saving, a distance edited on Strava or
+in Treningheten, or a trainer wheel sensor with the wrong circumference. Left alone, a 10 km /
+5:00 per km run would show splits that add up to 8.8 km at 5:40 per km.
+`models.CalibratedStreams` therefore scales the speed channel by recorded ÷ stream distance
+before anything is derived. The summary reports the factor as `distance_calibration`, and
+the MCP `series` uses the same scaled speed. The web card's per-song speed (soundtrack)
+multiplies by it too. Calibration applies only when:
+- the activity has no `latlng` but has `velocity_smooth`
+- a positive distance was recorded
+- the two differ by more than 0.5% (smaller gaps are rounding)
+- the ratio is within 0.5×–2× (outside that band a unit mix-up or a bad edit is more likely
+  than a calibration, so the stream is used as recorded)
+
+GPS activities are never calibrated: their haversine distance normally differs from Strava's
+total by a percent or two, and the trace stays the reference. The stored stream is never
+changed; calibration works on a copy at read time. Best efforts use the same calibration (see
+[statistics.md](statistics.md#best-efforts)).
 HR-zone anchoring is resolved from the user's settings by `resolveUserHR`, per activity, in
 precedence order: the explicit **max heart rate for the activity's sport** (see
 [exercises.md](exercises.md#per-sport-max-heart-rate)), then the explicit global **max heart
@@ -278,7 +299,8 @@ clears a field; not password-gated). The password-gated account update no longer
 can change. Everything derived from the recorded stream — header stats, **segments**,
 **elevation** (incl. profile and biggest climb), **route** and the **analysis** metrics
 (except HR-dependent ones, which follow the zone anchoring below) — is a pure function of the
-immutable stored stream, so it is **identical whenever the activity is viewed**. Only the
+immutable stored stream (and, without GPS, the recorded distance it is calibrated to), so it is
+**identical whenever the activity is viewed**. Only the
 **HR zones** depend on the athlete's settings, and even there the **age-based anchor is
 frozen to the activity's own date** (not "now"): an old activity's age-based zones stay
 historically accurate and don't drift as the athlete ages. The max (global and per sport)/observed/resting inputs

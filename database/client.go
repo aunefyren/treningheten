@@ -273,7 +273,7 @@ func backfillStreamDerivedData() {
 	// One row per stream-bearing set; the first stream seen for an operation wins, mirroring the
 	// runtime's "first set with streams" selection.
 	rows, err := Instance.Table("operation_sets").
-		Select("operations.id AS operation_id, exercise_days.user_id AS user_id, COALESCE(actions.strava_name, '') AS strava_name, operation_sets.strava_streams AS streams").
+		Select("operations.id AS operation_id, exercise_days.user_id AS user_id, COALESCE(actions.strava_name, '') AS strava_name, operation_sets.strava_streams AS streams, operation_sets.distance AS distance, COALESCE(operations.distance_unit, '') AS distance_unit").
 		Joins("JOIN operations ON operations.id = operation_sets.operation_id").
 		Joins("LEFT JOIN actions ON actions.id = operations.action_id").
 		Joins("LEFT JOIN exercises ON exercises.id = operations.exercise_id").
@@ -299,7 +299,9 @@ func backfillStreamDerivedData() {
 		var userIDStr *string
 		var stravaName string
 		var blob string
-		if err := rows.Scan(&opIDStr, &userIDStr, &stravaName, &blob); err != nil {
+		var distance *float64
+		var distanceUnit string
+		if err := rows.Scan(&opIDStr, &userIDStr, &stravaName, &blob, &distance, &distanceUnit); err != nil {
 			continue
 		}
 		opID, err := uuid.Parse(opIDStr)
@@ -319,7 +321,7 @@ func backfillStreamDerivedData() {
 		if err := json.Unmarshal([]byte(blob), &s); err == nil {
 			result.parsed = true
 			result.rollup = models.ComputeStreamRollup(&s.StravaActivityStreams)
-			result.efforts = models.ComputeBestEfforts(&s.StravaActivityStreams, stravaName)
+			result.efforts = models.ComputeBestEfforts(&s.StravaActivityStreams, stravaName, models.RecordedDistanceKm(distance, distanceUnit))
 		}
 		results[opID] = result
 	}

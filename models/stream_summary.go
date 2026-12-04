@@ -129,6 +129,10 @@ type StreamSummary struct {
 	Available       []string `json:"available,omitempty" jsonschema:"sensor channels present in this workout"`
 	HasGPS          bool     `json:"has_gps"`
 	DurationSeconds Seconds  `json:"duration_seconds,omitempty"`
+	// DistanceCalibration is the factor the speed stream was scaled by so that splits, pace
+	// and speed agree with the activity's recorded distance (see models.CalibratedStreams).
+	// Absent when the stream was used as recorded.
+	DistanceCalibration *float64 `json:"distance_calibration,omitempty" jsonschema:"present when this activity has no GPS and its recorded distance was corrected after recording (e.g. a calibrated treadmill run): the factor the per-second speed was scaled by so splits, pace, speed and the series agree with the recorded total"`
 
 	Heartrate   *StreamStat          `json:"heartrate_bpm,omitempty" jsonschema:"heart rate, beats per minute"`
 	Cadence     *StreamStat          `json:"cadence_rpm,omitempty" jsonschema:"cadence in cadence_unit: steps per minute (both legs) for runs, walks and hikes; revolutions per minute otherwise. The field name is kept for compatibility"`

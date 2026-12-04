@@ -634,6 +634,60 @@ func TestUpdateOperationRefreshesBestEfforts(t *testing.T) {
 	}
 }
 
+// Correcting a treadmill run's distance (or its unit) recomputes its best efforts, because a
+// stream without GPS is calibrated to the recorded distance.
+func TestUpdateOperationSetDistanceRefreshesBestEfforts(t *testing.T) {
+	h := newAPIHarness(t)
+	user, token := h.user("treadmill@stats.test", false)
+	run := actionIDByStravaName(t, "Run")
+
+	// 50 minutes at 2.94 m/s with no GPS: the watch's 8.82 km.
+	times := make([]int, 3001)
+	velocity := make([]float64, 3001)
+	for i := range times {
+		times[i] = i
+		velocity[i] = 2.94
+	}
+	streams := &models.StravaActivityStreams{Time: &models.StravaStream[int]{Data: times}, VelocitySmooth: &models.StravaStream[float64]{Data: velocity}}
+	ids := seedWorkout(t, user.ID, daysAgo(1), true, seedActivity{actionID: run, kind: "moving", distance: 8.82, seconds: 3000, streams: streams})
+	if err := refreshBestEfforts(ids[0], user.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	fiveK := func() int {
+		t.Helper()
+		efforts, err := database.GetBestEffortRowsForUser(user.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, effort := range efforts {
+			if effort.DistanceM == 5000 {
+				return int(effort.ElapsedSeconds)
+			}
+		}
+		t.Fatal("no 5 km effort")
+		return 0
+	}
+	if got := fiveK(); got < 1700 || got > 1702 {
+		t.Fatalf("5 km before the correction = %d s, want ~1701", got)
+	}
+
+	sets, err := database.GetOperationSetsByOperationIDAndUserID(ids[0], user.ID)
+	if err != nil || len(sets) != 1 {
+		t.Fatalf("sets = %d (%v), want 1", len(sets), err)
+	}
+	h.ok("PUT", "/api/auth/operation-sets/"+sets[0].ID.String(), token, map[string]any{"distance": 10.0, "moving_time": 3000})
+	if got := fiveK(); got < 1499 || got > 1501 {
+		t.Errorf("5 km after correcting to 10 km = %d s, want ~1500", got)
+	}
+
+	// 10 miles is 16.09 km: the same stream now reads as a far faster run.
+	h.ok("PUT", "/api/auth/operations/"+ids[0].String(), token, map[string]any{"action": "Run", "type": "moving", "distance_unit": "miles", "weight_unit": "kg"})
+	if got := fiveK(); got < 931 || got > 933 {
+		t.Errorf("5 km after switching to miles = %d s, want ~932", got)
+	}
+}
+
 // With media on, the soundtrack is gathered once per workout; a period without playback
 // leaves it null rather than an empty panel.
 func TestActionStatisticsSoundtrackBlock(t *testing.T) {

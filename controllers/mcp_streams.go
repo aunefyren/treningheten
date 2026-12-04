@@ -42,6 +42,9 @@ func assembleWorkoutStreams(userID uuid.UUID, activityID uuid.UUID, fromSeconds 
 	if summary != nil {
 		out.StreamSummary = *summary
 	}
+	// The series uses the same calibrated speed as the summary, so its per-sample speed agrees
+	// with the splits (see models.CalibratedStreams); the stored stream stays as recorded.
+	streams, _ = models.CalibratedStreams(streams, streamContext.activityDistanceKm)
 
 	// time stream gives seconds-from-start per index; synthesize 1 Hz if absent.
 	n := models.StreamLength(streams)
@@ -140,21 +143,23 @@ func selectStreamIndices(times []int, from int, to int, resolution int, maxPoint
 
 // activityStreamContext is everything SummarizeStreams and the presentation step need for one
 // activity: the raw streams (nil when the activity has none), the distance unit (km vs mile
-// splits), the resolved HR-zone anchors and zone system, the unit cadence is presented in, and
-// the operation type (which decides whether the distance-derived views apply).
+// splits), the resolved HR-zone anchors and zone system, the unit cadence is presented in, the
+// operation type (which decides whether the distance-derived views apply), and the recorded
+// distance of the set the stream came from, in km (which a stream without GPS is calibrated to).
 type activityStreamContext struct {
-	streams       *models.StravaActivityStreams
-	distanceUnit  string
-	hr            hrAnchor
-	cadenceUnit   string
-	operationType string
+	streams            *models.StravaActivityStreams
+	activityDistanceKm *float64
+	distanceUnit       string
+	hr                 hrAnchor
+	cadenceUnit        string
+	operationType      string
 }
 
 // summarize runs SummarizeStreams for the context, presents cadence in the sport's unit and
 // drops the distance-derived views for non-distance activities. Returns nil when the activity
 // has no streams.
 func (c activityStreamContext) summarize() *models.StreamSummary {
-	summary := SummarizeStreams(c.streams, c.distanceUnit, c.hr)
+	summary := SummarizeStreams(c.streams, c.distanceUnit, c.hr, c.activityDistanceKm)
 	applyCadenceUnit(summary, c.cadenceUnit)
 	scopeSummaryToActivityType(summary, c.operationType)
 	return summary
@@ -170,9 +175,11 @@ func loadActivityStreamContext(userID uuid.UUID, activityID uuid.UUID) (activity
 	if err != nil {
 		return activityStreamContext{}, err
 	}
+	var setDistance *float64
 	for i := range sets {
 		if sets[i].StravaStreams != nil {
 			streamContext.streams = &sets[i].StravaStreams.StravaActivityStreams
+			setDistance = sets[i].Distance
 			break
 		}
 	}
@@ -188,6 +195,7 @@ func loadActivityStreamContext(userID uuid.UUID, activityID uuid.UUID) (activity
 		if operation.DistanceUnit != "" {
 			streamContext.distanceUnit = operation.DistanceUnit
 		}
+		streamContext.activityDistanceKm = models.RecordedDistanceKm(setDistance, operation.DistanceUnit)
 		if exercise, err := database.GetExerciseByIDAndUserID(operation.ExerciseID, userID); err == nil && exercise != nil {
 			if day, err := database.GetExerciseDayByIDAndUserID(exercise.ExerciseDayID, userID); err == nil && day != nil {
 				activityDate = day.Date

@@ -321,6 +321,11 @@ The per-second streams fetched at import are stored on `OperationSet.StravaStrea
 (`StravaStreamsJSON`, a GORM JSON type). They are processed for the frontend charts and
 for the MCP `get_activity_streams` tool — their structure and processing are documented
 in [mcp.md](mcp.md#activity-streams-get_activity_streams).
+They are stored exactly as Strava sends them. On an activity without GPS, the
+`velocity_smooth` stream keeps the device's original estimate even when the total was
+corrected (a calibrated treadmill run), so splits, pace and best efforts scale it to the
+activity's distance when they are derived. The stored stream is never rewritten (see
+[mcp.md](mcp.md#activity-streams-get_activity_streams), *Distance calibration*).
 
 ## User-facing management
 

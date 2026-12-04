@@ -81,7 +81,7 @@ func cadenceRun(cadence int) *models.StravaActivityStreams {
 func TestApplyCadenceUnit(t *testing.T) {
 	t.Run("nil summary and no cadence are untouched", func(t *testing.T) {
 		applyCadenceUnit(nil, cadenceUnitSteps)
-		s := SummarizeStreams(steadyRun(100, 3.0, 150), "km", hrAnchor{})
+		s := SummarizeStreams(steadyRun(100, 3.0, 150), "km", hrAnchor{}, nil)
 		applyCadenceUnit(s, cadenceUnitSteps)
 		if s.Cadence != nil || s.CadenceUnit != "" {
 			t.Fatalf("no cadence channel: got %+v / %q", s.Cadence, s.CadenceUnit)
@@ -98,7 +98,7 @@ func TestApplyCadenceUnit(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			s := SummarizeStreams(cadenceRun(85), "km", hrAnchor{})
+			s := SummarizeStreams(cadenceRun(85), "km", hrAnchor{}, nil)
 			applyCadenceUnit(s, tc.unit)
 			if s.CadenceUnit != tc.unit {
 				t.Fatalf("unit = %q, want %q", s.CadenceUnit, tc.unit)

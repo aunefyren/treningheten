@@ -358,7 +358,7 @@ func TestSummarizeStreams_HRZoneFields(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			s := SummarizeStreams(steadyRun(100, 3.0, 150), "km", tc.anchor)
+			s := SummarizeStreams(steadyRun(100, 3.0, 150), "km", tc.anchor, nil)
 			if s.HRZoneSystem != tc.wantSystem || s.HRRestBpm != tc.wantRest || s.HRMaxBasis != "max" || s.HRMaxBpm != 190 {
 				t.Fatalf("summary zone fields = %q/rest %d/%q/%d", s.HRZoneSystem, s.HRRestBpm, s.HRMaxBasis, s.HRMaxBpm)
 			}
@@ -371,7 +371,7 @@ func TestSummarizeStreams_HRZoneFields(t *testing.T) {
 	// No heart rate → no zone fields at all.
 	noHR := steadyRun(100, 3.0, 150)
 	noHR.Heartrate = nil
-	if s := SummarizeStreams(noHR, "km", hrAnchor{MaxBpm: 190, System: olt}); s.HRZones != nil || s.HRZoneSystem != "" || s.HRMaxBpm != 0 {
+	if s := SummarizeStreams(noHR, "km", hrAnchor{MaxBpm: 190, System: olt}, nil); s.HRZones != nil || s.HRZoneSystem != "" || s.HRMaxBpm != 0 {
 		t.Fatalf("summary without HR carries zone fields: %+v", s)
 	}
 }

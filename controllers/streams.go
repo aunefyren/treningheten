@@ -19,13 +19,16 @@ const (
 
 // SummarizeStreams turns one activity's raw Strava sensor streams into the shared,
 // presentation-ready StreamSummary consumed by both the MCP get_activity_streams tool
-// and the /exercises detail page. It is pure: distanceUnit selects km vs mile splits and
-// hr carries the athlete's resolved heart-rate anchors and zone system (see resolveUserHR).
-// Returns nil when there are no streams.
-func SummarizeStreams(streams *models.StravaActivityStreams, distanceUnit string, hr hrAnchor) *models.StreamSummary {
+// and the /exercises detail page. It is pure: distanceUnit selects km vs mile splits,
+// hr carries the athlete's resolved heart-rate anchors and zone system (see resolveUserHR),
+// and activityDistanceKm is the activity's recorded distance, which a stream without GPS is
+// calibrated to before anything is derived (see models.CalibratedStreams; nil leaves it as
+// recorded). Returns nil when there are no streams.
+func SummarizeStreams(streams *models.StravaActivityStreams, distanceUnit string, hr hrAnchor, activityDistanceKm *float64) *models.StreamSummary {
 	if streams == nil {
 		return nil
 	}
+	streams, calibration := models.CalibratedStreams(streams, activityDistanceKm)
 
 	n := models.StreamLength(streams)
 	times := models.StreamTimes(streams, n)
@@ -33,6 +36,10 @@ func SummarizeStreams(streams *models.StravaActivityStreams, distanceUnit string
 	out := &models.StreamSummary{}
 	out.Available = streamNames(streams)
 	out.HasGPS = streams.LatLng != nil && len(streams.LatLng.Data) > 0
+	if calibration != 1 {
+		factor := round5(calibration)
+		out.DistanceCalibration = &factor
+	}
 	if n > 0 {
 		out.DurationSeconds = models.Seconds(times[n-1])
 	}
@@ -529,9 +536,11 @@ func attachStreamSummaries(day *models.ExerciseDayObject, owner models.User, spo
 		ops := day.Exercises[ei].Operations
 		for oi := range ops {
 			var streams *models.StravaActivityStreams
+			var distanceKm *float64
 			for si := range ops[oi].OperationSets {
 				if ops[oi].OperationSets[si].StravaStreams != nil {
 					streams = &ops[oi].OperationSets[si].StravaStreams.StravaActivityStreams
+					distanceKm = models.RecordedDistanceKm(ops[oi].OperationSets[si].Distance, ops[oi].DistanceUnit)
 					break
 				}
 			}
@@ -543,7 +552,7 @@ func attachStreamSummaries(day *models.ExerciseDayObject, owner models.User, spo
 				actionID = &ops[oi].Action.ID
 			}
 			hr := resolveUserHR(owner, sportMaxHeartrate(sportMax, actionID), day.Date)
-			summary := SummarizeStreams(streams, ops[oi].DistanceUnit, hr)
+			summary := SummarizeStreams(streams, ops[oi].DistanceUnit, hr, distanceKm)
 			applyCadenceUnit(summary, cadenceUnitForAction(ops[oi].Action))
 			scopeSummaryToActivityType(summary, ops[oi].Type)
 			ops[oi].StreamSummary = summary

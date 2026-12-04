@@ -988,7 +988,7 @@ func StravaSyncOperationForActivity(activity models.StravaGetActivitiesRequestRe
 
 	// Best efforts come from the same stream, so they are rewritten whenever it is.
 	if streams != nil {
-		if err := database.ReplaceBestEffortsForOperation(operation.ID, user.ID, models.ComputeBestEfforts(streams, action.StravaName)); err != nil {
+		if err := database.ReplaceBestEffortsForOperation(operation.ID, user.ID, models.ComputeBestEfforts(streams, action.StravaName, models.RecordedDistanceKm(operationSet.Distance, operation.DistanceUnit))); err != nil {
 			logger.Log.Warn("Failed to store best efforts for operation " + operation.ID.String() + ". Error: " + err.Error())
 		}
 	}

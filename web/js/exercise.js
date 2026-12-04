@@ -753,6 +753,7 @@ function mediaTimelineHTML(exercise) {
     const streamOp = (exercise.operations || []).find(op => op && (op.operation_sets || []).some(s => s && s.strava_streams));
     const streamSet = streamOp ? (streamOp.operation_sets || []).find(s => s && s.strava_streams) : null;
     const streams = streamSet ? streamSet.strava_streams : null;
+    const speedFactor = distanceCalibration(streamOp);
 
     // First pass: each track's elapsed stamp + effort over its play window. A track
     // scrobbles when it finishes, so its window is [start − length, start]; when the
@@ -785,7 +786,7 @@ function mediaTimelineHTML(exercise) {
             let startSec = it.track_length ? endSec - it.track_length
                          : (prevEndSec != null ? prevEndSec : endSec - 210);
             if (startSec < 0) startSec = 0;
-            stat = streamWindowStats(streams, startSec, Math.max(startSec, endSec));
+            stat = streamWindowStats(streams, startSec, Math.max(startSec, endSec), speedFactor);
         }
         if (endSec != null) prevEndSec = endSec;
 
@@ -829,11 +830,21 @@ function mediaTimelineHTML(exercise) {
     </div>`;
 }
 
+// distanceCalibration is the factor an activity's raw speed stream must be scaled by to agree
+// with its recorded distance: a calibrated treadmill run keeps the watch's uncorrected
+// per-second speed, and the server reports the correction on stream_summary (see
+// models.CalibratedStreams). 1 when the stream is used as recorded.
+function distanceCalibration(operation) {
+    const summary = operation && operation.stream_summary;
+    return (summary && summary.distance_calibration > 0) ? summary.distance_calibration : 1;
+}
+
 // streamWindowStats averages a Strava stream channel over an elapsed-time window
 // [startSec, endSec]. streams.time.data is seconds-from-start and the channel arrays
 // are parallel to it; when no time channel exists the sample index is used as the
-// second. Returns null when no usable channel is present.
-function streamWindowStats(streams, startSec, endSec) {
+// second. speedFactor scales the speed (see distanceCalibration). Returns null when no usable
+// channel is present.
+function streamWindowStats(streams, startSec, endSec, speedFactor) {
     if (!streams) return null;
     const timeData = (streams.time && streams.time.data) ? streams.time.data : null;
     const hrData = (streams.heartrate && streams.heartrate.data) ? streams.heartrate.data : null;
@@ -859,7 +870,7 @@ function streamWindowStats(streams, startSec, endSec) {
 
     return {
         hr: hrN ? Math.round(hrSum / hrN) : null,
-        speedKmh: velN ? (velSum / velN) * 3.6 : null,
+        speedKmh: velN ? (velSum / velN) * 3.6 * (speedFactor || 1) : null,
         elevGain: elevGain >= 1 ? Math.round(elevGain) : null
     };
 }

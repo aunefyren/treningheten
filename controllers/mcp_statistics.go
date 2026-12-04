@@ -114,7 +114,7 @@ func assembleUserStatistics(userID uuid.UUID, period string, now time.Time) (mod
 		}
 	}
 	for _, row := range activities {
-		distanceKm := distanceToKm(row.Distance, row.DistanceUnit)
+		distanceKm := models.DistanceToKm(row.Distance, row.DistanceUnit)
 		seconds := activityDurationSeconds(row)
 		windows(row.Date, func(w *models.MCPStatWindow) {
 			w.Activities++
@@ -381,7 +381,7 @@ func assembleActivityTypeStatistics(userID uuid.UUID, actionText string, from st
 			if seconds <= 0 {
 				seconds = point.DurationSeconds
 			}
-			if km := distanceToKm(point.Distance, point.DistanceUnit); km > 0 && seconds > 0 {
+			if km := models.DistanceToKm(point.Distance, point.DistanceUnit); km > 0 && seconds > 0 {
 				item.PaceMinKm = round2(float64(seconds) / 60 / km)
 				item.SpeedKmh = round1(km / float64(seconds) * 3600)
 			}
