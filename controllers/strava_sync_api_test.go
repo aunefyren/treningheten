@@ -162,6 +162,10 @@ func TestStravaConnectSyncAndReshape(t *testing.T) {
 	if len(gearList) != 1 || field(t, gearList[0], "name") != "Race shoes" {
 		t.Errorf("gear = %v, want the Strava shoe", gearList)
 	}
+	// The user's first shoe becomes the primary shoe, even though Strava didn't mark it.
+	if len(gearList) == 1 && field(t, gearList[0], "is_primary") != true {
+		t.Errorf("the first imported shoe should be the primary shoe")
+	}
 
 	// A second sync (now via the stored refresh token) is idempotent.
 	if err := StravaSyncWeekForUser(stored, time.Now()); err != nil {

@@ -1,6 +1,8 @@
 package models
 
 import (
+	"strings"
+
 	"github.com/google/uuid"
 )
 
@@ -24,6 +26,41 @@ type Gear struct {
 	Retired      bool    `json:"retired" gorm:"not null; default: false"`
 	IsPrimary    bool    `json:"is_primary" gorm:"column:is_primary; not null; default: false"`
 	StravaGearID *string `json:"strava_gear_id" gorm:"type:varchar(191); default: null; index"`
+}
+
+// Gear types. GearTypes is the accepted vocabulary for Gear.Type and Action.GearType.
+const (
+	GearTypeShoe  = "shoe"
+	GearTypeBike  = "bike"
+	GearTypeOther = "other"
+)
+
+var GearTypes = map[string]bool{GearTypeShoe: true, GearTypeBike: true, GearTypeOther: true}
+
+// actionGearTypesByStravaName maps a Strava sport type to the gear it is done in. It is
+// where an action's GearType comes from for seeded actions and the one-time backfill;
+// unlisted sports (padel, swimming, …) get none, so they never get a primary pre-filled.
+var actionGearTypesByStravaName = map[string]string{
+	"ride": GearTypeBike, "virtualride": GearTypeBike, "mountainbikeride": GearTypeBike,
+	"gravelride": GearTypeBike, "ebikeride": GearTypeBike, "emountainbikeride": GearTypeBike,
+	"velomobile": GearTypeBike, "handcycle": GearTypeBike,
+	"run": GearTypeShoe, "trailrun": GearTypeShoe, "virtualrun": GearTypeShoe,
+	"walk": GearTypeShoe, "hike": GearTypeShoe,
+}
+
+// ActionGearTypeForStravaName is the gear type an action with this Strava sport type is
+// done in, or "" when it has none. Case-insensitive.
+func ActionGearTypeForStravaName(stravaName string) string {
+	return actionGearTypesByStravaName[strings.ToLower(strings.TrimSpace(stravaName))]
+}
+
+// ActionGearStravaNames lists the Strava sport types that carry a gear type, per gear type.
+func ActionGearStravaNames() map[string][]string {
+	names := map[string][]string{}
+	for stravaName, gearType := range actionGearTypesByStravaName {
+		names[gearType] = append(names[gearType], stravaName)
+	}
+	return names
 }
 
 // TableName pins the table to "gear" (the word is uncountable) instead of

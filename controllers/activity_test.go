@@ -28,7 +28,7 @@ func TestParseActivityFeedFilterDefaults(t *testing.T) {
 	if filter.Limit != 30 || filter.Offset != 0 {
 		t.Errorf("pagination defaults wrong: limit=%d offset=%d", filter.Limit, filter.Offset)
 	}
-	if filter.ActionID != nil || filter.Start != nil || filter.End != nil {
+	if filter.ActionID != nil || filter.ExerciseDayID != nil || filter.Start != nil || filter.End != nil {
 		t.Errorf("expected no filters set by default")
 	}
 	if filter.Query != "" || filter.HasDistance {
@@ -38,7 +38,8 @@ func TestParseActivityFeedFilterDefaults(t *testing.T) {
 
 func TestParseActivityFeedFilterValidValues(t *testing.T) {
 	actionID := "550e8400-e29b-41d4-a716-446655440000"
-	q := "action_id=" + actionID +
+	dayID := "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+	q := "action_id=" + actionID + "&exercise_day_id=" + dayID +
 		"&start=2025-01-01&end=2025-12-31T23:59:59Z" +
 		"&q=%20cosmo%20&has_distance=TRUE&sort=DISTANCE&order=ASC&limit=50&offset=10"
 
@@ -48,6 +49,9 @@ func TestParseActivityFeedFilterValidValues(t *testing.T) {
 	}
 	if filter.ActionID == nil || filter.ActionID.String() != actionID {
 		t.Errorf("action id not parsed: %v", filter.ActionID)
+	}
+	if filter.ExerciseDayID == nil || filter.ExerciseDayID.String() != dayID {
+		t.Errorf("exercise day id not parsed: %v", filter.ExerciseDayID)
 	}
 	// A bare YYYY-MM-DD is read as midnight; a full RFC3339 keeps its time.
 	if filter.Start == nil || !filter.Start.Equal(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)) {
@@ -74,6 +78,7 @@ func TestParseActivityFeedFilterValidValues(t *testing.T) {
 func TestParseActivityFeedFilterRejectsBadInput(t *testing.T) {
 	cases := map[string]string{
 		"bad action id": "action_id=not-a-uuid",
+		"bad day id":    "exercise_day_id=yesterday",
 		"bad start":     "start=13/25/2025",
 		"bad end":       "end=nonsense",
 		"bad sort":      "sort=heartrate",

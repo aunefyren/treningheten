@@ -244,3 +244,71 @@ func TestSessionFeedPagesBySession(t *testing.T) {
 		t.Fatalf("second page should hold the remaining session, got %d", len(page2))
 	}
 }
+
+func TestSessionFeedDurationCascadeUsesOperationDurations(t *testing.T) {
+	newTestDB(t)
+	user := makeTestUser(t, "opdur@test.dev", nil)
+	run := makeAction(t, "Run", "cardio")
+
+	// No session duration, two activities with their own durations and several sets each.
+	// The activities' sum (1800 + 600) wins over the set times, and is counted once per
+	// activity even though the set join repeats each operation.
+	day := makeDay(t, user.ID, time.Date(2025, 5, 4, 0, 0, 0, 0, time.UTC))
+	session := makeSession(t, day.ID, time.Date(2025, 5, 4, 9, 0, 0, 0, time.UTC))
+	for _, seconds := range []models.Seconds{1800, 600} {
+		op := makeOperation(t, session.ID, &run.ID)
+		duration := seconds
+		if record := Instance.Model(&models.Operation{}).Where("id = ?", op.ID).Update("duration", &duration); record.Error != nil {
+			t.Fatalf("set operation duration: %v", record.Error)
+		}
+		makeSet(t, op.ID, f64Ptr(1), nil, nil, durPtr(100))
+		makeSet(t, op.ID, f64Ptr(1), nil, nil, durPtr(100))
+	}
+
+	sessions, _, err := GetSessionFeedForUser(user.ID, models.ActivityFeedFilter{Sort: "date", Order: "desc", Limit: 30})
+	if err != nil {
+		t.Fatalf("session feed error: %v", err)
+	}
+	if len(sessions) != 1 {
+		t.Fatalf("expected 1 session, got %d", len(sessions))
+	}
+	if sessions[0].DurationSeconds != 2400 {
+		t.Errorf("activity durations should win over set times: got %d, want 2400", sessions[0].DurationSeconds)
+	}
+}
+
+func TestSessionFeedFiltersByExerciseDay(t *testing.T) {
+	newTestDB(t)
+	user := makeTestUser(t, "dayfilter@test.dev", nil)
+
+	day := makeDay(t, user.ID, time.Date(2025, 5, 4, 0, 0, 0, 0, time.UTC))
+	other := makeDay(t, user.ID, time.Date(2025, 5, 5, 0, 0, 0, 0, time.UTC))
+	morning := makeBareSession(t, day.ID, time.Date(2025, 5, 4, 7, 0, 0, 0, time.UTC), durPtr(600))
+	evening := makeBareSession(t, day.ID, time.Date(2025, 5, 4, 19, 0, 0, 0, time.UTC), durPtr(900))
+	makeBareSession(t, other.ID, time.Date(2025, 5, 5, 7, 0, 0, 0, time.UTC), durPtr(1200))
+
+	sessions, total, err := GetSessionFeedForUser(user.ID, models.ActivityFeedFilter{
+		ExerciseDayID: &day.ID, Sort: "date", Order: "desc", Limit: 30,
+	})
+	if err != nil {
+		t.Fatalf("session feed error: %v", err)
+	}
+	if total != 2 || len(sessions) != 2 {
+		t.Fatalf("only the day's two sessions should match: total %d / len %d", total, len(sessions))
+	}
+	if sessionByID(sessions, morning.ID) == nil || sessionByID(sessions, evening.ID) == nil {
+		t.Errorf("the day's sessions are missing from the filtered feed")
+	}
+
+	// Another user's day id matches nothing for this user.
+	stranger := makeTestUser(t, "stranger@test.dev", nil)
+	sessions, total, err = GetSessionFeedForUser(stranger.ID, models.ActivityFeedFilter{
+		ExerciseDayID: &day.ID, Sort: "date", Order: "desc", Limit: 30,
+	})
+	if err != nil {
+		t.Fatalf("session feed error: %v", err)
+	}
+	if total != 0 || len(sessions) != 0 {
+		t.Errorf("a day id must not leak another user's sessions: total %d", total)
+	}
+}

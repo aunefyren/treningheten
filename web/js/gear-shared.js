@@ -1,6 +1,6 @@
-// Shared gear management — used by BOTH the /gear page (gear.js) and the exercise-page
-// "Manage gear" modal (exercise.js). One render + one set of CRUD calls + one `.gear-*` class
-// set, so the two views can't drift (they previously duplicated all of this).
+// Shared gear code — used by the /gear page (gear.js), which owns gear management, and the day
+// page's quick-pick gear modal (exercise.js). One render + one set of CRUD calls + one `.gear-*`
+// class set, so the two views can't drift. See docs/gear.md.
 //
 // Each page assigns `onGearChanged` to re-render its own view after a mutation. `escapeHTML`,
 // `api_url`, `jwt`, `error`, `success` come from the page/functions.js (both callers define them).
@@ -32,6 +32,35 @@ function gearTypeGlyph(type) {
         case "other": return "🎒";
         default:      return "👟";
     }
+}
+
+// The gear types in display order, with their group headings (the /gear page and the modal
+// group gear by type, as each type has its own primary).
+var gearTypeGroups = [
+    { type: "shoe",  title: "Shoes",  singular: "shoe" },
+    { type: "bike",  title: "Bikes",  singular: "bike" },
+    { type: "other", title: "Other",  singular: "gear" }
+];
+
+function gearTypeSingular(type) {
+    var group = gearTypeGroups.find(function(g) { return g.type === type; });
+    return group ? group.singular : "gear";
+}
+
+// gearByType splits gear into the type groups, primary first, then by name. Unknown types
+// fall into "other".
+function gearByType(list) {
+    return gearTypeGroups.map(function(group) {
+        var items = list.filter(function(g) {
+            var type = gearTypeGroups.some(function(known) { return known.type === g.type; }) ? g.type : "other";
+            return type === group.type;
+        });
+        items.sort(function(a, b) {
+            if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
+            return a.name.localeCompare(b.name);
+        });
+        return { type: group.type, title: group.title, items: items };
+    }).filter(function(group) { return group.items.length > 0; });
 }
 
 function gearTypeOptions(selected) {
@@ -103,7 +132,7 @@ function gearItemHTML(gear) {
                     <input class="gear-input" type="text" value="${escapeHTML(brand)}" ${readonly} placeholder="Brand" data-action="updateGearField" data-gear-id="${gear.id}" data-field="brand">
                 </div>
                 <div class="gear-row-toggles">
-                    <label class="gear-toggle"><input type="checkbox" ${gear.is_primary ? "checked" : ""} data-action="updateGearField" data-gear-id="${gear.id}" data-field="is_primary"> Primary</label>
+                    <label class="gear-toggle"${gear.retired ? ` title="Retired gear can't be primary"` : ""}><input type="checkbox" ${gear.is_primary ? "checked" : ""} ${gear.retired ? "disabled" : ""} data-action="updateGearField" data-gear-id="${gear.id}" data-field="is_primary"> Primary ${gearTypeSingular(gear.type)}</label>
                     <label class="gear-toggle"><input type="checkbox" ${gear.retired ? "checked" : ""} data-action="updateGearField" data-gear-id="${gear.id}" data-field="retired"> Retired</label>
                     <img src="/assets/trash-2.svg" class="gear-del clickable" title="Delete gear" data-action="deleteGear" data-gear-id="${gear.id}">
                 </div>
@@ -113,12 +142,78 @@ function gearItemHTML(gear) {
     `;
 }
 
-// gearListHTML renders the whole list, or the empty state.
+// gearListHTML renders the /gear page's list: the active gear grouped by type, then the
+// retired gear folded away. Or the empty state.
 function gearListHTML() {
     if (!gearList.length) {
         return `<div class="gear-empty">No gear yet. Add a pair of shoes or a bike below.</div>`;
     }
-    return gearList.map(gearItemHTML).join("");
+    var active = gearList.filter(function(g) { return !g.retired; });
+    var retired = gearList.filter(function(g) { return g.retired; });
+
+    var html = gearByType(active).map(function(group) {
+        return `
+            <section class="gear-group" aria-label="${group.title}">
+                <h2 class="gear-group-title">${group.title}</h2>
+                ${group.items.map(gearItemHTML).join("")}
+            </section>`;
+    }).join("");
+
+    if (retired.length > 0) {
+        html += `
+            <details class="gear-retired">
+                <summary class="gear-retired-summary">Retired <span class="gear-retired-count">${retired.length}</span></summary>
+                ${retired.map(gearItemHTML).join("")}
+            </details>`;
+    }
+    return html;
+}
+
+// gearQuickListHTML is the day page modal's read-only list: active gear by type, each with its
+// usage and the type's primary marked. Nothing here edits gear; /gear does that.
+function gearQuickListHTML() {
+    var active = gearList.filter(function(g) { return !g.retired; });
+    if (!active.length) {
+        return `<div class="gear-empty">No gear yet. Add a pair of shoes or a bike below.</div>`;
+    }
+    return gearByType(active).map(function(group) {
+        return `
+            <section class="gear-quick-group" aria-label="${group.title}">
+                <h3 class="gear-quick-title">${group.title}</h3>
+                <ul class="gear-quick-list">
+                    ${group.items.map(gearQuickItemHTML).join("")}
+                </ul>
+            </section>`;
+    }).join("");
+}
+
+function gearQuickItemHTML(gear) {
+    var nick = gear.nickname ? ` <span class="gear-quick-nick">${escapeHTML(gear.nickname)}</span>` : "";
+    var primary = gear.is_primary ? `<span class="meta-tag gear-quick-primary">Primary</span>` : "";
+    var distance = gear.distance || 0;
+    var seconds = gear.duration_seconds || 0;
+    var usage = distance >= 1 ? distance.toFixed(1) + " km" : (seconds > 0 ? gearTimeLabel(seconds) : "Unused");
+    return `
+        <li class="gear-quick-item">
+            <span class="gear-quick-glyph" aria-hidden="true">${gearTypeGlyph(gear.type)}</span>
+            <span class="gear-quick-name">${escapeHTML(gear.name)}${nick}</span>
+            ${primary}
+            <span class="gear-quick-usage">${usage}</span>
+        </li>`;
+}
+
+// gearQuickAddHTML is the modal's short add form: name and type. Brand and the rest are on /gear.
+function gearQuickAddHTML() {
+    return `
+        <div class="gear-quick-add">
+            <label class="trm-label" for="new-gear-name">Add gear</label>
+            <div class="gear-quick-add-fields">
+                <input class="trm-input" type="text" id="new-gear-name" placeholder="e.g. Nike Pegasus">
+                <select class="trm-select" id="new-gear-type" aria-label="Type">${gearTypeOptions("shoe")}</select>
+                <button class="btn btn--primary" type="submit" data-action="createGear"><img src="/assets/plus.svg" class="color-invert">Add</button>
+            </div>
+        </div>
+    `;
 }
 
 // gearAddFormHTML renders the "Add gear" block (shared by page + modal).
@@ -170,7 +265,9 @@ function createGear() {
         error("Gear must have a name.");
         return;
     }
-    var brand = document.getElementById("new-gear-brand").value.trim();
+    // The modal's quick add has no brand field.
+    var brandEl = document.getElementById("new-gear-brand");
+    var brand = brandEl ? brandEl.value.trim() : "";
     var form_obj = {
         "name": name,
         "type": document.getElementById("new-gear-type").value,
@@ -196,7 +293,8 @@ function createGear() {
         // Clear the add fields (the page keeps its static add form; the modal re-renders it anyway).
         try {
             document.getElementById("new-gear-name").value = "";
-            document.getElementById("new-gear-brand").value = "";
+            var brandField = document.getElementById("new-gear-brand");
+            if (brandField) brandField.value = "";
         } catch (e) { /* fields already gone if the view re-rendered */ }
         getGear();
     };
@@ -227,7 +325,8 @@ function updateGearField(gearID, field, value) {
             return;
         }
         success("Gear updated.");
-        // Setting one gear primary demotes the others, so reload the whole list.
+        // Setting one gear primary demotes the other of its type, and retiring clears the
+        // primary, so reload the whole list.
         getGear();
     };
     xhttp.withCredentials = true;

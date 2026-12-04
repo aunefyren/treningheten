@@ -58,11 +58,12 @@ is still visible without opening it.
 ## Backend
 
 `GET /auth/activities` → `controllers.APIGetActivityFeed`. Query parsing/validation lives in
-`parseActivityFeedFilter` (a bad `action_id`, date, `sort`, or `order` is a `400`; `limit` is
+`parseActivityFeedFilter` (a bad `action_id` or `exercise_day_id`, date, `sort`, or `order` is a `400`; `limit` is
 clamped to `[1, 100]`, a bad `offset` falls back to `0`). Dates accept either a full RFC3339
 timestamp or a bare `YYYY-MM-DD` (read as midnight).
 
-Filters: `action_id`, `start`/`end` (date range), `q` (case-insensitive substring over the
+Filters: `action_id`, `exercise_day_id` (one day's workouts, which is how the day page reads its
+[workout summaries](#day-page-exercisesid)), `start`/`end` (date range), `q` (case-insensitive substring over the
 operation / session / day notes **and** the action name), `has_distance`. Sort:
 `date | distance | duration | weight | reps` with `order` = `asc | desc`. Pagination:
 `limit` / `offset`. Response: `{ sessions: [...], total, has_more, message }`.
@@ -73,9 +74,12 @@ The aggregation is **query-time** (`database.GetSessionFeedForUser`), in two que
    date, then **LEFT** JOINed down to `operations` and `operation_sets`. The left joins are the
    whole point: an inner join drops sessions that have no activities. Per session it returns
    `SUM(distance)`, `SUM(repetitions)`, `MAX(weight)` as top weight, `COUNT(sets)`, a
-   `has_strava` flag, `activity_count`, and a duration that **cascades** the session's own
-   `Exercise.Duration` over `SUM(set.time)` (seconds — repo convention; same cascade as
-   `resolveSessionWindow`), so a session logged with nothing but a duration still reads as one.
+   `has_strava` flag, `activity_count`, and a duration that **cascades**: the session's own
+   `Exercise.Duration`, else the sum of its activities' own `Operation.Duration` (a correlated
+   subquery, since the set join repeats each operation once per set), else `SUM(set.time)`.
+   Durations are seconds (repo convention). It is the same cascade as `resolveSessionWindow`,
+   minus its 2h default, so a workout's feed duration and its soundtrack window agree. A
+   session logged with nothing but a duration still reads as one.
    It also carries the session-level `counts_toward_goal` and `private` flags, so the card can
    mark a logged-but-excluded session and one hidden from everyone else — these used to be
    repeated onto every activity row of a session, since they never varied within it.
@@ -204,6 +208,19 @@ The URL and the nav item stay **"Exercises"**; the page calls its items **workou
 the API payload and the internals talk about sessions (see [vocabulary.md](vocabulary.md)). Styling follows the shared light module/inset system
 (see [styleguide.md](styleguide.md)): the **session card** is the panel's inset tile and the
 activities inside it are unboxed, so the panel keeps one border system.
+
+**Workout summary (day page).** Each workout on `/exercises/:id` opens with a scoreboard of its
+totals: distance, time, reps, top weight, and sets when there are reps. It also shows the activity
+count, and for a single-activity workout its heart rate and climb. The numbers come from the feed,
+`GET /auth/activities?exercise_day_id=<day>` (the same `SessionFeedItem`), not from the raw sets
+on the page (`refreshDaySummaries` in `web/js/exercise.js`). The metric rules are shared with the
+feed in `web/js/session-summary.js`. The editor refetches after each edit (debounced) and
+re-renders only the scoreboards and the activity metric lines.
+
+The scoreboard sits **flat** in the workout header, and in the editor each activity is a
+**boxed, numbered card** with its own metrics line. So the workout level (unboxed) and the
+activity level (boxed) never look alike. In the editor, a **Workout** heading groups the
+workout's fields and an **Activities** heading groups its activities.
 
 ## Day page (`/exercises/:id`)
 

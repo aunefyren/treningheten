@@ -226,8 +226,13 @@ func TestBackfillHevyCustomActions(t *testing.T) {
 	alice := makeTestUser(t, "alice-custom@test.dev", nil)
 	bob := makeTestUser(t, "bob-custom@test.dev", nil)
 
+	// Each session gets its own day, a day apart in creation order, so "the earliest logged
+	// spelling names the action" has one answer on every database.
+	firstDay := time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC)
+	sessions := 0
 	newSession := func(userID uuid.UUID, hevyWorkoutID *string) uuid.UUID {
-		day := models.ExerciseDay{UserID: &userID, Enabled: true, Date: time.Now()}
+		day := models.ExerciseDay{UserID: &userID, Enabled: true, Date: firstDay.AddDate(0, 0, sessions)}
+		sessions++
 		day.ID = uuid.New()
 		insertRow(t, &day)
 		exercise := models.Exercise{ExerciseDayID: day.ID, Enabled: true, IsOn: true, HevyWorkoutID: hevyWorkoutID}
@@ -412,5 +417,43 @@ func TestOperationPositions(t *testing.T) {
 	Instance.Where("operation_sets.id = ?", setIDs[1]).First(&reordered)
 	if reordered.Position != 0 {
 		t.Errorf("reordered set position = %d, want 0", reordered.Position)
+	}
+}
+
+func TestBackfillActionGearTypes(t *testing.T) {
+	newTestDB(t)
+
+	newAction := func(name string, stravaName string, gearType string) uuid.UUID {
+		action := models.Action{Enabled: true, Name: name, Type: "moving", StravaName: stravaName, GearType: gearType}
+		action.ID = uuid.New()
+		insertRow(t, &action)
+		return action.ID
+	}
+	run := newAction("Run", "Run", "")
+	gravel := newAction("Gravel", "GravelRide", "")
+	hike := newAction("Hike", "hike", "")
+	padel := newAction("Padel", "Padel", "")
+	custom := newAction("Garage Loop", "", "")
+	kept := newAction("Spin Ride", "Ride", models.GearTypeOther)
+
+	backfillActionGearTypes()
+	backfillActionGearTypes() // idempotent
+
+	tests := []struct {
+		name string
+		id   uuid.UUID
+		want string
+	}{
+		{"run is done in shoes", run, models.GearTypeShoe},
+		{"gravel ride is done on a bike", gravel, models.GearTypeBike},
+		{"strava names match case-insensitively", hike, models.GearTypeShoe},
+		{"padel carries no gear type", padel, ""},
+		{"actions without a strava name stay empty", custom, ""},
+		{"a set gear type is never overwritten", kept, models.GearTypeOther},
+	}
+	for _, tc := range tests {
+		if got := loadAction(t, tc.id).GearType; got != tc.want {
+			t.Errorf("%s: gear type %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }

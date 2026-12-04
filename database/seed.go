@@ -392,6 +392,11 @@ func SeedActions() {
 
 	seeded := 0
 	for _, action := range defaultActions {
+		// Seeding saves every column, so the gear type comes from the same Strava map as
+		// the backfill rather than being wiped on each boot.
+		if action.GearType == "" {
+			action.GearType = models.ActionGearTypeForStravaName(action.StravaName)
+		}
 		existingAction, found := existingIDs[action.ID.String()]
 		if found {
 			action.Enabled = existingAction.Enabled

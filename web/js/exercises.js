@@ -527,65 +527,7 @@ function feedActionGlyph(type) {
     }
 }
 
-// feedSessionChips builds the card's metric list from the session totals. When the card is
-// collapsed onto its single activity, that activity's stream scalars (heart rate, climb) come
-// along — they are per-activity readings with no meaningful session-wide sum.
-function feedSessionChips(session, activity) {
-    var chips = [];
-    if (session.distance > 0) {
-        chips.push(session.distance.toFixed(2) + " " + (session.distance_unit || "km"));
-    }
-    if (session.duration_seconds > 0) {
-        chips.push(secondsToDurationString(session.duration_seconds));
-    }
-    if (session.repetitions > 0) {
-        chips.push(Math.round(session.repetitions) + " reps");
-    }
-    if (session.top_weight > 0) {
-        chips.push("top " + session.top_weight + " " + (session.weight_unit || "kg"));
-    }
-    if (activity) {
-        if (activity.avg_heartrate > 0) {
-            chips.push(activity.avg_heartrate + " bpm");
-        }
-        if (activity.elevation_gain_m > 1) {
-            chips.push("+" + Math.round(activity.elevation_gain_m) + " m");
-        }
-    }
-    if (chips.length === 0 && session.set_count > 0) {
-        chips.push(session.set_count + (session.set_count === 1 ? " set" : " sets"));
-    }
-    return chips;
-}
-
-// feedMetricChips builds the floated metric list from whichever aggregates are present.
-function feedMetricChips(item) {
-    var chips = [];
-    if (item.distance > 0) {
-        chips.push(item.distance.toFixed(2) + " " + (item.distance_unit || "km"));
-    }
-    if (item.duration_seconds > 0) {
-        chips.push(secondsToDurationString(item.duration_seconds));
-    }
-    if (item.repetitions > 0) {
-        chips.push(Math.round(item.repetitions) + " reps");
-    }
-    if (item.top_weight > 0) {
-        chips.push("top " + item.top_weight + " " + (item.weight_unit || "kg"));
-    }
-    // Stream scalars (present only for Strava-backed activities), so a card reads its effort
-    // and climb without opening it. Kept unit-safe — pace/speed lives on the detail view.
-    if (item.avg_heartrate > 0) {
-        chips.push(item.avg_heartrate + " bpm");
-    }
-    if (item.elevation_gain_m > 1) {
-        chips.push("+" + Math.round(item.elevation_gain_m) + " m");
-    }
-    if (chips.length === 0 && item.set_count > 0) {
-        chips.push(item.set_count + (item.set_count === 1 ? " set" : " sets"));
-    }
-    return chips;
-}
+// feedSessionChips / feedMetricChips live in session-summary.js, shared with the day page.
 
 function feedDayKey(dateString) {
     var d = new Date(dateString);

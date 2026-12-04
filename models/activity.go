@@ -56,16 +56,19 @@ type ActivityFeedItem struct {
 // of date|distance|duration|weight|reps and Order is asc|desc (both validated by the
 // controller). Limit/Offset drive pagination. A nil pointer means "no filter on that field".
 type ActivityFeedFilter struct {
-	ActionID    *uuid.UUID
-	ActionName  string // case-insensitive substring on the action name; the MCP search filters by name (LLMs have names, not action ids). The web feed leaves this empty and filters by ActionID.
-	Start       *time.Time
-	End         *time.Time
-	Query       string
-	HasDistance bool
-	Sort        string
-	Order       string
-	Limit       int
-	Offset      int
+	ActionID *uuid.UUID
+	// ExerciseDayID narrows the feed to one calendar day — the day page (/exercises/:id)
+	// reads its workout summaries this way rather than re-deriving totals.
+	ExerciseDayID *uuid.UUID
+	ActionName    string // case-insensitive substring on the action name; the MCP search filters by name (LLMs have names, not action ids). The web feed leaves this empty and filters by ActionID.
+	Start         *time.Time
+	End           *time.Time
+	Query         string
+	HasDistance   bool
+	Sort          string
+	Order         string
+	Limit         int
+	Offset        int
 }
 
 // SessionFeedItem is one workout session (Exercise) in the /exercises timeline — the unit

@@ -503,7 +503,9 @@ absolute `[start, end]` window **and** an `ok` flag:
   real clock times, so `ok = true`.
 - **Duration** cascade (first non-zero): the explicit `Exercise.Duration`, then the
   sum of the operations' own `Duration`s (`sessionFallbackSeconds`), then the sum of
-  every set's logged `Time`, then a **2h** last-resort default.
+  every set's logged `Time`, then a **2h** last-resort default. The `/exercises` feed's
+  `duration_seconds` uses the same cascade without the default
+  ([exercises.md](exercises.md)), so a workout's listed time matches its window.
 
 ## Sync flow (implemented)
 

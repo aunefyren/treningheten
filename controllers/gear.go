@@ -13,11 +13,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// gearTypes is the accepted gear-type vocabulary.
-var gearTypes = map[string]bool{"shoe": true, "bike": true, "other": true}
-
 func validGearType(gearType string) bool {
-	return gearTypes[strings.ToLower(strings.TrimSpace(gearType))]
+	return models.GearTypes[strings.ToLower(strings.TrimSpace(gearType))]
 }
 
 // ConvertGearToGearObject flattens a Gear into its read shape. Usage (distance and
@@ -129,7 +126,8 @@ func APICreateGear(context *gin.Context) {
 	gear.Model = gearCreationRequest.Model
 	gear.Nickname = gearCreationRequest.Nickname
 
-	gear, err = database.CreateGearInDB(gear)
+	// The first gear of a type becomes that type's primary (CreateGearWithPrimary).
+	gear, err = database.CreateGearWithPrimary(gear)
 	if err != nil {
 		logger.Log.Error("Failed to create gear in DB. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create gear in DB."})
@@ -221,22 +219,22 @@ func APIUpdateGear(context *gin.Context) {
 		gear.IsPrimary = *gearUpdateRequest.IsPrimary
 	}
 
-	updatedGear, err := database.UpdateGearInDB(*gear)
+	// Retired gear can't be primary. Retiring clears the flag (SaveGearWithPrimary); asking
+	// for both at once is a contradiction the client should hear about.
+	if gear.Retired && gearUpdateRequest.IsPrimary != nil && *gearUpdateRequest.IsPrimary {
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Retired gear can't be primary."})
+		context.Abort()
+		return
+	}
+
+	// Saved with the per-type primary rule: a primary demotes the other primary of its type
+	// (including after a type change), in the same transaction.
+	updatedGear, err := database.SaveGearWithPrimary(*gear)
 	if err != nil {
 		logger.Log.Error("Failed to update gear in DB. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update gear in DB."})
 		context.Abort()
 		return
-	}
-
-	// Only one gear can be primary; demote the rest.
-	if updatedGear.IsPrimary {
-		if err := database.UnsetPrimaryGearForUser(userID, updatedGear.ID); err != nil {
-			logger.Log.Error("Failed to clear other primary gear. Error: " + err.Error())
-			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update gear in DB."})
-			context.Abort()
-			return
-		}
 	}
 
 	context.JSON(http.StatusOK, gin.H{"message": "Gear updated.", "gear": ConvertGearToGearObject(updatedGear, models.GearUsage{})})
@@ -426,16 +424,11 @@ func resolveStravaGearForUser(stravaGearID *string, userID uuid.UUID, token stri
 		}
 	}
 
-	created, err := database.CreateGearInDB(gear)
+	// A Strava "primary" gear becomes its type's local primary; otherwise the first gear of
+	// a type does. Retired gear never is. See CreateGearWithPrimary.
+	created, err := database.CreateGearWithPrimary(gear)
 	if err != nil {
 		return nil, err
-	}
-
-	// A Strava "primary" gear becomes the local primary too; demote the rest.
-	if created.IsPrimary {
-		if err := database.UnsetPrimaryGearForUser(userID, created.ID); err != nil {
-			logger.Log.Warn("Failed to clear other primary gear after Strava import. Error: " + err.Error())
-		}
 	}
 
 	return &created, nil

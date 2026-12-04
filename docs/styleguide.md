@@ -385,13 +385,37 @@ carries the one `--focus-ring`.
   `--mediumblue` text; the settled note is an inset block because it explains a whole-week state.
 - **Day note** is a standard `.field` with a quiet `.day-note-status` ("Saved") beside the label —
   feedback in place, not in the top alert bar.
-- **Gear line** (`.day-gear`): icon, the gear used, and a `.btn--ghost.btn--sm` "Manage gear".
+- **Gear line** (`.day-gear`): icon, the gear used, and a `.btn--ghost.btn--sm` "Manage gear",
+  which opens the gear **quick pick** (`.gear-quick-*` in `instrument.css`): read-only inset rows
+  per type (glyph, name, a `.meta-tag` "Primary", usage in the display font), a short add form,
+  and a link to `/gear`. Editing gear is the `/gear` page's job, which groups its cards under
+  sentence-case type headings (`.gear-group-title`) and folds retired gear into a `<details>`
+  (`.gear-retired`).
 - Below the workouts: the add row reuses the builder's `.we-add-exercise` (wrapped in
   `.workout-view` so its tokens resolve), a deleted workout is one inset `.day-deleted` row with
   Restore, Combine is a `.btn--ghost` shown only once two workouts are ticked, and `.day-links`
   are plain `--mediumblue` links. The page hides things with the `hidden` attribute, which
   the global `[hidden]` rule in `base.css` makes win over components that set their own
   `display`.
+
+### Workout scoreboard and the editor's levels
+
+`.ws-board` (`workout.css`, rendered by `workoutScoreboardHTML` in `web/js/session-summary.js`)
+is a workout's totals in its header, in the read view and live in the editor. It is a `<dl>` of
+`.ws-figure`s: the value (`.ws-value`) in the **display font**, `--darkblue`, tabular numerals,
+over a small sentence-case `--mediumblue` caption ("km", "time", "top kg"). The board is
+**unboxed**, on purpose: the workout's own numbers sit flat on the panel, while each activity is
+a boxed inset card. In the editor the same rule holds:
+
+- the workout's fields sit flat under a **Workout** heading (`.we-section-title`);
+- each activity is a boxed card under an **Activities** heading (with a `.we-section-count` pill);
+- each card starts with its position in the workout (`.we-op-index`, a display-font numeral in a
+  white circle);
+- each card has a metrics line (`.we-op-metrics`) from its feed row.
+
+So "this belongs to the workout" and "this belongs to one activity" read differently at a
+glance. Figures wrap on a phone, and the board keeps a minimum height while it loads, so the
+card doesn't jump.
 
 ### Statistics
 

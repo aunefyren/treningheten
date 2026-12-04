@@ -521,6 +521,22 @@ func resolveGearIDForUser(raw string, userID uuid.UUID) (gearID *uuid.UUID, clie
 	return &parsed, "", nil
 }
 
+// gearAutoAssignApplies reports whether an operation update should fill in the user's primary
+// gear: the request left gear alone (the caller checks that), the activity carries gear and
+// has none, its action names a gear type, and the update is a transition — the action
+// changed, or the activity just became gear-carrying (lifting → moving/timing). The
+// transition is what keeps an explicit clear cleared: later edits of the same activity
+// don't refill it. Gear already set is never swapped. See docs/gear.md.
+func gearAutoAssignApplies(operation models.Operation, previousActionID *uuid.UUID, previousType string) bool {
+	if operation.GearID != nil || !operationTakesGear(operation.Type) {
+		return false
+	}
+	if operation.Action == nil || operation.Action.GearType == "" {
+		return false
+	}
+	return !sameUUIDPointer(previousActionID, operation.ActionID) || !operationTakesGear(previousType)
+}
+
 func APIUpdateOperation(context *gin.Context) {
 	// Initialize variables
 	var operationUpdateRequest models.OperationUpdateRequest
@@ -561,6 +577,7 @@ func APIUpdateOperation(context *gin.Context) {
 	}
 
 	previousActionID := operation.ActionID
+	previousType := operation.Type
 
 	if operationUpdateRequest.Action != "" {
 		action, err := database.GetVisibleActionByName(operationUpdateRequest.Action, userID)
@@ -659,6 +676,14 @@ func APIUpdateOperation(context *gin.Context) {
 			return
 		}
 		operation.GearID = gearID
+	} else if gearAutoAssignApplies(operation, previousActionID, previousType) {
+		gear, err := database.GetPrimaryGearForUserAndType(userID, operation.Action.GearType)
+		if err != nil {
+			// The suggestion is a convenience; failing to look it up must not fail the save.
+			logger.Log.Warn("Failed to look up primary gear for auto-assign. Error: " + err.Error())
+		} else if gear != nil {
+			operation.GearID = &gear.ID
+		}
 	}
 
 	operation, err = database.UpdateOperationInDB(operation)
@@ -975,6 +1000,13 @@ func APICreateAction(context *gin.Context) {
 	action.Equipment = actionCreationRequest.Equipment
 	if !models.ValidActionEquipment(action.Equipment) {
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Invalid equipment type."})
+		context.Abort()
+		return
+	}
+
+	action.GearType = actionCreationRequest.GearType
+	if action.GearType != "" && !validGearType(action.GearType) {
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Invalid gear type."})
 		context.Abort()
 		return
 	}

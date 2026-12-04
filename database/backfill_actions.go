@@ -46,6 +46,26 @@ func backfillActionCategories() {
 	logger.Log.Info("Backfilled categories for " + strconv.Itoa(updated) + " actions.")
 }
 
+// backfillActionGearTypes gives actions with a gear-bearing Strava sport type (runs, rides,
+// walks, hikes — models.ActionGearTypeForStravaName) their Action.GearType. Self-limiting:
+// only actions whose gear type is still empty match, so a set value is never overwritten.
+// Actions with another sport type stay empty and are never matched.
+func backfillActionGearTypes() {
+	for gearType, stravaNames := range models.ActionGearStravaNames() {
+		result := Instance.Model(&models.Action{}).
+			Where("LOWER(actions.strava_name) IN ?", stravaNames).
+			Where("actions.gear_type IS NULL OR actions.gear_type = ?", "").
+			Update("gear_type", gearType)
+		if result.Error != nil {
+			logger.Log.Warn("Failed to backfill gear type '" + gearType + "' on actions. Error: " + result.Error.Error())
+			continue
+		}
+		if result.RowsAffected > 0 {
+			logger.Log.Info("Backfilled gear type '" + gearType + "' on " + strconv.FormatInt(result.RowsAffected, 10) + " actions.")
+		}
+	}
+}
+
 // backfillHevyOperationNotes moves a Hevy catalog exercise's per-exercise note out of
 // Operation.Note (the activity's title slot) into Operation.Description, where the importer now
 // writes it. Only imports set Operation.Note, and custom Hevy exercises (no action) keep their
@@ -118,7 +138,7 @@ const hevyCustomExercisePlaceholder = "Custom exercise"
 
 // backfillHevyCustomActions is a one-time backfill for custom Hevy exercises imported before
 // they got actions: those operations carry the exercise title in Operation.Note and no action.
-// Per user and title (ignoring case), the operations move onto the one global action of that
+// Per user and title (ignoring case; the earliest logged spelling names a new action), the operations move onto the one global action of that
 // name if there is one, else onto the user's private action of that name, created on first
 // sight. The note is cleared, as the action now names the activity. The importer later links
 // such a private action to its Hevy template by name (getOrCreateHevyCustomAction).
@@ -140,6 +160,10 @@ func backfillHevyCustomActions() {
 		Where("operations.note IS NOT NULL AND operations.note <> ?", "").
 		Where("exercises.hevy_workout_id IS NOT NULL").
 		Where("exercise_days.user_id IS NOT NULL").
+		// Oldest first, so the earliest logged spelling of a title names the action. Without an
+		// order the rows come back in whatever order the database likes — on MySQL that is the
+		// random-UUID primary key — and "Kettlebell Flow" vs "kettlebell flow" was a coin toss.
+		Order("exercise_days.date ASC, operations.created_at ASC, operations.id ASC").
 		Scan(&rows)
 	if record.Error != nil {
 		logger.Log.Warn("Failed to load Hevy custom-exercise operations. Error: " + record.Error.Error())
