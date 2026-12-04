@@ -379,7 +379,7 @@ func SeedOAuthClients() {
 // SeedActions inserts any default actions that are not already present in the database.
 // It matches on ID so re-running at startup is safe and idempotent.
 func SeedActions() {
-	existing, err := GetAllEnabledActions()
+	existing, err := GetGlobalEnabledActions()
 	if err != nil {
 		logger.Log.Printf("could not fetch existing actions: %v", err)
 		return

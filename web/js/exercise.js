@@ -2162,6 +2162,10 @@ function generateOperationAddButtonHTML(operations, exerciseID) {
 }
 
 function generateOperationHTML(operation) {
+    // Where the activity sits in its session decides which move buttons are live.
+    const siblings = (exerciseCache[operation.exercise] && exerciseCache[operation.exercise].operations) || [operation];
+    const operationIndex = Math.max(0, siblings.findIndex(o => o.id === operation.id));
+    const operationCount = siblings.length;
     const liftingSel = operation.type == 'lifting' ? 'selected' : '';
     const movingSel  = operation.type == 'moving'  ? 'selected' : '';
     const timingSel  = operation.type == 'timing'  ? 'selected' : '';
@@ -2200,6 +2204,7 @@ function generateOperationHTML(operation) {
             </div>
             <img src="/assets/plus.svg" class="btn_logo clickable wv-action-icon" id="addActionWrapper-${operation.id}" title="Create new activity type" data-action="addAction" data-operation-id="${operation.id}">
             <img src="/assets/trash-2.svg" class="btn_logo clickable wv-action-icon" title="Remove activity" data-action="deleteOperation" data-operation-id="${operation.id}">
+            ${moveButtonsHTML("moveOperation", `data-operation-id="${operation.id}"`, operationIndex, operationCount, "activity")}
         </div>
 
         ${gearRowHTML}
@@ -2243,6 +2248,7 @@ function generateOperationSetsHTML(operationSets, operation) {
                 <span class="we-col we-col-avg">${operation.distance_unit}/h</span>
                 <span class="we-col we-col-floors">Floors</span>
                 <span class="we-col we-col-steps">Steps</span>
+                <span class="we-col we-col-move"></span>
             </div>
             <div class="we-set-rows" id="operation-set-wrapper-sub-${operation.id}">
                 ${rows}
@@ -2269,6 +2275,7 @@ function generateOperationSetHTML(operationSet, operation, setCounter) {
         average = parseFloat(operationSet.distance / (operationSet.time / 3600)).toFixed(2);
     }
     const onChange = `data-action="updateOperationSet" data-set-id="${operationSet.id}" data-set-counter="${setCounter}"`;
+    const setTotal = (operation && operation.operation_sets) ? operation.operation_sets.length : setCounter;
 
     return `
         <span class="we-col we-col-set we-set-num clickable" id="operation-set-counter-${operationSet.id}" title="Delete set" data-action="deleteOperationSet" data-set-id="${operationSet.id}">${setCounter}</span>
@@ -2279,7 +2286,88 @@ function generateOperationSetHTML(operationSet, operation, setCounter) {
         <span class="we-col we-col-avg we-set-avg">${average}</span>
         <span class="we-col we-col-floors"><input class="we-set-input" type="number" min="0" inputmode="numeric" id="operation-set-floors-input-${operationSet.id}" placeholder="–" value="${floors}" ${onChange}></span>
         <span class="we-col we-col-steps"><input class="we-set-input" type="number" min="0" inputmode="numeric" id="operation-set-steps-input-${operationSet.id}" placeholder="–" value="${steps}" ${onChange}></span>
+        <span class="we-col we-col-move">${moveButtonsHTML("moveOperationSet", `data-operation-id="${operation.id}" data-set-id="${operationSet.id}"`, setCounter - 1, setTotal, "set")}</span>
     `;
+}
+
+// moveButtonsHTML renders a stacked up/down pair. The first item can't move up and the
+// last can't move down; their buttons are disabled rather than hidden so rows line up.
+function moveButtonsHTML(action, dataAttributes, index, count, noun) {
+    const upDisabled = index <= 0 ? "disabled" : "";
+    const downDisabled = index >= count - 1 ? "disabled" : "";
+    return `
+        <span class="we-move">
+            <button type="button" class="we-move-btn clickable" title="Move ${noun} up" aria-label="Move ${noun} up" data-action="${action}" data-direction="-1" ${dataAttributes} ${upDisabled}><img src="/assets/chevron-up.svg" alt=""></button>
+            <button type="button" class="we-move-btn clickable" title="Move ${noun} down" aria-label="Move ${noun} down" data-action="${action}" data-direction="1" ${dataAttributes} ${downDisabled}><img src="/assets/chevron-down.svg" alt=""></button>
+        </span>
+    `;
+}
+
+// moveOperation moves an activity one step within its session. The cache and the editor
+// update at once; the full new order then goes to the API, and a refusal puts the old
+// order back.
+function moveOperation(operationID, direction) {
+    const exerciseID = Object.keys(exerciseCache).find(id => (exerciseCache[id].operations || []).some(o => o.id === operationID));
+    if (!exerciseID) return;
+    const operations = exerciseCache[exerciseID].operations;
+    const from = operations.findIndex(o => o.id === operationID);
+    const to = from + direction;
+    if (to < 0 || to >= operations.length) return;
+
+    const previous = operations.slice();
+    [operations[from], operations[to]] = [operations[to], operations[from]];
+    rerenderExerciseEditor(exerciseID);
+
+    sendOrder("auth/exercises/" + exerciseID + "/operation-order", { "operation_ids": operations.map(o => o.id) }, function() {
+        exerciseCache[exerciseID].operations = previous;
+        rerenderExerciseEditor(exerciseID);
+    });
+}
+
+// moveOperationSet moves a set one step within its activity, like moveOperation.
+function moveOperationSet(operationID, operationSetID, direction) {
+    const exercise = Object.values(exerciseCache).find(ex => (ex.operations || []).some(o => o.id === operationID));
+    if (!exercise) return;
+    const operation = exercise.operations.find(o => o.id === operationID);
+    const sets = operation.operation_sets || [];
+    const from = sets.findIndex(s => s.id === operationSetID);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= sets.length) return;
+
+    const previous = sets.slice();
+    [sets[from], sets[to]] = [sets[to], sets[from]];
+    placeOperation(operation);
+
+    sendOrder("auth/operations/" + operationID + "/set-order", { "operation_set_ids": sets.map(s => s.id) }, function() {
+        operation.operation_sets = previous;
+        placeOperation(operation);
+    });
+}
+
+// sendOrder PUTs a reorder and calls revert if the API refuses it.
+function sendOrder(path, body, revert) {
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState != 4) return;
+        var result;
+        try {
+            result = JSON.parse(this.responseText);
+        } catch(e) {
+            console.log(e + ' - Response: ' + this.responseText);
+            error("Could not reach API.");
+            revert();
+            return;
+        }
+        if (result.error) {
+            error(result.error);
+            revert();
+        }
+    };
+    xhttp.withCredentials = true;
+    xhttp.open("put", api_url + path);
+    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send(JSON.stringify(body));
 }
 
 function updateExerciseDay(exerciseDayID) {
@@ -2767,17 +2855,20 @@ function processExerciseList(operationID) {
     actions = exerciseList;
 
     actions.forEach(function(action){
+        // A private action (user_id set) is only ever offered to its owner; tag it so the
+        // owner can tell it from a catalog namesake's neighbours.
+        const privateTag = action.user_id ? ` <span class="meta-tag we-private-tag">Private</span>` : "";
         if(action.name && action.name != "") {
             exerciseListHTML += `
                 <a value="" data-action="selectActionForOperation" data-operation-id="${operationID}" data-action-name="${escapeHTML(action.name)}" class="dropdown-action clickable">
-                    ${escapeHTML(action.name)}
+                    ${escapeHTML(action.name)}${privateTag}
                 </a>
             `
         }
         if(action.norwegian_name && action.norwegian_name != "" && action.norwegian_name != action.name) {
             exerciseListHTML += `
                 <a value="" data-action="selectActionForOperation" data-operation-id="${operationID}" data-action-name="${escapeHTML(action.norwegian_name)}" class="dropdown-action clickable">
-                    ${escapeHTML(action.norwegian_name)}
+                    ${escapeHTML(action.norwegian_name)}${privateTag}
                 </a>
             `
         }
@@ -2936,6 +3027,16 @@ function markActionInvalid(operationID, invalid) {
 function addAction(operationID) {
     closeAllLists();
 
+    // A new activity type is private to its creator. Admins may share it with everyone
+    // instead; the API refuses "shared" from anyone else.
+    const shareFieldHTML = admin ? `
+            <label class="trm-field we-share-field">
+                <input type="checkbox" id="new-action-shared-input-${operationID}">
+                <span class="trm-label">Share with everyone</span>
+            </label>
+            <p class="u-dim we-share-hint">Otherwise only you can pick it.</p>
+    ` : `<p class="u-dim we-share-hint">Only you can pick this activity type.</p>`;
+
     const body = `
         <div id="add-action-wrapper-${operationID}">
             <div class="trm-field">
@@ -2981,6 +3082,8 @@ function addAction(operationID) {
                 <span class="trm-label">Body part</span>
                 <input class="trm-input" type="text" id="new-action-bodypart-input-${operationID}" name="new-action-bodypart-input" placeholder="Legs" value="">
             </div>
+
+            ${shareFieldHTML}
 
             <button type="submit" class="btn btn--primary" data-action="createAction" data-operation-id="${operationID}"><img src="/assets/done.svg">Add and use</button>
         </div>
@@ -3165,6 +3268,8 @@ function createAction(operationID) {
     var body_part = document.getElementById('new-action-bodypart-input-' + operationID).value
     const category = document.getElementById('new-action-category-input-' + operationID).value;
     const equipment = document.getElementById('new-action-equipment-input-' + operationID).value;
+    const sharedInput = document.getElementById('new-action-shared-input-' + operationID);
+    const shared = sharedInput ? sharedInput.checked : false;
 
     var form_obj = {
         "name": name,
@@ -3173,7 +3278,8 @@ function createAction(operationID) {
         "type": type,
         "body_part": body_part,
         "category": category,
-        "equipment": equipment
+        "equipment": equipment,
+        "shared": shared
     };
 
     var form_data = JSON.stringify(form_obj);
@@ -3193,7 +3299,9 @@ function createAction(operationID) {
             if(result.error) {
                 alert(result.error);
             } else {
-                selectActionForOperation(operationID, result.action.name)
+                // Offer the new action in every picker on the page right away.
+                exerciseList.push(result.action);
+                selectActionForOperation(operationID, result.action.name || result.action.norwegian_name)
                 closeModal();
             }
 
@@ -3386,6 +3494,10 @@ function bindExerciseActions() {
         deleteOperation: function(element) { deleteOperation(element.dataset.operationId); },
         addOperationSet: function(element) { addOperationSet(element.dataset.operationId); },
         deleteOperationSet: function(element) { deleteOperationSet(element.dataset.setId); },
+        moveOperation: function(element) { moveOperation(element.dataset.operationId, Number(element.dataset.direction)); },
+        moveOperationSet: function(element) {
+            moveOperationSet(element.dataset.operationId, element.dataset.setId, Number(element.dataset.direction));
+        },
         selectActionForOperation: function(element) {
             selectActionForOperation(element.dataset.operationId, element.dataset.actionName);
         },

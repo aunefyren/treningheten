@@ -126,8 +126,9 @@ func APISetActivityGoalSetting(context *gin.Context) {
 		return
 	}
 
-	// Validate the action exists (and is enabled) before storing a preference against it.
-	if _, err := database.GetActionByID(request.ActionID); err != nil {
+	// Validate the action exists, is enabled and is the caller's to use (catalog or their
+	// own private action) before storing a preference against it.
+	if _, err := database.GetVisibleActionByID(request.ActionID, userID); err != nil {
 		logger.Log.Info("Activity goal setting referenced an unknown action. Error: " + err.Error())
 		context.JSON(http.StatusNotFound, gin.H{"error": "Activity type not found."})
 		context.Abort()

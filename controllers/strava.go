@@ -862,6 +862,11 @@ func StravaSyncOperationForActivity(activity models.StravaGetActivitiesRequestRe
 		logger.Log.Info("Creating new operation.")
 		operation = models.Operation{}
 		operation.ID = uuid.New()
+		// A new activity goes to the end of the session.
+		operation.Position, err = database.GetNextOperationPosition(exercise.ID)
+		if err != nil {
+			return finalOperation, err
+		}
 	} else {
 		logger.Log.Info("Updating operation.")
 		operation = *oldOperation
@@ -931,6 +936,10 @@ func StravaSyncOperationForActivity(activity models.StravaGetActivitiesRequestRe
 		logger.Log.Info("Creating new operation set.")
 		operationSet = models.OperationSet{}
 		operationSet.ID = uuid.New()
+		operationSet.Position, err = database.GetNextOperationSetPosition(operation.ID)
+		if err != nil {
+			return finalOperation, err
+		}
 	} else {
 		logger.Log.Info("Updating operation set.")
 		operationSet = *oldOperationSet

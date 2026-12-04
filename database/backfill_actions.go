@@ -3,9 +3,12 @@ package database
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 
 	"github.com/aunefyren/treningheten/logger"
 	"github.com/aunefyren/treningheten/models"
+
+	"github.com/google/uuid"
 )
 
 // backfillActionCategories is a one-time backfill for the Action.Category and Action.Equipment
@@ -107,4 +110,130 @@ func backfillHevyStairActionTypes() {
 		logger.Log.Info("Retyped " + strconv.FormatInt(actions.RowsAffected, 10) + " Hevy stair machine actions and " +
 			strconv.FormatInt(operations.RowsAffected, 10) + " of their operations as timing.")
 	}
+}
+
+// hevyCustomExercisePlaceholder is the title the Hevy importer wrote when a custom exercise
+// had none; it names nothing, so the custom-action backfill leaves it alone.
+const hevyCustomExercisePlaceholder = "Custom exercise"
+
+// backfillHevyCustomActions is a one-time backfill for custom Hevy exercises imported before
+// they got actions: those operations carry the exercise title in Operation.Note and no action.
+// Per user and title (ignoring case), the operations move onto the one global action of that
+// name if there is one, else onto the user's private action of that name, created on first
+// sight. The note is cleared, as the action now names the activity. The importer later links
+// such a private action to its Hevy template by name (getOrCreateHevyCustomAction).
+// Self-limiting: a moved row has an action and no longer matches.
+func backfillHevyCustomActions() {
+	type customRow struct {
+		ID     string
+		Note   string
+		Type   string
+		UserID string
+	}
+	var rows []customRow
+	record := Instance.Table("operations").
+		Select("operations.id AS id, operations.note AS note, operations.type AS type, exercise_days.user_id AS user_id").
+		Joins("JOIN exercises ON operations.exercise_id = exercises.id").
+		Joins("JOIN exercise_days ON exercises.exercise_day_id = exercise_days.id").
+		Where("operations.enabled = ?", true).
+		Where("operations.action_id IS NULL").
+		Where("operations.note IS NOT NULL AND operations.note <> ?", "").
+		Where("exercises.hevy_workout_id IS NOT NULL").
+		Where("exercise_days.user_id IS NOT NULL").
+		Scan(&rows)
+	if record.Error != nil {
+		logger.Log.Warn("Failed to load Hevy custom-exercise operations. Error: " + record.Error.Error())
+		return
+	}
+	if len(rows) == 0 {
+		return
+	}
+
+	type groupKey struct{ userID, name string }
+	groups := map[groupKey][]customRow{}
+	order := []groupKey{}
+	for _, row := range rows {
+		name := strings.TrimSpace(row.Note)
+		if name == "" || strings.EqualFold(name, hevyCustomExercisePlaceholder) {
+			continue
+		}
+		key := groupKey{userID: row.UserID, name: strings.ToLower(name)}
+		if _, seen := groups[key]; !seen {
+			order = append(order, key)
+		}
+		groups[key] = append(groups[key], row)
+	}
+
+	moved := 0
+	for _, key := range order {
+		group := groups[key]
+		userID, err := uuid.Parse(group[0].UserID)
+		if err != nil {
+			logger.Log.Warn("Skipping Hevy custom exercises with an invalid user ID. Error: " + err.Error())
+			continue
+		}
+		name := strings.TrimSpace(group[0].Note)
+
+		actionID, err := hevyCustomActionForBackfill(userID, name, group[0].Type)
+		if err != nil {
+			logger.Log.Warn("Failed to resolve an action for Hevy custom exercise '" + name + "'. Error: " + err.Error())
+			continue
+		}
+
+		operationIDs := make([]string, 0, len(group))
+		for _, row := range group {
+			operationIDs = append(operationIDs, row.ID)
+		}
+		result := Instance.Model(&models.Operation{}).
+			Where("operations.id IN ?", operationIDs).
+			Updates(map[string]interface{}{"action_id": actionID, "note": nil})
+		if result.Error != nil {
+			logger.Log.Warn("Failed to move Hevy custom exercise '" + name + "' onto its action. Error: " + result.Error.Error())
+			continue
+		}
+		moved += int(result.RowsAffected)
+	}
+	if moved > 0 {
+		logger.Log.Info("Moved " + strconv.Itoa(moved) + " Hevy custom-exercise activities onto actions.")
+	}
+}
+
+// hevyCustomActionForBackfill picks the action for one user's custom exercise title: the one
+// global namesake, else the user's own private action of that name, else a new private one.
+func hevyCustomActionForBackfill(userID uuid.UUID, name string, operationType string) (uuid.UUID, error) {
+	global, err := GetEnabledActionByName(name)
+	if err != nil {
+		return uuid.Nil, err
+	} else if global != nil {
+		return global.ID, nil
+	}
+
+	var own []models.Action
+	record := Instance.Where("actions.enabled = ?", true).
+		Where("actions.user_id = ?", userID).
+		Where("LOWER(actions.name) = ?", strings.ToLower(name)).
+		Limit(1).
+		Find(&own)
+	if record.Error != nil {
+		return uuid.Nil, record.Error
+	} else if len(own) == 1 {
+		return own[0].ID, nil
+	}
+
+	if operationType != "lifting" && operationType != "moving" && operationType != "timing" {
+		operationType = "lifting"
+	}
+	action := models.Action{
+		Enabled:       true,
+		Name:          name,
+		NorwegianName: name,
+		Type:          operationType,
+		Category:      models.DefaultActionCategory(operationType),
+		UserID:        &userID,
+	}
+	action.ID = uuid.New()
+	if err := Instance.Create(&action).Error; err != nil {
+		return uuid.Nil, err
+	}
+	return action.ID, nil
 }

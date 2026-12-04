@@ -21,6 +21,7 @@ var closedDBCalls = []struct {
 	returnsError bool
 	call         func() error
 }{
+	{"ActionNameTakenForUser", true, func() error { _, err := ActionNameTakenForUser(uuid.UUID{}, nil); return err }},
 	{"BumpObservedMaxHeartrate", true, func() error { err := BumpObservedMaxHeartrate(uuid.UUID{}, 0); return err }},
 	{"CensorUserObject", false, func() error { CensorUserObject(models.User{}); return nil }},
 	{"CheckIfAchievementsExistsInDB", true, func() error { _, err := CheckIfAchievementsExistsInDB(); return err }},
@@ -81,7 +82,6 @@ var closedDBCalls = []struct {
 	{"GetAdminStatsCounts", true, func() error { _, err := GetAdminStatsCounts(time.Time{}); return err }},
 	{"GetAllAchievements", true, func() error { _, err := GetAllAchievements(); return err }},
 	{"GetAllEnabledAchievements", true, func() error { _, err := GetAllEnabledAchievements(); return err }},
-	{"GetAllEnabledActions", true, func() error { _, err := GetAllEnabledActions(); return err }},
 	{"GetAllEnabledExerciseDays", true, func() error { _, err := GetAllEnabledExerciseDays(); return err }},
 	{"GetAllEnabledInvites", true, func() error { _, err := GetAllEnabledInvites(); return err }},
 	{"GetAllEnabledSeasons", true, func() error { _, err := GetAllEnabledSeasons(); return err }},
@@ -127,6 +127,7 @@ var closedDBCalls = []struct {
 	{"GetDelegatedAchievementsByUserID", true, func() error { _, _, err := GetDelegatedAchievementsByUserID(uuid.UUID{}); return err }},
 	{"GetDistinctDelegatedAchievementsByUserID", true, func() error { _, _, err := GetDistinctDelegatedAchievementsByUserID(uuid.UUID{}); return err }},
 	{"GetEnabledActionByName", true, func() error { _, err := GetEnabledActionByName(""); return err }},
+	{"GetEnabledActionsVisibleToUser", true, func() error { _, err := GetEnabledActionsVisibleToUser(uuid.UUID{}); return err }},
 	{"GetEnabledWeightsByWeightIDAndUserID", true, func() error { _, err := GetEnabledWeightsByWeightIDAndUserID(uuid.UUID{}, uuid.UUID{}); return err }},
 	{"GetEnabledWeightsForUser", true, func() error { _, err := GetEnabledWeightsForUser(uuid.UUID{}); return err }},
 	{"GetExerciseByExerciseDayID", true, func() error { _, err := GetExerciseByExerciseDayID(uuid.UUID{}); return err }},
@@ -161,6 +162,7 @@ var closedDBCalls = []struct {
 	{"GetGearByStravaGearIDAndUserID", true, func() error { _, err := GetGearByStravaGearIDAndUserID("", uuid.UUID{}); return err }},
 	{"GetGearForUser", true, func() error { _, err := GetGearForUser(uuid.UUID{}); return err }},
 	{"GetGearUsageTotalsForUser", true, func() error { _, err := GetGearUsageTotalsForUser(uuid.UUID{}); return err }},
+	{"GetGlobalEnabledActions", true, func() error { _, err := GetGlobalEnabledActions(); return err }},
 	{"GetGoalFromUserWithinSeason", true, func() error { _, err := GetGoalFromUserWithinSeason(uuid.UUID{}, uuid.UUID{}); return err }},
 	{"GetGoalUsingGoalID", true, func() error { _, err := GetGoalUsingGoalID(uuid.UUID{}); return err }},
 	{"GetGoalsForUserUsingUserID", true, func() error { _, err := GetGoalsForUserUsingUserID(uuid.UUID{}); return err }},
@@ -180,6 +182,8 @@ var closedDBCalls = []struct {
 	}},
 	{"GetNewsPostByNewsID", true, func() error { _, err := GetNewsPostByNewsID(uuid.UUID{}); return err }},
 	{"GetNewsPosts", true, func() error { _, err := GetNewsPosts(); return err }},
+	{"GetNextOperationPosition", true, func() error { _, err := GetNextOperationPosition(uuid.UUID{}); return err }},
+	{"GetNextOperationSetPosition", true, func() error { _, err := GetNextOperationSetPosition(uuid.UUID{}); return err }},
 	{"GetOAuthClientByClientID", true, func() error { _, err := GetOAuthClientByClientID(""); return err }},
 	{"GetObservedMaxHeartratesByActionForUserID", true, func() error { _, err := GetObservedMaxHeartratesByActionForUserID(uuid.UUID{}); return err }},
 	{"GetOperationByIDAndUserID", true, func() error { _, err := GetOperationByIDAndUserID(uuid.UUID{}, uuid.UUID{}); return err }},
@@ -201,6 +205,8 @@ var closedDBCalls = []struct {
 	{"GetOperationsByUserID", true, func() error { _, err := GetOperationsByUserID(uuid.UUID{}); return err }},
 	{"GetPersonalAccessTokenByHash", true, func() error { _, err := GetPersonalAccessTokenByHash(""); return err }},
 	{"GetPersonalAccessTokensByUser", true, func() error { _, err := GetPersonalAccessTokensByUser(uuid.UUID{}); return err }},
+	{"GetPrivateActionByHevyTemplateID", true, func() error { _, err := GetPrivateActionByHevyTemplateID(uuid.UUID{}, ""); return err }},
+	{"GetPrivateActionByNameWithoutTemplate", true, func() error { _, err := GetPrivateActionByNameWithoutTemplate(uuid.UUID{}, ""); return err }},
 	{"GetPrizeByID", true, func() error { _, _, err := GetPrizeByID(uuid.UUID{}); return err }},
 	{"GetPrizeByNameAndQuantity", true, func() error { _, _, err := GetPrizeByNameAndQuantity("", 0); return err }},
 	{"GetPrizes", true, func() error { _, _, err := GetPrizes(); return err }},
@@ -247,6 +253,8 @@ var closedDBCalls = []struct {
 		_, err := GetValidExercisesForUserIDsBetweenDates(nil, time.Time{}, time.Time{})
 		return err
 	}},
+	{"GetVisibleActionByID", true, func() error { _, err := GetVisibleActionByID(uuid.UUID{}, uuid.UUID{}); return err }},
+	{"GetVisibleActionByName", true, func() error { _, err := GetVisibleActionByName("", uuid.UUID{}); return err }},
 	{"GetWheelviewByDebtIDAndUserID", true, func() error { _, _, err := GetWheelviewByDebtIDAndUserID(uuid.UUID{}, uuid.UUID{}); return err }},
 	{"GetWorkoutDaysForAllUsersBetweenDates", true, func() error { _, err := GetWorkoutDaysForAllUsersBetweenDates(time.Time{}, time.Time{}); return err }},
 	{"PruneUnusedOAuthClients", true, func() error { _, err := PruneUnusedOAuthClients(time.Time{}); return err }},
@@ -277,6 +285,8 @@ var closedDBCalls = []struct {
 	{"SetExerciseMediaSettled", true, func() error { err := SetExerciseMediaSettled(uuid.UUID{}, false); return err }},
 	{"SetExerciseSupersededBy", true, func() error { err := SetExerciseSupersededBy(uuid.UUID{}, &uuid.UUID{}); return err }},
 	{"SetHevyLastSyncForUser", true, func() error { err := SetHevyLastSyncForUser(uuid.UUID{}, time.Time{}); return err }},
+	{"SetOperationPositions", true, func() error { err := SetOperationPositions(uuid.UUID{}, nil); return err }},
+	{"SetOperationSetPositions", true, func() error { err := SetOperationSetPositions(uuid.UUID{}, nil); return err }},
 	{"SetSickleaveToUsedByID", true, func() error { err := SetSickleaveToUsedByID(uuid.UUID{}); return err }},
 	{"SetStravaCredentialsForUser", true, func() error { err := SetStravaCredentialsForUser(uuid.UUID{}, "", nil); return err }},
 	{"SetUsedUserInviteCode", true, func() error { err := SetUsedUserInviteCode("", uuid.UUID{}); return err }},

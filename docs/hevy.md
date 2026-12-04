@@ -83,15 +83,30 @@ own template. The mapping layer lives in `controllers/hevy.go`:
   title's bracket via `models.HevyTitleEquipment`, `HevyTemplateID` set, `HasLogo=false`).
   Used by both the seeder and the live path. Actions seeded before those two fields existed
   were filled once by `backfillActionCategories`.
-- `getOrCreateHevyAction(template)` — for `is_custom=false`, resolves a global `Action` by
-  `Action.HevyTemplateID` (`database.GetActionByHevyTemplateID`) and **auto-creates** one
-  via `ToAction()` (random UUID) on miss. For `is_custom=true` it returns `nil` — custom
-  exercises are private and must not enter the shared vocabulary. With the catalog seeded
-  (below) this miss path is now mainly a safety net for templates Hevy adds after the
-  embedded snapshot was exported.
+- `getOrCreateHevyAction(userID, template, title)`: for `is_custom=false`, it resolves a
+  global `Action` by `Action.HevyTemplateID` (`database.GetActionByHevyTemplateID`, global
+  actions only) and **auto-creates** one with `ToAction()` (random UUID) on a miss. With the
+  catalog seeded (below), this miss path is mainly a safety net for templates Hevy adds after
+  the embedded snapshot was exported.
+- For `is_custom=true` (`getOrCreateHevyCustomAction`), the exercise belongs to the importing
+  user and never enters the shared catalog. It resolves, in order:
+  1. The user's **private action** for that template (`GetPrivateActionByHevyTemplateID`).
+  2. The user's private action of the same name that has no template yet. It is adopted by
+     setting its `HevyTemplateID`. These come from `backfillHevyCustomActions` (below).
+  3. The one global action of that name (`GetEnabledActionByName`), for example a custom
+     "Padel" or a copy of a catalog lift.
+  4. A new private action: `ToAction()` with `Action.UserID` set. Without a muscle group, the
+     category comes from the type (`DefaultActionCategory`) rather than strength.
 
-Model keys: `Exercise.HevyWorkoutID` (idempotency for the workout→`Exercise` import) and
-`Action.HevyTemplateID` (sole dedup authority for catalog actions). Both are `AutoMigrate`d.
+  It returns `nil` only for a template missing from the template map.
+
+Model keys:
+- `Exercise.HevyWorkoutID`: idempotency for the workout→`Exercise` import.
+- `Action.HevyTemplateID`: the dedup key. It is unique among global actions, and scoped by
+  `Action.UserID` for private ones, since custom templates belong to one Hevy user.
+
+All of these are `AutoMigrate`d. Private actions in general:
+[exercises.md → Private activity types](exercises.md#private-activity-types).
 
 ## Built-in catalog seed (implemented)
 
@@ -130,17 +145,27 @@ tree, idempotent by `Exercise.HevyWorkoutID`:
 - Each Hevy exercise → `Operation`. Official catalog → `ActionID` set + `Type` from the
   Action; the user's per-exercise note goes in `Operation.Description` (`Operation.Note` is
   the activity's title slot, so a note there would rename the card; older imports were moved
-  over once by `backfillHevyOperationNotes`). Custom exercise → matched by title to an
-  existing action (`database.GetEnabledActionByName`: case-insensitive, English or Norwegian
-  name, only when exactly one matches) and then treated like a catalog one. With no match:
-  `ActionID=nil`, title in `Operation.Note` (the frontend uses note as the title fallback
-  and an emoji icon when there's no Action), note in `Description`.
+  over once by `backfillHevyOperationNotes`). A custom exercise gets an action the same way:
+  a global namesake or the user's private action (see `getOrCreateHevyAction` above).
+  Only a template missing from the template map keeps `ActionID=nil`, with the title in
+  `Operation.Note` (the frontend uses the note as the title fallback).
+- **Older custom imports:** before private actions, a custom exercise with no namesake was
+  stored as `ActionID=nil` with its title in `Operation.Note`. `backfillHevyCustomActions`
+  (run from `Migrate()`) fixes those once, per user and title (ignoring case):
+  - The activities move onto the one global namesake if there is one. Otherwise they move onto
+    the user's private action of that name, created with the operation's type.
+  - The note is cleared.
+  - The importer's placeholder title "Custom exercise" is left alone.
+  - The backfill doesn't know the template ids. The next sync links them through step 2 above.
+  - It is self-limiting: a moved row has an action.
 - Each set → `OperationSet`: `Weight`=`weight_kg`, `Repetitions`=`reps`,
   `Distance`=`distance_meters`/1000 (km), `Time`=`duration_seconds` (seconds count), and
   `custom_metric` → `Floors` or `Steps` for the stair machines (`models.HevyStairMetric`).
-- **Order:** activities and sets are listed by `CreatedAt`, so the import staggers it by one
-  millisecond per exercise and per set, in Hevy's order. Identical timestamps came back in
-  arbitrary order.
+- **Order:** `Operation.Position` = the exercise's `index`, `OperationSet.Position` = the
+  set's `index`. The builder lists by `(position, created_at)` (see
+  [exercises.md → Order](exercises.md#order-of-activities-and-sets)), so every row can share
+  one `CreatedAt`. A re-import rebuilds the session (below), so a manual reorder of a Hevy
+  session lasts until Hevy changes the workout.
 - Re-import rebuilds children: existing operations/sets are soft-disabled
   (`hevyDisableExerciseChildren`) and recreated, since Hevy exercises/sets have no stable
   ids to diff against.

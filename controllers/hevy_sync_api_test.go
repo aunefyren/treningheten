@@ -163,16 +163,21 @@ func TestHevyBackfillAndEventsSync(t *testing.T) {
 		t.Fatal("backfill did not record the sync baseline")
 	}
 
-	// The custom exercise's name survives even though it has no global action.
+	// The custom exercise becomes the user's private action, named after it, and a
+	// re-backfill reuses that action instead of creating another.
 	operations := h.ok("GET", "/api/auth/operations", token, nil)
-	sawCustom := false
+	customActions := map[string]bool{}
 	for _, operation := range field(t, operations, "operations").([]any) {
-		if note, _ := operation.(map[string]any)["note"].(string); strings.Contains(note, "My Secret Move") {
-			sawCustom = true
+		action, _ := operation.(map[string]any)["action"].(map[string]any)
+		if action != nil && action["name"] == "My Secret Move" {
+			if action["user_id"] != user.ID.String() {
+				t.Errorf("custom action owner = %v, want %s", action["user_id"], user.ID)
+			}
+			customActions[action["id"].(string)] = true
 		}
 	}
-	if !sawCustom {
-		t.Error("the custom Hevy exercise name was lost")
+	if len(customActions) != 1 {
+		t.Errorf("custom Hevy exercise resolved to %d actions, want exactly 1", len(customActions))
 	}
 
 	// A catalog exercise's per-exercise note is a description, not the activity title.

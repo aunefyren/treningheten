@@ -289,6 +289,7 @@ func initRouter(configFile models.ConfigStruct) *gin.Engine {
 			auth.POST("/exercises", controllers.APICreateExercise)
 			auth.PUT("/exercises/:exercise_id", controllers.APIUpdateExercise)
 			auth.POST("/exercises/:exercise_id/strava-divide", controllers.APIStravaDivide)
+			auth.PUT("/exercises/:exercise_id/operation-order", controllers.APISetOperationOrder)
 			auth.POST("/exercises/strava-combine", controllers.APIStravaCombine)
 
 			auth.GET("/activities", controllers.APIGetActivityFeed)
@@ -299,6 +300,7 @@ func initRouter(configFile models.ConfigStruct) *gin.Engine {
 			auth.GET("/operations/:operation_id", controllers.APIGetOperation)
 			auth.PUT("/operations/:operation_id", controllers.APIUpdateOperation)
 			auth.DELETE("/operations/:operation_id", controllers.APIDeleteOperation)
+			auth.PUT("/operations/:operation_id/set-order", controllers.APISetOperationSetOrder)
 
 			auth.GET("/actions", controllers.APIGetActions)
 			auth.POST("/actions", controllers.APICreateAction)

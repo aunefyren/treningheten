@@ -6,6 +6,8 @@ import (
 
 	"github.com/aunefyren/treningheten/database"
 	"github.com/aunefyren/treningheten/models"
+
+	"github.com/google/uuid"
 )
 
 // importHevyWorkout imports one workout for a fresh user and returns its activities as the
@@ -45,8 +47,9 @@ func operationSetObjects(t *testing.T, operation models.OperationObject) []model
 }
 
 // TestHevyImportKeepsHevyOrder pins that activities and their sets come back in the order
-// Hevy lists them. They used to share one CreatedAt, the only sort key, so they came back
-// in whatever order the database and the sort left them.
+// of Hevy's index fields, which the importer stores as Position. Every row shares one
+// CreatedAt, and the indexes run against the list order, so only Position can produce the
+// expected order.
 func TestHevyImportKeepsHevyOrder(t *testing.T) {
 	newControllerTestDB(t)
 	database.SeedActions()
@@ -59,12 +62,13 @@ func TestHevyImportKeepsHevyOrder(t *testing.T) {
 		templateID := fmt.Sprintf("tmpl-custom-%02d", i)
 		title := fmt.Sprintf("Custom move %02d", i)
 		templates[templateID] = models.HevyExerciseTemplate{ID: templateID, Title: title, Type: "reps_only", IsCustom: true}
+		// Listed last-first: exercise "Custom move 19" comes first in the payload.
 		exercise := models.HevyWorkoutExercise{Index: i, Title: title, ExerciseTemplateID: templateID}
-		for j := 0; j < setCount; j++ {
+		for j := setCount - 1; j >= 0; j-- {
 			reps := float64(j + 1)
 			exercise.Sets = append(exercise.Sets, models.HevyWorkoutSet{Index: j, Type: "normal", Reps: &reps})
 		}
-		workout.Exercises = append(workout.Exercises, exercise)
+		workout.Exercises = append([]models.HevyWorkoutExercise{exercise}, workout.Exercises...)
 	}
 
 	operations := importHevyWorkout(t, workout, templates)
@@ -72,11 +76,12 @@ func TestHevyImportKeepsHevyOrder(t *testing.T) {
 		t.Fatalf("got %d activities, want %d", len(operations), exerciseCount)
 	}
 	for i, operation := range operations {
-		if want := workout.Exercises[i].Title; operation.Note == nil || *operation.Note != want {
-			t.Fatalf("activity %d = %v, want %q", i, operation.Note, want)
+		want := fmt.Sprintf("Custom move %02d", i)
+		if operation.Action == nil || operation.Action.Name != want {
+			t.Fatalf("activity %d = %v, want %q", i, operation.Action, want)
 		}
-		if i > 0 && !operation.CreatedAt.After(operations[i-1].CreatedAt) {
-			t.Errorf("activity %d CreatedAt %v is not after the previous one's %v", i, operation.CreatedAt, operations[i-1].CreatedAt)
+		if operation.Position != i {
+			t.Errorf("activity %d position = %d, want %d", i, operation.Position, i)
 		}
 		for j, set := range operationSetObjects(t, operation) {
 			if set.Repetitions == nil || *set.Repetitions != float64(j+1) {
@@ -132,8 +137,8 @@ func TestHevyImportStairMachines(t *testing.T) {
 }
 
 // TestHevyImportMatchesCustomExerciseByName covers a custom Hevy exercise named like an
-// existing action: it becomes that action. One with no namesake keeps its title on the
-// activity, without an action.
+// existing catalog action: it becomes that action. One with no namesake becomes the user's
+// private action, keyed by its template.
 func TestHevyImportMatchesCustomExerciseByName(t *testing.T) {
 	newControllerTestDB(t)
 	database.SeedActions()
@@ -174,12 +179,114 @@ func TestHevyImportMatchesCustomExerciseByName(t *testing.T) {
 		t.Errorf("matched activity type = %q, want the action's %q", matched.Type, padel.Type)
 	}
 
-	unmatched := operations[1]
-	if unmatched.Action != nil {
-		t.Errorf("custom \"My Secret Move\" got action %q, want none", unmatched.Action.Name)
+	private := operations[1]
+	if private.Action == nil || private.Action.Name != "My Secret Move" || private.Action.UserID == nil {
+		t.Fatalf("custom \"My Secret Move\" action = %+v, want a private action of that name", private.Action)
 	}
-	if unmatched.Note == nil || *unmatched.Note != "My Secret Move" || unmatched.Type != "timing" {
-		t.Errorf("unmatched activity note/type = %v/%q, want \"My Secret Move\"/timing", unmatched.Note, unmatched.Type)
+	if private.Action.HevyTemplateID == nil || *private.Action.HevyTemplateID != "tmpl-custom" {
+		t.Errorf("private action template = %v, want tmpl-custom", private.Action.HevyTemplateID)
+	}
+	if private.Action.Type != "timing" || private.Action.Category != models.ActionCategoryGeneral {
+		t.Errorf("private action type/category = %q/%q, want timing/general", private.Action.Type, private.Action.Category)
+	}
+	if private.Note != nil || private.Type != "timing" {
+		t.Errorf("private activity note/type = %v/%q, want nil/timing", private.Note, private.Type)
+	}
+	if catalog, _ := database.GetEnabledActionByName("My Secret Move"); catalog != nil {
+		t.Error("a custom Hevy exercise leaked into the shared catalog")
+	}
+}
+
+// TestHevyImportCustomActionIsPerUser covers the life of a private Hevy action: a re-sync
+// reuses it, another user importing a same-named custom exercise gets their own, and an
+// action the backfill made from an old import's title is adopted by its template.
+func TestHevyImportCustomActionIsPerUser(t *testing.T) {
+	newControllerTestDB(t)
+	database.SeedActions()
+
+	reps := 10.0
+	templates := map[string]models.HevyExerciseTemplate{
+		"tmpl-a": {ID: "tmpl-a", Title: "Kettlebell Flow", Type: "reps_only", IsCustom: true},
+	}
+	workout := hevyWorkout("hevy-flow", todayAt(60), "Flow")
+	workout.Exercises = []models.HevyWorkoutExercise{
+		{Index: 0, Title: "Kettlebell Flow", ExerciseTemplateID: "tmpl-a", Sets: []models.HevyWorkoutSet{
+			{Index: 0, Type: "normal", Reps: &reps},
+		}},
+	}
+
+	first := createTestUser(t, "first@hevy.test", "First")
+	if err := HevySyncWorkoutForUser(first, workout, templates); err != nil {
+		t.Fatalf("import: %v", err)
+	}
+	if err := HevySyncWorkoutForUser(first, workout, templates); err != nil {
+		t.Fatalf("re-sync: %v", err)
+	}
+	firstAction, err := database.GetPrivateActionByHevyTemplateID(first.ID, "tmpl-a")
+	if err != nil || firstAction == nil {
+		t.Fatalf("first user's private action not found: %v", err)
+	}
+	visible, err := database.GetEnabledActionsVisibleToUser(first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, action := range visible {
+		if action.Name == "Kettlebell Flow" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("first user sees %d \"Kettlebell Flow\" actions after a re-sync, want 1", count)
+	}
+
+	// A second user with a custom exercise of the same name (Hevy gives it another template
+	// id) gets a private action of their own.
+	second := createTestUser(t, "second@hevy.test", "Second")
+	secondTemplates := map[string]models.HevyExerciseTemplate{
+		"tmpl-b": {ID: "tmpl-b", Title: "Kettlebell Flow", Type: "reps_only", IsCustom: true},
+	}
+	secondWorkout := workout
+	secondWorkout.ID = "hevy-flow-2"
+	secondWorkout.Exercises = []models.HevyWorkoutExercise{
+		{Index: 0, Title: "Kettlebell Flow", ExerciseTemplateID: "tmpl-b", Sets: []models.HevyWorkoutSet{
+			{Index: 0, Type: "normal", Reps: &reps},
+		}},
+	}
+	if err := HevySyncWorkoutForUser(second, secondWorkout, secondTemplates); err != nil {
+		t.Fatalf("second import: %v", err)
+	}
+	secondAction, err := database.GetPrivateActionByHevyTemplateID(second.ID, "tmpl-b")
+	if err != nil || secondAction == nil {
+		t.Fatalf("second user's private action not found: %v", err)
+	}
+	if secondAction.ID == firstAction.ID {
+		t.Error("two users share one private action")
+	}
+
+	// An action with no template (as the backfill makes them) is adopted by name.
+	third := createTestUser(t, "third@hevy.test", "Third")
+	adopted := models.Action{Enabled: true, Name: "Kettlebell Flow", NorwegianName: "Kettlebell Flow", Type: "lifting", Category: "strength", UserID: &third.ID}
+	adopted.ID = uuid.New()
+	if _, err := database.CreateActionInDB(adopted); err != nil {
+		t.Fatal(err)
+	}
+	thirdWorkout := workout
+	thirdWorkout.ID = "hevy-flow-3"
+	thirdWorkout.Exercises = []models.HevyWorkoutExercise{
+		{Index: 0, Title: "Kettlebell Flow", ExerciseTemplateID: "tmpl-c", Sets: []models.HevyWorkoutSet{
+			{Index: 0, Type: "normal", Reps: &reps},
+		}},
+	}
+	thirdTemplates := map[string]models.HevyExerciseTemplate{
+		"tmpl-c": {ID: "tmpl-c", Title: "Kettlebell Flow", Type: "reps_only", IsCustom: true},
+	}
+	if err := HevySyncWorkoutForUser(third, thirdWorkout, thirdTemplates); err != nil {
+		t.Fatalf("third import: %v", err)
+	}
+	thirdAction, err := database.GetPrivateActionByHevyTemplateID(third.ID, "tmpl-c")
+	if err != nil || thirdAction == nil || thirdAction.ID != adopted.ID {
+		t.Errorf("template tmpl-c resolved to %v, want the adopted action %s", thirdAction, adopted.ID)
 	}
 }
 

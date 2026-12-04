@@ -236,6 +236,7 @@ func Migrate() {
 	backfillActionCategories()
 	backfillHevyOperationNotes()
 	backfillHevyStairActionTypes()
+	backfillHevyCustomActions()
 
 	logger.Log.Info("Database migration completed.")
 }

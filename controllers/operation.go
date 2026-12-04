@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aunefyren/treningheten/auth"
 	"github.com/aunefyren/treningheten/database"
 	"github.com/aunefyren/treningheten/files"
 	"github.com/aunefyren/treningheten/logger"
@@ -81,6 +82,7 @@ func ConvertOperationToOperationObject(operation models.Operation) (operationObj
 	operationObject.WeightUnit = operation.WeightUnit
 	operationObject.DistanceUnit = operation.DistanceUnit
 	operationObject.Duration = operation.Duration
+	operationObject.Position = operation.Position
 	operationObject.Note = operation.Note
 	operationObject.Description = operation.Description
 	operationObject.Tags = []string(operation.Tags)
@@ -101,7 +103,12 @@ func ConvertOperationsToOperationObjects(operations []models.Operation) (operati
 		operationObjects = append(operationObjects, operationObject)
 	}
 
-	sort.Slice(operationObjects, func(i, j int) bool {
+	// Position first (the user's or Hevy's order); CreatedAt breaks ties, so rows that
+	// predate the column (all position 0) keep their creation order.
+	sort.SliceStable(operationObjects, func(i, j int) bool {
+		if operationObjects[i].Position != operationObjects[j].Position {
+			return operationObjects[i].Position < operationObjects[j].Position
+		}
 		return operationObjects[j].CreatedAt.After(operationObjects[i].CreatedAt)
 	})
 
@@ -121,6 +128,7 @@ func ConvertOperationSetToOperationSetObject(operationSet models.OperationSet) (
 	operationSetObject.Repetitions = operationSet.Repetitions
 	operationSetObject.Time = operationSet.Time
 	operationSetObject.MovingTime = operationSet.MovingTime
+	operationSetObject.Position = operationSet.Position
 	operationSetObject.Floors = operationSet.Floors
 	operationSetObject.Steps = operationSet.Steps
 	operationSetObject.UpdatedAt = operationSet.UpdatedAt
@@ -145,7 +153,10 @@ func ConvertOperationSetsToOperationSetObjects(operationSets []models.OperationS
 		operationSetObjects = append(operationSetObjects, operationSetObject)
 	}
 
-	sort.Slice(operationSetObjects, func(i, j int) bool {
+	sort.SliceStable(operationSetObjects, func(i, j int) bool {
+		if operationSetObjects[i].Position != operationSetObjects[j].Position {
+			return operationSetObjects[i].Position < operationSetObjects[j].Position
+		}
 		return operationSetObjects[j].CreatedAt.After(operationSetObjects[i].CreatedAt)
 	})
 
@@ -348,7 +359,7 @@ func APICreateOperationForUser(context *gin.Context) {
 
 	// An action is optional on create; when given it decides the type, as on update.
 	if operationCreationRequest.Action != nil {
-		action, err := database.GetActionByID(*operationCreationRequest.Action)
+		action, err := database.GetVisibleActionByID(*operationCreationRequest.Action, userID)
 		if err != nil {
 			logger.Log.Info("Failed to get action by ID. Error: " + err.Error())
 			context.JSON(http.StatusBadRequest, gin.H{"error": "Choose a valid exercise."})
@@ -372,6 +383,15 @@ func APICreateOperationForUser(context *gin.Context) {
 
 	if operation.WeightUnit != "kg" && operation.WeightUnit != "lb" {
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Invalid operation weight unit."})
+		context.Abort()
+		return
+	}
+
+	// A new activity goes to the end of the session.
+	operation.Position, err = database.GetNextOperationPosition(operation.ExerciseID)
+	if err != nil {
+		logger.Log.Info("Failed to get next operation position. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create operation."})
 		context.Abort()
 		return
 	}
@@ -436,6 +456,15 @@ func APICreateOperationSetForUser(context *gin.Context) {
 	operationSet.Weight = operationSetCreationRequest.Weight
 	operationSet.OperationID = operationSetCreationRequest.OperationID
 	operationSet.ID = uuid.New()
+
+	// A new set goes to the end of the activity.
+	operationSet.Position, err = database.GetNextOperationSetPosition(operationSet.OperationID)
+	if err != nil {
+		logger.Log.Info("Failed to get next operation set position. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create operation set."})
+		context.Abort()
+		return
+	}
 
 	operationSet, err = database.CreateOperationSetInDB(operationSet)
 	if err != nil {
@@ -534,7 +563,7 @@ func APIUpdateOperation(context *gin.Context) {
 	previousActionID := operation.ActionID
 
 	if operationUpdateRequest.Action != "" {
-		action, err := database.GetActionByName(operationUpdateRequest.Action)
+		action, err := database.GetVisibleActionByName(operationUpdateRequest.Action, userID)
 		if err != nil {
 			logger.Log.Info("Failed to get action by name. Error: " + err.Error())
 			context.JSON(http.StatusBadRequest, gin.H{"error": "Choose a valid exercise."})
@@ -874,7 +903,7 @@ func APIGetActions(context *gin.Context) {
 
 	experiencedString, okay := context.GetQuery("experienced")
 	if !okay || strings.ToLower(experiencedString) != "true" {
-		actions, err = database.GetAllEnabledActions()
+		actions, err = database.GetEnabledActionsVisibleToUser(userID)
 		if err != nil {
 			logger.Log.Info("Failed to get actions. Error: " + err.Error())
 			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get actions."})
@@ -899,8 +928,17 @@ func APICreateAction(context *gin.Context) {
 	var actionCreationRequest models.ActionCreationRequest
 	var action models.Action
 
+	principal, err := middlewares.Authenticate(context.GetHeader("Authorization"))
+	if err != nil {
+		logger.Log.Info("Failed to verify user ID. Error: " + err.Error())
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to verify user ID."})
+		context.Abort()
+		return
+	}
+	userID := principal.UserID
+
 	// Parse creation request
-	err := bindJSON(context, &actionCreationRequest)
+	err = bindJSON(context, &actionCreationRequest)
 	if err != nil {
 		logger.Log.Info("Failed to parse creation request. Error: " + err.Error())
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to parse creation request."})
@@ -955,6 +993,44 @@ func APICreateAction(context *gin.Context) {
 
 	if len(action.Description) > 255 {
 		context.JSON(http.StatusBadRequest, gin.H{"error": "Invalid description length."})
+		context.Abort()
+		return
+	}
+
+	// A new action is private to its creator unless an admin shares it with everyone.
+	// Sharing needs the same proof as the admin routes: an admin-scoped token and an
+	// account that is still an admin.
+	if actionCreationRequest.Shared {
+		admin := false
+		if auth.ScopeHasAdmin(principal.Scope) {
+			user, err := database.GetUserInformation(userID)
+			if err != nil {
+				logger.Log.Info("Failed to check admin status. Error: " + err.Error())
+				context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check account."})
+				context.Abort()
+				return
+			}
+			admin = user.Admin != nil && *user.Admin
+		}
+		if !admin {
+			context.JSON(http.StatusForbidden, gin.H{"error": "Only admins can share an exercise with everyone."})
+			context.Abort()
+			return
+		}
+	} else {
+		action.UserID = &userID
+	}
+
+	// The builder picks actions by name, so a name must stay unambiguous among the actions
+	// this user can see.
+	taken, err := database.ActionNameTakenForUser(userID, []string{action.Name, action.NorwegianName})
+	if err != nil {
+		logger.Log.Info("Failed to check action name. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create action."})
+		context.Abort()
+		return
+	} else if taken {
+		context.JSON(http.StatusConflict, gin.H{"error": "An exercise with that name already exists."})
 		context.Abort()
 		return
 	}

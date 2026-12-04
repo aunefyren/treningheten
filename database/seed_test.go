@@ -13,9 +13,9 @@ func TestSeedActions(t *testing.T) {
 
 	SeedActions()
 
-	actions, err := GetAllEnabledActions()
+	actions, err := GetGlobalEnabledActions()
 	if err != nil {
-		t.Fatalf("GetAllEnabledActions returned error: %v", err)
+		t.Fatalf("GetGlobalEnabledActions returned error: %v", err)
 	}
 	if len(actions) != len(defaultActions) {
 		t.Fatalf("seeded %d actions, want %d", len(actions), len(defaultActions))
@@ -32,9 +32,9 @@ func TestSeedActions(t *testing.T) {
 
 	// Re-running is idempotent (matches on ID) — the count does not grow.
 	SeedActions()
-	again, err := GetAllEnabledActions()
+	again, err := GetGlobalEnabledActions()
 	if err != nil {
-		t.Fatalf("GetAllEnabledActions returned error: %v", err)
+		t.Fatalf("GetGlobalEnabledActions returned error: %v", err)
 	}
 	if len(again) != len(defaultActions) {
 		t.Errorf("after re-seed: %d actions, want %d (idempotent)", len(again), len(defaultActions))
@@ -89,9 +89,9 @@ func TestSeedHevyActions(t *testing.T) {
 	}
 
 	// Standalone catalog actions were seeded too.
-	after, err := GetAllEnabledActions()
+	after, err := GetGlobalEnabledActions()
 	if err != nil {
-		t.Fatalf("GetAllEnabledActions returned error: %v", err)
+		t.Fatalf("GetGlobalEnabledActions returned error: %v", err)
 	}
 	if len(after) <= 1 {
 		t.Fatalf("expected standalone Hevy actions to be seeded, got %d total", len(after))
@@ -99,9 +99,9 @@ func TestSeedHevyActions(t *testing.T) {
 
 	// Re-running is idempotent (dedup on HevyTemplateID) — the count does not grow.
 	SeedHevyActions()
-	again, err := GetAllEnabledActions()
+	again, err := GetGlobalEnabledActions()
 	if err != nil {
-		t.Fatalf("GetAllEnabledActions returned error: %v", err)
+		t.Fatalf("GetGlobalEnabledActions returned error: %v", err)
 	}
 	if len(again) != len(after) {
 		t.Errorf("after re-seed: %d actions, want %d (idempotent)", len(again), len(after))

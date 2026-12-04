@@ -23,6 +23,10 @@ type Operation struct {
 	Description  *string    `json:"description" gorm:"size:4294967295;default: null;"`
 	Tags         TagList    `json:"tags" gorm:"size:4294967295;default: null;"`
 	Duration     *int64     `json:"duration"`
+	// Position orders the activities of one session: the list sorts by (Position, CreatedAt),
+	// so rows that predate the column (all 0) keep their creation order. Appends take max+1,
+	// Hevy imports take Hevy's exercise index, and the builder rewrites 0..n-1 on reorder.
+	Position int `json:"position" gorm:"not null; default: 0"`
 	// Rollup columns precomputed from the activity's Strava stream at sync time, so the
 	// activity list can show these scalars without loading the stream blob per row. NULL for
 	// activities without streams (strength, manual) or a channel the device didn't record.
@@ -46,6 +50,16 @@ type OperationCreationRequest struct {
 	WeightUnit   string     `json:"weight_unit" sanitize:"trim"`
 	DistanceUnit string     `json:"distance_unit" sanitize:"trim"`
 	Equipment    *string    `json:"equipment" sanitize:"trim"`
+}
+
+// OperationOrderRequest is the full, ordered list of a session's enabled activities.
+type OperationOrderRequest struct {
+	OperationIDs []uuid.UUID `json:"operation_ids"`
+}
+
+// OperationSetOrderRequest is the full, ordered list of an activity's enabled sets.
+type OperationSetOrderRequest struct {
+	OperationSetIDs []uuid.UUID `json:"operation_set_ids"`
 }
 
 type OperationUpdateRequest struct {
@@ -80,6 +94,7 @@ type OperationObject struct {
 	Description   *string              `json:"description"`
 	Tags          []string             `json:"tags"`
 	Duration      *int64               `json:"duration"`
+	Position      int                  `json:"position"`
 	// StreamSummary is the processed sensor summary (segments, route, HR zones, header
 	// stats) for any activity, populated only where the operation carries Strava
 	// streams. Same shape the MCP get_activity_streams tool returns; the detail page
@@ -97,6 +112,8 @@ type OperationSet struct {
 	Distance    *float64  `json:"distance" gorm:"default: null"`
 	Time        *int64    `json:"time" gorm:"default: null"`
 	MovingTime  *int64    `json:"moving_time" gorm:"default: null"`
+	// Position orders the sets of one activity, like Operation.Position.
+	Position int `json:"position" gorm:"not null; default: 0"`
 	// Floors and Steps are stair-machine counts (Hevy's floors_duration / steps_duration
 	// exercises); NULL for everything else.
 	Floors                *float64           `json:"floors" gorm:"default: null"`
@@ -137,6 +154,7 @@ type OperationSetObject struct {
 	Distance              *float64           `json:"distance"`
 	Time                  *int64             `json:"time"`
 	MovingTime            *int64             `json:"moving_time"`
+	Position              int                `json:"position"`
 	Floors                *float64           `json:"floors"`
 	Steps                 *float64           `json:"steps"`
 	StravaID              *string            `json:"strava_id"`
@@ -154,8 +172,14 @@ type Action struct {
 	BodyPart       string  `json:"body_part"`
 	StravaName     string  `json:"strava_name"`
 	HevyTemplateID *string `json:"hevy_template_id" gorm:"default: null"`
-	PastTenseVerb  *string `json:"past_tense_verb"`
-	HasLogo        bool    `json:"has_logo" gorm:"not null; default: false;"`
+	// UserID owns a private action; NULL means the action is in the shared catalog. A
+	// private action is only offered to its owner (picker, statistics, records), though its
+	// name shows to everyone on the owner's activities. Catalog lookups (Strava sport, Hevy
+	// template, name matching, seeds) match global actions only. For a private action,
+	// HevyTemplateID is the owner's Hevy custom-exercise template.
+	UserID        *uuid.UUID `json:"user_id" gorm:"type:varchar(100);index;default: null"`
+	PastTenseVerb *string    `json:"past_tense_verb"`
+	HasLogo       bool       `json:"has_logo" gorm:"not null; default: false;"`
 	// Category is what kind of training this is (strength/cardio/sport/mobility/general —
 	// see action_category.go); Equipment is what it is performed with ("" when unknown).
 	Category  string `json:"category"`
@@ -171,6 +195,9 @@ type ActionCreationRequest struct {
 	// Category defaults from Type when empty; Equipment is optional.
 	Category  string `json:"category" sanitize:"trim"`
 	Equipment string `json:"equipment" sanitize:"trim"`
+	// Shared puts the action in the global catalog; only admins may set it. Otherwise
+	// the action is private to its creator.
+	Shared bool `json:"shared"`
 }
 
 // ActionMediaStatistics is the aggregated soundtrack overlay for an action's

@@ -8,6 +8,7 @@ import (
 	"github.com/aunefyren/treningheten/models"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // Get all exercise for exercise-day
@@ -192,11 +193,14 @@ func UpdateOperationSetInDB(operationSet models.OperationSet) (models.OperationS
 	return operationSet, nil
 }
 
-func GetAllEnabledActions() (actions []models.Action, err error) {
+// GetGlobalEnabledActions returns the shared action catalog: every enabled action that no
+// user owns. The seeders dedupe against it, so private actions never shadow a catalog entry.
+func GetGlobalEnabledActions() (actions []models.Action, err error) {
 	actions = []models.Action{}
 	err = nil
 
 	record := Instance.Where("actions.enabled = ?", true).
+		Where("actions.user_id IS NULL").
 		Find(&actions)
 
 	if record.Error != nil {
@@ -206,14 +210,15 @@ func GetAllEnabledActions() (actions []models.Action, err error) {
 	return
 }
 
-// GetEnabledActionByName finds the one enabled action whose English or Norwegian name
-// matches, ignoring case. It returns (nil, nil) on a miss and when several actions share
-// the name, so a caller matching free text never picks one at random.
+// GetEnabledActionByName finds the one enabled catalog (global) action whose English or
+// Norwegian name matches, ignoring case. It returns (nil, nil) on a miss and when several
+// actions share the name, so a caller matching free text never picks one at random.
 func GetEnabledActionByName(actionName string) (*models.Action, error) {
 	actionName = strings.ToLower(strings.TrimSpace(actionName))
 
 	var actions []models.Action
 	record := Instance.Where("actions.enabled = ?", true).
+		Where("actions.user_id IS NULL").
 		Where("LOWER(actions.name) = ? OR LOWER(actions.norwegian_name) = ?", actionName, actionName).
 		Limit(2).
 		Find(&actions)
@@ -232,6 +237,7 @@ func GetActionByName(actionName string) (action models.Action, err error) {
 	actionName = strings.ToLower(actionName)
 
 	record := Instance.Where("actions.enabled = ?", true).
+		Where("actions.user_id IS NULL").
 		Where("LOWER(actions.name) = ? OR LOWER(actions.norwegian_name) = ?", actionName, actionName).
 		Find(&action)
 
@@ -261,6 +267,128 @@ func GetActionByID(actionID uuid.UUID) (action models.Action, err error) {
 	return
 }
 
+// visibleToUser limits an actions query to the shared catalog plus the user's own private
+// actions.
+func visibleToUser(query *gorm.DB, userID uuid.UUID) *gorm.DB {
+	return query.Where("actions.user_id IS NULL OR actions.user_id = ?", userID)
+}
+
+// GetEnabledActionsVisibleToUser returns the actions a user may pick: the shared catalog
+// and their own private actions.
+func GetEnabledActionsVisibleToUser(userID uuid.UUID) ([]models.Action, error) {
+	actions := []models.Action{}
+	record := visibleToUser(Instance.Where("actions.enabled = ?", true), userID).Find(&actions)
+	if record.Error != nil {
+		return []models.Action{}, record.Error
+	}
+	return actions, nil
+}
+
+// GetVisibleActionByID returns an enabled action the user may use or look at: a catalog
+// action or one of their own. Another user's private action is "not found".
+func GetVisibleActionByID(actionID uuid.UUID, userID uuid.UUID) (models.Action, error) {
+	var actions []models.Action
+	record := visibleToUser(Instance.Where("actions.enabled = ?", true).Where("actions.id = ?", actionID), userID).
+		Limit(1).
+		Find(&actions)
+	if record.Error != nil {
+		return models.Action{}, record.Error
+	} else if len(actions) != 1 {
+		return models.Action{}, errors.New("Record not found.")
+	}
+	return actions[0], nil
+}
+
+// GetVisibleActionByName resolves a name typed in the builder to one action the user may
+// use, ignoring case and matching the English or Norwegian name. The user's own private
+// action wins over a catalog namesake; otherwise exactly one catalog action must match.
+func GetVisibleActionByName(actionName string, userID uuid.UUID) (models.Action, error) {
+	actionName = strings.ToLower(strings.TrimSpace(actionName))
+
+	var actions []models.Action
+	record := visibleToUser(Instance.Where("actions.enabled = ?", true), userID).
+		Where("LOWER(actions.name) = ? OR LOWER(actions.norwegian_name) = ?", actionName, actionName).
+		Find(&actions)
+	if record.Error != nil {
+		return models.Action{}, record.Error
+	}
+
+	var own, global []models.Action
+	for _, action := range actions {
+		if action.UserID != nil {
+			own = append(own, action)
+		} else {
+			global = append(global, action)
+		}
+	}
+	if len(own) == 1 {
+		return own[0], nil
+	} else if len(own) == 0 && len(global) == 1 {
+		return global[0], nil
+	}
+	return models.Action{}, errors.New("Failed to find action.")
+}
+
+// GetPrivateActionByHevyTemplateID returns the user's private action for one of their Hevy
+// custom-exercise templates, or (nil, nil) when there is none.
+func GetPrivateActionByHevyTemplateID(userID uuid.UUID, hevyTemplateID string) (*models.Action, error) {
+	var actions []models.Action
+	record := Instance.Where("actions.enabled = ?", true).
+		Where("actions.user_id = ?", userID).
+		Where("actions.hevy_template_id = ?", hevyTemplateID).
+		Limit(1).
+		Find(&actions)
+	if record.Error != nil {
+		return nil, record.Error
+	} else if len(actions) == 0 {
+		return nil, nil
+	}
+	return &actions[0], nil
+}
+
+// GetPrivateActionByNameWithoutTemplate returns the user's private action with this name
+// (ignoring case) that is not yet tied to a Hevy template, or (nil, nil). The Hevy importer
+// adopts it, so a private action made from an old import's title links to its template.
+func GetPrivateActionByNameWithoutTemplate(userID uuid.UUID, actionName string) (*models.Action, error) {
+	actionName = strings.ToLower(strings.TrimSpace(actionName))
+
+	var actions []models.Action
+	record := Instance.Where("actions.enabled = ?", true).
+		Where("actions.user_id = ?", userID).
+		Where("actions.hevy_template_id IS NULL OR actions.hevy_template_id = ?", "").
+		Where("LOWER(actions.name) = ?", actionName).
+		Limit(1).
+		Find(&actions)
+	if record.Error != nil {
+		return nil, record.Error
+	} else if len(actions) == 0 {
+		return nil, nil
+	}
+	return &actions[0], nil
+}
+
+// ActionNameTakenForUser reports whether a name (English or Norwegian, ignoring case)
+// already belongs to an enabled action the user can see. The builder picks actions by name,
+// so a new action must not share one.
+func ActionNameTakenForUser(userID uuid.UUID, names []string) (bool, error) {
+	for _, name := range names {
+		name = strings.ToLower(strings.TrimSpace(name))
+		if name == "" {
+			continue
+		}
+		var count int64
+		record := visibleToUser(Instance.Model(&models.Action{}).Where("actions.enabled = ?", true), userID).
+			Where("LOWER(actions.name) = ? OR LOWER(actions.norwegian_name) = ?", name, name).
+			Count(&count)
+		if record.Error != nil {
+			return false, record.Error
+		} else if count > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func CreateActionInDB(action models.Action) (models.Action, error) {
 	record := Instance.Create(&action)
 	if record.Error != nil {
@@ -283,6 +411,7 @@ func GetActionByStravaName(stravaName string) (action *models.Action, err error)
 	stravaName = strings.ToLower(stravaName)
 
 	record := Instance.Where("actions.enabled = ?", true).
+		Where("actions.user_id IS NULL").
 		Where("LOWER(actions.strava_name) = ?", stravaName).
 		Find(&action)
 
@@ -300,6 +429,7 @@ func GetActionByHevyTemplateID(hevyTemplateID string) (action *models.Action, er
 	err = nil
 
 	record := Instance.Where("actions.enabled = ?", true).
+		Where("actions.user_id IS NULL").
 		Where("actions.hevy_template_id = ?", hevyTemplateID).
 		Find(&action)
 
@@ -444,4 +574,73 @@ func GetStravaOperationSetsByUserID(userID uuid.UUID) (operationSets []models.Op
 	}
 
 	return
+}
+
+// GetNextOperationPosition returns the position that appends an activity to a session:
+// one past the highest among its enabled activities, or 0 for the first.
+func GetNextOperationPosition(exerciseID uuid.UUID) (int, error) {
+	var maxPosition *int
+	record := Instance.Model(&models.Operation{}).
+		Where("operations.enabled = ?", true).
+		Where("operations.exercise_id = ?", exerciseID).
+		Select("MAX(operations.position)").
+		Scan(&maxPosition)
+	if record.Error != nil {
+		return 0, record.Error
+	} else if maxPosition == nil {
+		return 0, nil
+	}
+	return *maxPosition + 1, nil
+}
+
+// GetNextOperationSetPosition returns the position that appends a set to an activity.
+func GetNextOperationSetPosition(operationID uuid.UUID) (int, error) {
+	var maxPosition *int
+	record := Instance.Model(&models.OperationSet{}).
+		Where("operation_sets.enabled = ?", true).
+		Where("operation_sets.operation_id = ?", operationID).
+		Select("MAX(operation_sets.position)").
+		Scan(&maxPosition)
+	if record.Error != nil {
+		return 0, record.Error
+	} else if maxPosition == nil {
+		return 0, nil
+	}
+	return *maxPosition + 1, nil
+}
+
+// SetOperationPositions gives the session's activities the positions 0..n-1 in the given
+// order, in one transaction. The caller has checked the IDs are exactly the session's
+// enabled activities.
+func SetOperationPositions(exerciseID uuid.UUID, operationIDs []uuid.UUID) error {
+	return Instance.Transaction(func(tx *gorm.DB) error {
+		for position, operationID := range operationIDs {
+			record := tx.Model(&models.Operation{}).
+				Where("operations.id = ?", operationID).
+				Where("operations.exercise_id = ?", exerciseID).
+				Update("position", position)
+			if record.Error != nil {
+				return record.Error
+			}
+		}
+		return nil
+	})
+}
+
+// SetOperationSetPositions gives the activity's sets the positions 0..n-1 in the given
+// order, in one transaction. The caller has checked the IDs are exactly the activity's
+// enabled sets.
+func SetOperationSetPositions(operationID uuid.UUID, operationSetIDs []uuid.UUID) error {
+	return Instance.Transaction(func(tx *gorm.DB) error {
+		for position, operationSetID := range operationSetIDs {
+			record := tx.Model(&models.OperationSet{}).
+				Where("operation_sets.id = ?", operationSetID).
+				Where("operation_sets.operation_id = ?", operationID).
+				Update("position", position)
+			if record.Error != nil {
+				return record.Error
+			}
+		}
+		return nil
+	})
 }

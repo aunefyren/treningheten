@@ -170,7 +170,10 @@ replaced the earlier all-NULL rollup backfill, which couldn't pick up a new colu
 
 `GET /api/auth/actions/:action_id/statistics?start=&end=` → `APIGetActionStatistics`, and
 `GET /api/auth/actions/:action_id/heatmap?start=&end=` → `APIGetActionHeatmap`. Both take whole
-days (`YYYY-MM-DD`; an RFC 3339 timestamp is still accepted from older clients).
+days (`YYYY-MM-DD`; an RFC 3339 timestamp is still accepted from older clients). The
+statistics endpoint resolves the action with `GetVisibleActionByID`, so another user's
+[private activity type](exercises.md#private-activity-types) is unknown (400). The numbers
+are always the caller's own activities.
 
 The type dropdown groups the types the user has logged with `<optgroup>`s: one per category,
 strength split by muscle group ("Strength: Legs"), alphabetical inside each.

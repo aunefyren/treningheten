@@ -118,8 +118,8 @@ func HevyActionCategory(primaryMuscleGroup string) string {
 // MaxActionNameLength caps a user-created action name, in runes.
 const MaxActionNameLength = 64
 
-// ValidActionName reports whether a user-supplied action name is acceptable. Actions are
-// global — every user sees every name — so markup and quoting characters (<, >, ", `, \)
+// ValidActionName reports whether a user-supplied action name is acceptable. An action's
+// name shows to everyone who sees an activity of it (private actions included), so markup and quoting characters (<, >, ", `, \)
 // and control characters are refused outright as defence in depth; the frontend escapes
 // names as well. An empty name is valid here (only one of the two names is required).
 func ValidActionName(name string) bool {
