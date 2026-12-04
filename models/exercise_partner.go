@@ -1,6 +1,10 @@
 package models
 
-import "github.com/google/uuid"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // ExercisePartner tags a user as having trained with the owner of a session ("trained
 // with"). Only the session owner adds tags, and only season peers can be tagged; the tagged
@@ -12,6 +16,9 @@ type ExercisePartner struct {
 	UserID     uuid.UUID `json:"user_id" gorm:"type:varchar(100); index; not null"`
 	TaggedByID uuid.UUID `json:"tagged_by_id" gorm:"type:varchar(100); not null"`
 	Enabled    bool      `json:"enabled" gorm:"not null; default: true"`
+	// DismissedAt is set when the tagged user hides the front-page prompt for this tag
+	// ("Dismiss"). The tag itself stays. Re-tagging after a removal clears it.
+	DismissedAt *time.Time `json:"dismissed_at" gorm:"default: null"`
 }
 
 // ExercisePartnersRequest replaces a session's partner list.
@@ -37,6 +44,19 @@ type PartnerSuggestion struct {
 type ExercisePartnerOptions struct {
 	Peers       []PublicUser        `json:"peers"`
 	Suggestions []PartnerSuggestion `json:"suggestions"`
+}
+
+// PartnerTagPrompt is an open tag on the tagged user's front page: someone says you trained
+// together this week, and you haven't tagged them back, removed the tag or dismissed it.
+// MyExerciseID is your own workout that day to tag them back on; CanCopy is set when you
+// logged nothing that day and may add a copy of theirs. See docs/partners.md.
+type PartnerTagPrompt struct {
+	ExerciseID   uuid.UUID       `json:"exercise_id"`
+	Owner        PublicUser      `json:"owner"`
+	Date         time.Time       `json:"date"`
+	Headline     SessionHeadline `json:"headline"`
+	MyExerciseID *uuid.UUID      `json:"my_exercise_id"`
+	CanCopy      bool            `json:"can_copy"`
 }
 
 // PartnerCandidateSession is a season peer's session that could be the same workout.

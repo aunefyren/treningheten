@@ -86,6 +86,8 @@ function load_page(result) {
 
                         <div id="push-prompt" class="push-prompt" hidden></div>
 
+                        <div id="partner-prompts" class="partner-prompts" hidden></div>
+
                     </div>
 
                     <div class="module" id="ongoingseason" hidden>
@@ -433,6 +435,7 @@ function load_page(result) {
         loadWrappedBanner(new Date());
         loadIntegrationBanner();
         maybeShowPushPrompt();
+        loadPartnerPrompts();
     } else {
         showLoggedOutMenu();
         document.getElementById('front-page-text').innerHTML = 'Log in to use the platform.';
@@ -2401,6 +2404,127 @@ function activityPhotoHTML(user, extraClass) {
     `;
 }
 
+// loadPartnerPrompts asks about tags you haven't answered: someone this week says you trained
+// together and you haven't tagged them back. See docs/partners.md, "Answering a tag".
+function loadPartnerPrompts() {
+    var container = document.getElementById('partner-prompts');
+    if (!container) {
+        return;
+    }
+
+    partnerRequest("GET", "auth/partner-tags/open").then(function(result) {
+        var tags = result.tags || [];
+        container.innerHTML = tags.map(partnerPromptHTML).join("");
+        container.hidden = tags.length === 0;
+    }).catch(function(e) {
+        console.log("Failed to load partner tags. Error: " + e);
+        container.hidden = true;
+    });
+}
+
+// partnerPromptHTML is one open tag: "Kari says you played some football together today."
+// The main action depends on whether you logged that day: tag them on your workout, or add a
+// copy of theirs.
+function partnerPromptHTML(tag) {
+    var headline = tag.headline || {};
+    var verb = escapeHTML(headline.past_tense_verb || "worked out");
+    var name = escapeHTML(tag.owner.first_name);
+    var id = escapeHTML(tag.exercise_id);
+
+    var primary = tag.my_exercise_id
+        ? `<button type="button" class="btn btn--sm" data-action="answerPartnerTag" data-answer="tag-back" data-exercise-id="${id}">Tag ${name} back</button>`
+        : `<button type="button" class="btn btn--sm" data-action="answerPartnerTag" data-answer="copy" data-exercise-id="${id}">Add to my workouts</button>`;
+
+    return `
+        <div class="partner-prompt">
+            <img src="${profileImageURL(tag.owner.id, true)}" class="partner-prompt-photo" alt="" data-fallback="placeholder">
+            <div class="partner-prompt-body">
+                <p class="partner-prompt-text">${name} says you ${verb} together ${partnerPromptDay(tag.date)}.</p>
+                <div class="partner-prompt-actions">
+                    ${primary}
+                    <button type="button" class="btn btn--ghost btn--sm" data-action="answerPartnerTag" data-answer="not-me" data-exercise-id="${id}">Not me</button>
+                    <button type="button" class="btn btn--ghost btn--sm" data-action="answerPartnerTag" data-answer="dismiss" data-exercise-id="${id}">Dismiss</button>
+                </div>
+            </div>
+        </div>`;
+}
+
+// partnerPromptDay is "today", "yesterday" or the weekday: prompts only cover this week.
+function partnerPromptDay(dateString) {
+    var date = new Date(dateString);
+    var today = new Date();
+    var dayDiff = Math.round((new Date(today.toDateString()) - new Date(date.toDateString())) / 86400000);
+    if (dayDiff === 0) {
+        return "today";
+    } else if (dayDiff === 1) {
+        return "yesterday";
+    }
+    return "on " + date.toLocaleDateString("en-GB", { weekday: "long" });
+}
+
+// answerPartnerTag runs one of the prompt's four answers. A copy opens the new workout so
+// the numbers can be checked: they are the other person's.
+function answerPartnerTag(exerciseID, answer, button) {
+    var request;
+    if (answer === "not-me") {
+        request = partnerRequest("DELETE", "auth/exercises/" + exerciseID + "/partners/me");
+    } else {
+        request = partnerRequest("POST", "auth/partner-tags/" + exerciseID + "/" + answer);
+    }
+
+    if (button) {
+        button.disabled = true;
+    }
+    request.then(function(result) {
+        if (answer === "copy") {
+            window.location.href = "/exercises/" + result.exercise_day_id;
+            return;
+        }
+        if (answer === "tag-back") {
+            success("Tagged back.");
+        } else if (answer === "not-me") {
+            success("Tag removed.");
+        }
+        loadPartnerPrompts();
+        getActivities();
+    }).catch(function(message) {
+        if (button) {
+            button.disabled = false;
+        }
+        error(message);
+    });
+}
+
+// partnerRequest calls the API with the session token and resolves with the parsed body, or
+// rejects with the API's error message.
+function partnerRequest(method, path) {
+    return new Promise(function(resolve, reject) {
+        var xhttp = new XMLHttpRequest();
+        xhttp.onreadystatechange = function() {
+            if (this.readyState != 4) {
+                return;
+            }
+            var result;
+            try {
+                result = JSON.parse(this.responseText);
+            } catch (e) {
+                reject("Could not reach API.");
+                return;
+            }
+            if (result.error) {
+                reject(result.error);
+            } else {
+                resolve(result);
+            }
+        };
+        xhttp.withCredentials = true;
+        xhttp.open(method, api_url + path);
+        xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+        xhttp.setRequestHeader("Authorization", jwt);
+        xhttp.send();
+    });
+}
+
 // removePartnerTag takes the viewer's own tag off someone else's workout.
 function removePartnerTag(exerciseID) {
     var xhttp = new XMLHttpRequest();
@@ -2417,6 +2541,7 @@ function removePartnerTag(exerciseID) {
             } else {
                 success("Tag removed.");
                 getActivities();
+                loadPartnerPrompts();
             }
         }
     };
@@ -2475,7 +2600,10 @@ function bindFrontpageActions() {
         dismissPushPrompt: function(element, event) { event.preventDefault(); dismissPushPrompt(); },
         setPrizeReceived: function(element) { setPrizeReceived(element.dataset.debtId); },
         deleteGoal: function(element) { deleteGoal(element.dataset.goalId); },
-        removePartnerTag: function(element) { removePartnerTag(element.dataset.exerciseId); }
+        removePartnerTag: function(element) { removePartnerTag(element.dataset.exerciseId); },
+        answerPartnerTag: function(element) {
+            answerPartnerTag(element.dataset.exerciseId, element.dataset.answer, element);
+        }
     });
     on_action(body, {
         switchSeason: function(element) { switchSeason(element.dataset.userId); }

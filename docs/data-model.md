@@ -173,7 +173,8 @@ Strava and media features read.
     all, and the profile page says so rather than showing a gap.
 - **ExercisePartner** (`models/exercise_partner.go`) — a "trained with" tag: a season peer
   the session's owner tagged (`ExerciseID`, `UserID`, `TaggedByID`, `Enabled`). Read as
-  `ExerciseObject.Partners`. See [partners.md](partners.md).
+  `ExerciseObject.Partners`. `DismissedAt` hides the tagged user's front-page prompt for it.
+  See [partners.md](partners.md).
 - **Operation** (`models/operation.go`) — **one activity type** inside a session (a run,
   a lift). Points at an `Action` and optionally a `Gear`. Carries per-operation
   `WeightUnit`/`DistanceUnit` (free-form — never blindly sum across them), `Tags`

@@ -8,8 +8,9 @@ Issue #27.
 
 `ExercisePartner` (`models/exercise_partner.go`) joins a session (`ExerciseID`) to a tagged
 user (`UserID`), with the tagger in `TaggedByID`. Removing a tag sets `Enabled = false`;
-tagging the same person again re-enables the row, so there is at most one row per session and
-user. The tagged users reach the read layer as `ExerciseObject.Partners` (`[]PublicUser`, in
+tagging the same person again re-enables the row and clears `DismissedAt`, so there is at
+most one row per session and user. `DismissedAt` is set when the tagged user dismisses the
+front-page prompt for the tag (see [Answering a tag](#answering-a-tag)). The tagged users reach the read layer as `ExerciseObject.Partners` (`[]PublicUser`, in
 tag order), filled by `ConvertExerciseToExerciseObject`.
 
 ## Who can tag whom
@@ -30,6 +31,12 @@ tag order), filled by `ConvertExerciseToExerciseObject`.
 | `PUT /api/auth/exercises/:exercise_id/partners` | owner | Body `{"user_ids": [...]}` replaces the list; returns `partners`. |
 | `DELETE /api/auth/exercises/:exercise_id/partners/me` | a tagged user | Removes the caller's own tag; 404 when they weren't tagged. |
 | `GET /api/auth/exercises/:exercise_id/partner-options` | owner | `options.peers` (everyone who can be tagged, by name) and `options.suggestions` (see below). |
+| `GET /api/auth/partner-tags/open` | anyone | The caller's open tags, as `tags` ([Answering a tag](#answering-a-tag)). |
+| `POST /api/auth/partner-tags/:exercise_id/tag-back` | a tagged user | Tags the owner on the caller's own workout that day. |
+| `POST /api/auth/partner-tags/:exercise_id/copy` | a tagged user | Adds a copy of the workout to the caller's own and tags the owner on it; 201 with `exercise_id` and `exercise_day_id`. |
+| `POST /api/auth/partner-tags/:exercise_id/dismiss` | a tagged user | Hides the prompt; the tag stays. |
+
+The three `partner-tags/:exercise_id` actions answer 404 when the tag isn't open (any more).
 
 The builder loads `partner-options` once per editor.
 
@@ -53,6 +60,35 @@ All of it lives in `buildActivitiesFromExerciseDays` → `mergeJointActivities`
   with them.
 - A feed can only merge sessions it holds. The profile feed holds one user's sessions, so it
   shows tags but never joint entries.
+
+## Answering a tag
+
+A one-sided tag gives two feed entries when both people logged the workout, or leaves the
+tagged person with nothing logged. The front page asks the tagged person to answer
+(`controllers/exercise_partner_prompt.go`). Prompts are computed, not stored: there is no
+general notifications table.
+
+- **An open tag:** the caller is tagged (enabled, not dismissed), the workout is switched on,
+  **not private**, its owner enabled, and its day is in the **current week**
+  (`dayLoggableError`, the same rule as logging). It closes as soon as the caller has a
+  workout that day tagging the owner back, however that happened.
+- **Tag back** (when the caller logged a workout that day): tags the owner on the caller's
+  workout. With several that day, the one overlapping the owner's the most is picked, else
+  the earliest (`tagBackTarget`). The two entries then merge.
+- **Add to my workouts** (when the caller logged nothing that day): a copy of the workout,
+  tagging the owner, so the entries merge. The owner tagging you is taken as consent to copy.
+  - Copied: time, duration, note, every activity (type, units, equipment, description,
+    activity tags, position) and every set (distance, time, moving time, reps, weight, floors,
+    steps). Weights and reps are the owner's: the page opens the copy so they can be checked.
+  - Not copied: Strava/Hevy links, GPS streams and their rollups, soundtrack, gear.
+  - An activity type **private to the owner** is replaced by a namesake the caller can use,
+    else dropped, with its name kept as the activity's note (its title).
+  - It counts toward the goal like any manual workout, and follows the logging rules:
+    current week, not in the future, three counting workouts a day.
+- **Not me:** removes the caller's tag (the remove-self route).
+- **Dismiss:** keeps the tag and hides the prompt for good. Re-tagging asks again.
+- The page shows one row per open tag under the notifications prompt, with the tagger's photo
+  and "Kari says you played some football together today."
 
 ## Suggestions (auto-detect)
 
@@ -87,4 +123,11 @@ only the people added by that save (`SetExercisePartners` returns them). See
   ("Bob? same time and place +"), and a select adds any other season-mate. Each chip is a
   `<button>` with an `aria-label` saying what it does. The summary card shows "Trained with …".
 - **Front page** (`web/js/frontpage.js`, `generateActivityHTML`): the joint sentence, the
-  overlapping avatars, and "Remove me" when the viewer is tagged.
+  overlapping avatars, and "Remove me" when the viewer is tagged. Open tags show as prompts
+  above the feed (`loadPartnerPrompts`).
+
+## Statistics
+
+A tag changes no numbers. Goals, streaks, the leaderboard, `/statistics`, records and Wrapped
+count only workouts the user logged themself. Being tagged adds nothing to your account until
+you add a copy, which is then your own workout.

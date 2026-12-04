@@ -54,7 +54,7 @@ func SetExercisePartners(exerciseID uuid.UUID, taggedByID uuid.UUID, userIDs []u
 				added = append(added, userID)
 			case !row.Enabled:
 				if err := tx.Model(&models.ExercisePartner{}).Where("exercise_partners.id = ?", row.ID).
-					Updates(map[string]interface{}{"enabled": true, "tagged_by_id": taggedByID}).Error; err != nil {
+					Updates(map[string]interface{}{"enabled": true, "tagged_by_id": taggedByID, "dismissed_at": nil}).Error; err != nil {
 					return err
 				}
 				added = append(added, userID)
@@ -148,4 +148,58 @@ func GetExerciseStartLatLng(exerciseID uuid.UUID) (lat float64, lng float64, ok 
 		}
 	}
 	return 0, 0, false, nil
+}
+
+// GetActivePartnerTagsForUser returns the tags addressed to a user that are still on and not
+// dismissed, created since the given day (YYYY-MM-DD bound, like the other date ranges).
+func GetActivePartnerTagsForUser(userID uuid.UUID, since time.Time) ([]models.ExercisePartner, error) {
+	tags := []models.ExercisePartner{}
+	record := Instance.
+		Where("exercise_partners.user_id = ?", userID).
+		Where("exercise_partners.enabled = ?", true).
+		Where("exercise_partners.dismissed_at IS NULL").
+		Where("exercise_partners.created_at >= ?", since.Format("2006-01-02")+" 00:00:00").
+		Order("exercise_partners.created_at").
+		Find(&tags)
+	if record.Error != nil {
+		return []models.ExercisePartner{}, record.Error
+	}
+	return tags, nil
+}
+
+// DismissPartnerTag hides the front-page prompt for one tag; the tag stays. It reports
+// whether there was an active tag to dismiss.
+func DismissPartnerTag(exerciseID uuid.UUID, userID uuid.UUID) (bool, error) {
+	record := Instance.Model(&models.ExercisePartner{}).
+		Where("exercise_partners.exercise_id = ?", exerciseID).
+		Where("exercise_partners.user_id = ?", userID).
+		Where("exercise_partners.enabled = ?", true).
+		Update("dismissed_at", time.Now())
+	if record.Error != nil {
+		return false, record.Error
+	}
+	return record.RowsAffected > 0, nil
+}
+
+// GetSessionWithOwner returns an enabled session with its owner's id, whoever owns it. For
+// the partner prompt, where the caller is the tagged user, not the owner.
+func GetSessionWithOwner(exerciseID uuid.UUID) (*models.PartnerCandidateSession, error) {
+	sessions := []models.PartnerCandidateSession{}
+	record := Instance.Table("exercises").
+		Select("exercises.*, exercise_days.user_id AS owner_id").
+		Joins("JOIN exercise_days ON exercises.exercise_day_id = exercise_days.id").
+		Joins("JOIN users ON exercise_days.user_id = users.id").
+		Where("exercises.id = ?", exerciseID).
+		Where("exercises.enabled = ?", true).
+		Where("exercises.deleted_at IS NULL").
+		Where("exercise_days.enabled = ?", true).
+		Where("users.enabled = ?", true).
+		Limit(1).
+		Scan(&sessions)
+	if record.Error != nil {
+		return nil, record.Error
+	} else if len(sessions) == 0 {
+		return nil, nil
+	}
+	return &sessions[0], nil
 }
