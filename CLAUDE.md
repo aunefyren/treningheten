@@ -70,9 +70,10 @@ together with the maintainer; **coding agents** (Sonnet) implement an agreed pla
 
 ## Gotchas
 
-- **Durations are seconds.** `*time.Duration` fields (`Operation.Duration`,
-  `OperationSet.Time`/`MovingTime`) hold a raw seconds count — `int64(*d)`, never
-  `d.Seconds()`.
+- **Durations are `models.Seconds`** (whole seconds; `FloatSeconds`/`Milliseconds` for
+  provider payloads). Convert with `models.SecondsFrom(d)` / `s.Duration()`, never
+  `models.Seconds(d)` on a `time.Duration`
+  ([data-conventions](docs/data-conventions.md#durations-carry-their-unit-in-their-type)).
 - **No GORM struct, map or inline conditions** — `Where("gear.id = ?", id)`, never
   `Where(&models.Gear{…ID: id})` or `First(&gear, id)`: a nil UUID drops out of those and
   matches every row ([data-conventions](docs/data-conventions.md#never-put-an-id-in-a-gorm-struct-map-or-inline-condition)).

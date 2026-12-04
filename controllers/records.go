@@ -109,7 +109,7 @@ func estimatedOneRepMax(weight float64, reps float64) float64 {
 
 // activityDurationSeconds is an activity's length: its summed set times, else its own stored
 // duration.
-func activityDurationSeconds(row models.StatisticsActivityRow) int64 {
+func activityDurationSeconds(row models.StatisticsActivityRow) models.Seconds {
 	if row.SetSeconds > 0 {
 		return row.SetSeconds
 	}

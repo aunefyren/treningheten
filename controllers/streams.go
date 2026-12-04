@@ -34,7 +34,7 @@ func SummarizeStreams(streams *models.StravaActivityStreams, distanceUnit string
 	out.Available = streamNames(streams)
 	out.HasGPS = streams.LatLng != nil && len(streams.LatLng.Data) > 0
 	if n > 0 {
-		out.DurationSeconds = int64(times[n-1])
+		out.DurationSeconds = models.Seconds(times[n-1])
 	}
 	// Everything below summarizes terrain only from an altitude channel that actually varies
 	// (see withoutFlatAltitude); Available above still reports the channel as recorded.
@@ -220,7 +220,7 @@ func computeSplitHalves(streams *models.StravaActivityStreams, times []int, cumM
 		return nil
 	}
 	half := func(from, to int) models.StreamHalf {
-		h := models.StreamHalf{ElapsedSeconds: int64(times[to] - times[from])}
+		h := models.StreamHalf{ElapsedSeconds: models.Seconds(times[to] - times[from])}
 		if streams.Heartrate != nil {
 			h.AvgHeartrateBpm = avgIntOver(streams.Heartrate, from, to, true)
 		}
@@ -308,7 +308,7 @@ func computeBreaks(streams *models.StravaActivityStreams, times []int, cumMeters
 			breaks = append(breaks, models.StreamBreak{
 				FromSeconds:     times[startIdx],
 				ToSeconds:       times[endIdx],
-				DurationSeconds: dur,
+				DurationSeconds: models.Seconds(dur),
 			})
 		}
 		inBreak = false
@@ -327,7 +327,7 @@ func computeBreaks(streams *models.StravaActivityStreams, times []int, cumMeters
 	if len(breaks) == 0 {
 		return nil
 	}
-	total := 0
+	total := models.Seconds(0)
 	for _, b := range breaks {
 		total += b.DurationSeconds
 	}
@@ -355,7 +355,7 @@ func computeHRByGradient(streams *models.StravaActivityStreams, times []int, cum
 	}
 
 	type acc struct {
-		seconds int64
+		seconds models.Seconds
 		hrSum   float64
 		hrDt    int64
 		meters  float64
@@ -377,7 +377,7 @@ func computeHRByGradient(streams *models.StravaActivityStreams, times []int, cum
 		}
 		grad := (alt[i] - alt[j]) / dist * 100
 		bi := gradientBandIndex(grad)
-		accs[bi].seconds += dt
+		accs[bi].seconds += models.Seconds(dt)
 		accs[bi].meters += cumMeters[i] - cumMeters[i-1]
 		if i < len(hr) && hr[i] > 0 {
 			accs[bi].hrSum += float64(hr[i]) * float64(dt)
@@ -579,7 +579,7 @@ func computeSegments(streams *models.StravaActivityStreams, times []int, cumMete
 		if segMeters <= 0 {
 			return
 		}
-		elapsed := int64(times[toIdx] - times[fromIdx])
+		elapsed := models.Seconds(times[toIdx] - times[fromIdx])
 		seg := models.StreamSegment{
 			Index:          len(segments) + 1,
 			DistanceUnit:   distanceUnit,

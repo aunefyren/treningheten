@@ -289,7 +289,7 @@ func capListenedTimeToPlaySpan() {
 
 	capped := 0
 	for _, row := range rows {
-		spanSec := int64(row.EndedAt.Sub(row.StartedAt).Seconds())
+		spanSec := models.SecondsFrom(row.EndedAt.Sub(row.StartedAt))
 		if *row.TrackLength <= spanSec {
 			continue
 		}

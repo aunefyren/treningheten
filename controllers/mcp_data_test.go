@@ -19,7 +19,7 @@ func TestCopySecondsPtr(t *testing.T) {
 		t.Fatalf("nil input should return nil, got %v", *got)
 	}
 
-	in := int64(3600)
+	in := models.Seconds(3600)
 	got := copySecondsPtr(&in)
 	if got == nil || *got != 3600 {
 		t.Fatalf("expected 3600 seconds, got %v", got)
@@ -34,7 +34,7 @@ func TestCopySecondsPtr(t *testing.T) {
 // so the frontend's secondsToDurationString keeps working and no consumer sees the
 // nanosecond value a real time.Duration would have emitted.
 func TestDurationFieldsSerializeAsSeconds(t *testing.T) {
-	secs := int64(3600)
+	secs := models.Seconds(3600)
 
 	set := models.OperationSet{Time: &secs, MovingTime: &secs}
 	blob, err := json.Marshal(set)

@@ -59,7 +59,7 @@ func TestAssembleWorkoutSoundtrack(t *testing.T) {
 	base := time.Date(2026, 7, 5, 10, 0, 0, 0, time.UTC)
 	retrieved := base.Add(2 * time.Hour)
 	artist := "Artist"
-	length := int64(210)
+	length := models.Seconds(210)
 
 	// Seed two plays out of chronological order to prove the tool sorts by start.
 	later := base.Add(4 * time.Minute)

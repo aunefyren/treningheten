@@ -132,7 +132,7 @@ type PlexHistoryMetadata struct {
 	LibrarySectionID PlexFlexString `json:"librarySectionID"`
 	ViewedAt         int64          `json:"viewedAt"`
 	AccountID        int64          `json:"accountID"`
-	Duration         int64          `json:"duration"`
+	Duration         Milliseconds   `json:"duration"`
 }
 
 // PlexLibrarySectionsResponse is the {server}/library/sections reply (Accept: json).

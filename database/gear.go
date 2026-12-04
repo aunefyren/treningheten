@@ -113,7 +113,7 @@ func GetGearUsageTotalsForUser(userID uuid.UUID) (map[uuid.UUID]models.GearUsage
 	type gearUsageRow struct {
 		GearID          uuid.UUID
 		Distance        float64
-		DurationSeconds int64
+		DurationSeconds models.Seconds
 	}
 
 	rows := []gearUsageRow{}

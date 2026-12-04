@@ -56,7 +56,7 @@ type WrappedDataQuality struct {
 type WrappedTotals struct {
 	Workouts        int          `json:"workouts"`
 	ActiveDays      int          `json:"active_days"`
-	DurationSeconds *int64       `json:"duration_seconds"`
+	DurationSeconds *Seconds     `json:"duration_seconds"`
 	Distances       []UnitAmount `json:"distances"`
 }
 
@@ -65,7 +65,7 @@ type WrappedTotals struct {
 // type with the most time, nil when none of the workouts has a type; OtherTypes counts the rest.
 type WrappedSide struct {
 	Workouts        int              `json:"workouts"`
-	DurationSeconds *int64           `json:"duration_seconds"`
+	DurationSeconds *Seconds         `json:"duration_seconds"`
 	Top             *WrappedSideType `json:"top"`
 	OtherTypes      int              `json:"other_types"`
 }
@@ -74,7 +74,7 @@ type WrappedSideType struct {
 	ActionID        uuid.UUID `json:"action_id"`
 	Name            string    `json:"name"`
 	Activities      int       `json:"activities"`
-	DurationSeconds int64     `json:"duration_seconds"`
+	DurationSeconds Seconds   `json:"duration_seconds"`
 }
 
 // WrappedCalendar is the year as a grid of days.
@@ -160,7 +160,7 @@ type WrappedHardest struct {
 	ActionName      string    `json:"action_name"`
 	Date            time.Time `json:"date"`
 	ExerciseDayID   uuid.UUID `json:"exercise_day_id"`
-	DurationSeconds int64     `json:"duration_seconds"`
+	DurationSeconds Seconds   `json:"duration_seconds"`
 	AvgHeartrate    int       `json:"avg_heartrate"`
 	Heartbeats      int64     `json:"heartbeats"`
 }

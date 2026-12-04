@@ -161,10 +161,9 @@ without inflating every call.
 
 **Hevy custom exercises** have no global `Action` (they're private to the user), so their name is stored on the operation's note. The flattener mirrors the frontend's title fallback: when an operation has no `Action`, its note is promoted to `action` (and the real per-exercise note lives in `description`), rather than reporting `action: "Unknown"`.
 
-Durations are exposed in **seconds** for LLM friendliness. Note that the underlying
-`*time.Duration` fields store a raw seconds count, not real nanosecond durations, so
-the flattener casts the value directly (`int64(*d)`) — calling `.Seconds()` would
-divide by 1e9 and wrongly yield `0`.
+Durations are exposed in **seconds** for LLM friendliness (`*_seconds` keys). The model
+fields are already `models.Seconds`, so the flattener copies them as they are; see
+[data-conventions](data-conventions.md#durations-carry-their-unit-in-their-type).
 
 ### Data assembly
 

@@ -20,7 +20,7 @@ func wDay(year int, month time.Month, day int) time.Time {
 	return time.Date(year, month, day, 0, 0, 0, 0, time.Local)
 }
 
-func wSession(date time.Time, seconds int64) models.StatisticsSessionRow {
+func wSession(date time.Time, seconds models.Seconds) models.StatisticsSessionRow {
 	return models.StatisticsSessionRow{ExerciseID: uuid.New(), Date: date, CountsTowardGoal: true, DurationSeconds: seconds}
 }
 
@@ -31,7 +31,7 @@ func wTimedSession(date time.Time, hour int, minute int) models.StatisticsSessio
 	return session
 }
 
-func wActivity(date time.Time, actionID uuid.UUID, name string, distance float64, unit string, seconds int64) models.StatisticsActivityRow {
+func wActivity(date time.Time, actionID uuid.UUID, name string, distance float64, unit string, seconds models.Seconds) models.StatisticsActivityRow {
 	id := actionID
 	return models.StatisticsActivityRow{OperationID: uuid.New(), ExerciseID: uuid.New(), ExerciseDayID: uuid.New(), Date: date,
 		ActionID: &id, ActionName: name, Type: "moving", Distance: distance, DistanceUnit: unit, SetSeconds: seconds}
@@ -336,7 +336,7 @@ func TestBuildWrappedSideWorkouts(t *testing.T) {
 	}
 	// Twenty walks of two hours and 8 km, and one hike, none counting. The first walk shares a
 	// day with a run; the hike has the year's highest heart rate.
-	addSide := func(day time.Time, action uuid.UUID, name string, km float64, seconds int64) *models.StatisticsActivityRow {
+	addSide := func(day time.Time, action uuid.UUID, name string, km float64, seconds models.Seconds) *models.StatisticsActivityRow {
 		session := wSession(day, seconds)
 		session.CountsTowardGoal = false
 		activity := wActivity(day, action, name, km, "km", seconds)
@@ -540,7 +540,7 @@ func TestWrappedFunFacts(t *testing.T) {
 	// Without holidays or times, the weekday person and the longest workout show.
 	plain := []models.StatisticsSessionRow{}
 	for i := 0; i < 10; i++ {
-		plain = append(plain, wSession(wDay(2025, 3, 3).AddDate(0, 0, 7*i), int64(1000+i)))
+		plain = append(plain, wSession(wDay(2025, 3, 3).AddDate(0, 0, 7*i), models.Seconds(1000+i)))
 	}
 	plain = append(plain, wTimedSession(wDay(2025, 5, 7), 0, 0)) // a midnight time is no time
 	facts = wrappedFunFacts(2025, plain)

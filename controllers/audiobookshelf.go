@@ -317,7 +317,7 @@ func buildAudiobookshelfPlaybackWithOthers(sessions []models.AudiobookshelfListe
 
 	// Sessions that were one continuous listen have an exact end, so beside the other
 	// providers' rows they mark time a paused session of another item was not playing.
-	listenedOf := make([]int64, len(ordered))
+	listenedOf := make([]models.Seconds, len(ordered))
 	for i, session := range ordered {
 		listenedOf[i] = absListenedSeconds(session)
 	}
@@ -387,18 +387,18 @@ func absSessionItemID(session models.AudiobookshelfListenSession) string {
 // absListenedSeconds is the time a session actually listened: TimeListening, or — when
 // the client sent it as null — how far the playback position moved. Either way it is
 // capped at the session's wall-clock span, since no one listens longer than that.
-func absListenedSeconds(session models.AudiobookshelfListenSession) int64 {
-	listened := session.TimeListening
+func absListenedSeconds(session models.AudiobookshelfListenSession) models.Seconds {
+	listened := float64(session.TimeListening)
 	if listened <= 0 {
-		listened = session.CurrentTime - session.StartTime
+		listened = float64(session.CurrentTime - session.StartTime)
 	}
 	if listened <= 0 {
 		return 0
 	}
 	if session.UpdatedAt > session.StartedAt {
-		listened = math.Min(listened, float64(session.UpdatedAt-session.StartedAt)/1000)
+		listened = math.Min(listened, models.Milliseconds(session.UpdatedAt-session.StartedAt).Duration().Seconds())
 	}
-	return int64(math.Round(listened))
+	return models.Seconds(math.Round(listened))
 }
 
 // absCoverageEnd is the end of the stretch of a session that was listening. UpdatedAt is
@@ -411,9 +411,9 @@ func absListenedSeconds(session models.AudiobookshelfListenSession) int64 {
 // night before into the next morning's workout. In any other case the pause could be
 // anywhere (the ABS iOS app keeps it inside the session), so UpdatedAt stays the end and
 // the listened time is spread over the span. Zero = unknown.
-func absCoverageEnd(session models.AudiobookshelfListenSession, listenedSec int64, next *models.AudiobookshelfListenSession) time.Time {
+func absCoverageEnd(session models.AudiobookshelfListenSession, listenedSec models.Seconds, next *models.AudiobookshelfListenSession) time.Time {
 	startedAt := time.UnixMilli(session.StartedAt).UTC()
-	listenedEnd := startedAt.Add(time.Duration(listenedSec) * time.Second)
+	listenedEnd := startedAt.Add(listenedSec.Duration())
 
 	if session.UpdatedAt <= session.StartedAt {
 		if listenedSec > 0 {
@@ -435,13 +435,13 @@ func absCoverageEnd(session models.AudiobookshelfListenSession, listenedSec int6
 // absPauseUnlocated is true when a session spans a pause that absCoverageEnd could not
 // place: the span exceeds the listened time by more than absContinuousSlack and the
 // session was not closed on resume, so its listening is assumed spread over the span.
-func absPauseUnlocated(session models.AudiobookshelfListenSession, listenedSec int64, next *models.AudiobookshelfListenSession) bool {
+func absPauseUnlocated(session models.AudiobookshelfListenSession, listenedSec models.Seconds, next *models.AudiobookshelfListenSession) bool {
 	if listenedSec <= 0 || session.UpdatedAt <= session.StartedAt {
 		return false
 	}
 	startedAt := time.UnixMilli(session.StartedAt).UTC()
 	updatedAt := time.UnixMilli(session.UpdatedAt).UTC()
-	if updatedAt.Sub(startedAt.Add(time.Duration(listenedSec)*time.Second)) <= absContinuousSlack {
+	if updatedAt.Sub(startedAt.Add(listenedSec.Duration())) <= absContinuousSlack {
 		return false
 	}
 	return absCoverageEnd(session, listenedSec, next).Equal(updatedAt)
@@ -456,7 +456,7 @@ func absPauseUnlocated(session models.AudiobookshelfListenSession, listenedSec i
 // stretch is longer than the listened time (it paused again in it), or too short to
 // hold the listening the session must have had inside the window (its listened time
 // minus what the spans before and after the window can hold).
-func absResumeFromOthers(session models.AudiobookshelfListenSession, listenedSec int64, otherEnds []time.Time, start, end time.Time) (resume time.Time, stretchSec int64, ok bool) {
+func absResumeFromOthers(session models.AudiobookshelfListenSession, listenedSec models.Seconds, otherEnds []time.Time, start, end time.Time) (resume time.Time, stretchSec models.Seconds, ok bool) {
 	startedAt := time.UnixMilli(session.StartedAt).UTC()
 	updatedAt := time.UnixMilli(session.UpdatedAt).UTC()
 	for _, otherEnd := range otherEnds {
@@ -469,17 +469,17 @@ func absResumeFromOthers(session models.AudiobookshelfListenSession, listenedSec
 	}
 
 	stretch := updatedAt.Sub(resume)
-	if stretch > time.Duration(listenedSec)*time.Second+absContinuousSlack {
+	if stretch > listenedSec.Duration()+absContinuousSlack {
 		return time.Time{}, 0, false
 	}
 
 	outside := windowOverlap(startedAt, updatedAt, startedAt.Add(-time.Hour), start) + windowOverlap(startedAt, updatedAt, end, updatedAt.Add(time.Hour))
-	mustHeard := time.Duration(listenedSec)*time.Second - outside
+	mustHeard := listenedSec.Duration() - outside
 	if windowOverlap(resume, updatedAt, start, end)+absContinuousSlack < mustHeard {
 		return time.Time{}, 0, false
 	}
 
-	stretchSec = int64(math.Round(stretch.Seconds()))
+	stretchSec = models.Seconds(math.Round(stretch.Seconds()))
 	if stretchSec > listenedSec {
 		stretchSec = listenedSec
 	}

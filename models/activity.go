@@ -32,8 +32,8 @@ type ActivityFeedItem struct {
 	DistanceUnit        string     `json:"distance_unit"`
 	WeightUnit          string     `json:"weight_unit"`
 	Distance            float64    `json:"distance"`
-	DurationSeconds     int64      `json:"duration_seconds"`
-	MovingSeconds       int64      `json:"moving_seconds"` // summed moving time (excludes pauses); usually Strava-only
+	DurationSeconds     Seconds    `json:"duration_seconds"`
+	MovingSeconds       Seconds    `json:"moving_seconds"` // summed moving time (excludes pauses); usually Strava-only
 	Repetitions         float64    `json:"repetitions"`
 	TopWeight           float64    `json:"top_weight"`
 	SetCount            int        `json:"set_count"`
@@ -95,8 +95,8 @@ type SessionFeedItem struct {
 	Distance         float64    `json:"distance"`
 	DistanceUnit     string     `json:"distance_unit"`
 	WeightUnit       string     `json:"weight_unit"`
-	DurationSeconds  int64      `json:"duration_seconds"`
-	MovingSeconds    int64      `json:"moving_seconds"`
+	DurationSeconds  Seconds    `json:"duration_seconds"`
+	MovingSeconds    Seconds    `json:"moving_seconds"`
 	Repetitions      float64    `json:"repetitions"`
 	TopWeight        float64    `json:"top_weight"`
 	SetCount         int        `json:"set_count"`

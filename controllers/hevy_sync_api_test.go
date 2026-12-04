@@ -26,7 +26,8 @@ func withHevy(t *testing.T) {
 }
 
 func hevyWorkout(id string, start time.Time, title string) models.HevyWorkout {
-	weight, reps, duration := 60.0, 8.0, 600.0
+	weight, reps := 60.0, 8.0
+	duration := models.FloatSeconds(600)
 	return models.HevyWorkout{
 		ID: id, Title: title, Description: "Leg day notes", StartTime: start, EndTime: start.Add(45 * time.Minute),
 		UpdatedAt: start, CreatedAt: start,

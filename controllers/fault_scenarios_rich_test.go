@@ -82,7 +82,7 @@ func connectPlex(t *testing.T, h *apiHarness, w faultWorld) string {
 	pmsURL := fakePlex(t, todayAt(10))
 	h.ok("POST", "/api/auth/media/plex/pin", w.memberToken, nil)
 	h.ok("POST", "/api/auth/media/plex/pin/77/check", w.memberToken, nil)
-	h.ok("PUT", "/api/auth/exercises/"+w.sessionID, w.memberToken, models.ExerciseUpdateRequest{Note: "m", IsOn: true, Duration: int64Ptr(2400), Time: todayAt(10).Format(time.RFC3339)})
+	h.ok("PUT", "/api/auth/exercises/"+w.sessionID, w.memberToken, models.ExerciseUpdateRequest{Note: "m", IsOn: true, Duration: models.SecondsPtr(2400), Time: todayAt(10).Format(time.RFC3339)})
 	return pmsURL
 }
 
@@ -211,7 +211,7 @@ func richFaultScenarios() []faultScenario {
 			withMedia(t)
 			stubSpotify(t, spotifyFakeHandler(todayAt(10)))
 			h.ok("POST", "/api/auth/media/spotify/callback", w.memberToken, models.SpotifyCallbackRequest{Code: "code"})
-			h.ok("PUT", "/api/auth/exercises/"+w.sessionID, w.memberToken, models.ExerciseUpdateRequest{Note: "m", IsOn: true, Duration: int64Ptr(2400), Time: todayAt(10).Format(time.RFC3339)})
+			h.ok("PUT", "/api/auth/exercises/"+w.sessionID, w.memberToken, models.ExerciseUpdateRequest{Note: "m", IsOn: true, Duration: models.SecondsPtr(2400), Time: todayAt(10).Format(time.RFC3339)})
 			return faultRequest{"POST", "/api/auth/exercises/" + w.sessionID + "/media-sync", w.memberToken, nil, nil}
 		}),
 		scenario("hevy disconnect", http.StatusOK, func(t *testing.T, h *apiHarness, w faultWorld) faultRequest {

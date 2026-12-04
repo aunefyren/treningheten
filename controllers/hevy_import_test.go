@@ -97,7 +97,8 @@ func TestHevyImportStairMachines(t *testing.T) {
 	newControllerTestDB(t)
 	database.SeedActions()
 
-	duration, floors, steps := 900.0, 42.0, 1800.0
+	floors, steps := 42.0, 1800.0
+	duration := models.FloatSeconds(900)
 	templates := map[string]models.HevyExerciseTemplate{
 		"4377A52B": {ID: "4377A52B", Title: "Stair Machine (Floors)", Type: "floors_duration", PrimaryMuscleGroup: "cardio"},
 		"4377A52C": {ID: "4377A52C", Title: "Stair Machine (Steps)", Type: "steps_duration", PrimaryMuscleGroup: "cardio"},
@@ -127,7 +128,7 @@ func TestHevyImportStairMachines(t *testing.T) {
 			t.Fatalf("activity %d has %d sets, want 1", i, len(sets))
 		}
 		set := sets[0]
-		if set.Time == nil || *set.Time != int64(duration) {
+		if set.Time == nil || *set.Time != duration.ToSeconds() {
 			t.Errorf("activity %d time = %v, want %v", i, set.Time, duration)
 		}
 		if !equalFloatPtr(set.Floors, tc.wantFloors) || !equalFloatPtr(set.Steps, tc.wantSteps) {
@@ -148,7 +149,7 @@ func TestHevyImportMatchesCustomExerciseByName(t *testing.T) {
 		t.Fatalf("curated Padel action not seeded: %v", err)
 	}
 
-	duration := 3600.0
+	duration := models.FloatSeconds(3600)
 	templates := map[string]models.HevyExerciseTemplate{
 		"tmpl-padel":  {ID: "tmpl-padel", Title: "padel", Type: "duration", IsCustom: true},
 		"tmpl-custom": {ID: "tmpl-custom", Title: "My Secret Move", Type: "duration", IsCustom: true},

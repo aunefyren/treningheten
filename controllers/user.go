@@ -1364,7 +1364,7 @@ func APIGetUserStatistics(context *gin.Context) {
 				logger.Log.Tracef("exercise operation with no object processing")
 
 				actionDistance := 0.0
-				actionTime := int64(0)
+				actionTime := models.Seconds(0)
 				actionRepetitions := 0.0
 				actionWeight := 0.0
 
@@ -1501,7 +1501,7 @@ func publishWindow(window models.UserStatisticsCompilation) *models.UserStatisti
 
 	operations := float64(window.Sums.Operations)
 	distance := window.Sums.Distance / operations
-	seconds := int64(float64(window.Sums.Time) / operations)
+	seconds := models.Seconds(float64(window.Sums.Time) / operations)
 	weight := window.Sums.Weight / operations
 
 	window.Averages.Distance = &distance

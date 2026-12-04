@@ -11,12 +11,12 @@ func strPtrLocal(s string) *string { return &s }
 func i64Ptr(v int64) *int64        { return &v }
 
 // mediaPlay is a small builder for a playback row in these tests.
-func mediaPlay(mediaType, title, artist string, length int64) models.MediaPlaybackObject {
+func mediaPlay(mediaType, title, artist string, length models.Seconds) models.MediaPlaybackObject {
 	return models.MediaPlaybackObject{
 		MediaType:   mediaType,
 		Title:       title,
 		Artist:      strPtrLocal(artist),
-		TrackLength: i64Ptr(length),
+		TrackLength: models.SecondsPtr(length),
 		StartedAt:   time.Now(),
 	}
 }

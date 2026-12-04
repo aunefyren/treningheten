@@ -128,7 +128,7 @@ func roundHalf(v float64) float64 {
 type StreamSummary struct {
 	Available       []string `json:"available,omitempty" jsonschema:"sensor channels present in this workout"`
 	HasGPS          bool     `json:"has_gps"`
-	DurationSeconds int64    `json:"duration_seconds,omitempty"`
+	DurationSeconds Seconds  `json:"duration_seconds,omitempty"`
 
 	Heartrate   *StreamStat          `json:"heartrate_bpm,omitempty" jsonschema:"heart rate, beats per minute"`
 	Cadence     *StreamStat          `json:"cadence_rpm,omitempty" jsonschema:"cadence in cadence_unit: steps per minute (both legs) for runs, walks and hikes; revolutions per minute otherwise. The field name is kept for compatibility"`
@@ -172,7 +172,7 @@ type StreamSplitHalves struct {
 
 // StreamHalf is the aggregate for one half of a split-halves comparison.
 type StreamHalf struct {
-	ElapsedSeconds  int64   `json:"elapsed_seconds"`
+	ElapsedSeconds  Seconds `json:"elapsed_seconds"`
 	DistanceKm      float64 `json:"distance_km,omitempty"`
 	AvgHeartrateBpm *int    `json:"avg_heartrate_bpm,omitempty"`
 	AvgPaceMinKm    float64 `json:"avg_pace_min_km,omitempty"`
@@ -181,16 +181,16 @@ type StreamHalf struct {
 // StreamBreak is one detected pause: when it started and ended (seconds from workout start)
 // and how long it lasted.
 type StreamBreak struct {
-	FromSeconds     int `json:"from_seconds"`
-	ToSeconds       int `json:"to_seconds"`
-	DurationSeconds int `json:"duration_seconds"`
+	FromSeconds     int     `json:"from_seconds"`
+	ToSeconds       int     `json:"to_seconds"`
+	DurationSeconds Seconds `json:"duration_seconds"`
 }
 
 // StreamBreaks summarizes the pauses in an activity: how many, their combined duration, and
 // the individual breaks in order.
 type StreamBreaks struct {
 	Count                int           `json:"count"`
-	TotalDurationSeconds int           `json:"total_duration_seconds"`
+	TotalDurationSeconds Seconds       `json:"total_duration_seconds"`
 	Breaks               []StreamBreak `json:"breaks,omitempty"`
 }
 
@@ -200,7 +200,7 @@ type StreamHRGradientBucket struct {
 	Label           string   `json:"label" jsonschema:"human-readable gradient band, e.g. 'steep descent', 'flat', 'steep climb'"`
 	MinGradePct     *float64 `json:"min_grade_pct,omitempty" jsonschema:"lower bound of the band in percent grade; null for the open-ended first (descent) band"`
 	MaxGradePct     *float64 `json:"max_grade_pct,omitempty" jsonschema:"upper bound of the band in percent grade; null for the open-ended last (climb) band"`
-	Seconds         int64    `json:"seconds"`
+	Seconds         Seconds  `json:"seconds"`
 	AvgHeartrateBpm *int     `json:"avg_heartrate_bpm,omitempty"`
 	AvgPaceMinKm    float64  `json:"avg_pace_min_km,omitempty"`
 }
@@ -259,7 +259,7 @@ type StreamSegment struct {
 	Index           int     `json:"index" jsonschema:"1-based split number"`
 	DistanceUnit    string  `json:"distance_unit"`
 	Distance        float64 `json:"distance" jsonschema:"length of this split in distance_unit (the last split may be a partial unit)"`
-	ElapsedSeconds  int64   `json:"elapsed_seconds"`
+	ElapsedSeconds  Seconds `json:"elapsed_seconds"`
 	AvgSpeedKmh     float64 `json:"avg_speed_kmh,omitempty"`
 	AvgPaceMinKm    float64 `json:"avg_pace_min_km,omitempty" jsonschema:"average pace in minutes per kilometre over this split"`
 	AvgHeartrateBpm *int    `json:"avg_heartrate_bpm,omitempty"`
@@ -297,6 +297,6 @@ type StreamHRZone struct {
 	Name    string  `json:"name"`
 	MinBpm  int     `json:"min_bpm"`
 	MaxBpm  int     `json:"max_bpm" jsonschema:"upper bound of the zone; 0 means open-ended (the top zone)"`
-	Seconds int64   `json:"seconds"`
+	Seconds Seconds `json:"seconds"`
 	Percent float64 `json:"percent" jsonschema:"share of heart-rate time spent in this zone, 0-100"`
 }

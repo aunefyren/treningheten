@@ -12,7 +12,7 @@ import (
 // makeBareSession inserts a session with no operations at all — what the front page's "+"
 // button and the week calendar create. The feed used to be rooted in Operation, so these were
 // invisible; they are the reason the feed is session-rooted.
-func makeBareSession(t *testing.T, dayID uuid.UUID, at time.Time, duration *int64) models.Exercise {
+func makeBareSession(t *testing.T, dayID uuid.UUID, at time.Time, duration *models.Seconds) models.Exercise {
 	t.Helper()
 	session := models.Exercise{ExerciseDayID: dayID, Enabled: true, IsOn: true, Time: &at, Duration: duration}
 	session.ID = uuid.New()

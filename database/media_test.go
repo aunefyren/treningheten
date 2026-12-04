@@ -340,8 +340,8 @@ func TestCapListenedTimeToPlaySpan(t *testing.T) {
 	exerciseID := seedExerciseWithID(t, dayID)
 
 	base := time.Date(2026, 9, 29, 16, 41, 29, 0, time.UTC)
-	int64Ptr := func(v int64) *int64 { return &v }
-	row := func(provider string, startOffset, endOffset time.Duration, length *int64) models.MediaPlayback {
+	int64Ptr := func(v models.Seconds) *models.Seconds { return &v }
+	row := func(provider string, startOffset, endOffset time.Duration, length *models.Seconds) models.MediaPlayback {
 		pb := makeMediaPlayback(exerciseID, provider, "Episode", base.Add(startOffset))
 		pb.MediaType = models.MediaTypePodcast
 		if endOffset >= 0 {
@@ -355,7 +355,7 @@ func TestCapListenedTimeToPlaySpan(t *testing.T) {
 	cases := []struct {
 		name string
 		row  models.MediaPlayback
-		want *int64
+		want *models.Seconds
 	}{
 		{"started before the run", row(models.MediaProviderAudiobookshelf, 0, 21*time.Minute+16*time.Second, int64Ptr(2392)), int64Ptr(1276)},
 		{"ran to the end of the run", row(models.MediaProviderAudiobookshelf, 21*time.Minute+17*time.Second, 58*time.Minute+55*time.Second, int64Ptr(2966)), int64Ptr(2258)},

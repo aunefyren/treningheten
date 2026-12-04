@@ -42,7 +42,7 @@ func seedOperationSetWithDistance(t *testing.T, operationID uuid.UUID, distance 
 // padel session: hours of use and no distance.
 func seedOperationSetWithTime(t *testing.T, operationID uuid.UUID, seconds int64) {
 	t.Helper()
-	s := seconds
+	s := models.Seconds(seconds)
 	seedOperationSet(t, models.OperationSet{Enabled: true, OperationID: operationID, Time: &s})
 }
 

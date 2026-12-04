@@ -258,13 +258,13 @@ type UserStatisticsCompilation struct {
 // owner, so they are gone rather than gated. See docs/security.md, S14.
 type UserStatisticsTopCompilation struct {
 	Distance float64 `json:"distance"`
-	Time     int64   `json:"time"`
+	Time     Seconds `json:"time"`
 	Weight   float64 `json:"weight"`
 }
 
 type UserStatisticsSumCompilation struct {
 	Distance   float64 `json:"distance"`
-	Time       int64   `json:"time"`
+	Time       Seconds `json:"time"`
 	Weight     float64 `json:"weight"`
 	Operations int64   `json:"operations"`
 }
@@ -276,6 +276,6 @@ type UserStatisticsSumCompilation struct {
 // individual. Null means "not enough data", never zero.
 type UserStatisticsAverageCompilation struct {
 	Distance *float64 `json:"distance"`
-	Time     *int64   `json:"time"`
+	Time     *Seconds `json:"time"`
 	Weight   *float64 `json:"weight"`
 }

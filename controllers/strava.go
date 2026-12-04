@@ -887,7 +887,7 @@ func StravaSyncOperationForActivity(activity models.StravaGetActivitiesRequestRe
 	}
 
 	stravaID := strconv.Itoa(int(activity.ID))
-	durationTime := int64(activity.ElapsedTime)
+	durationTime := activity.ElapsedTime
 	operation.Duration = &durationTime
 	operation.Note = &activity.Name
 
@@ -947,9 +947,9 @@ func StravaSyncOperationForActivity(activity models.StravaGetActivitiesRequestRe
 
 	operationSet.StravaID = &stravaID
 	operationSet.OperationID = operation.ID
-	movingTime := int64(activity.MovingTime)
+	movingTime := activity.MovingTime
 	operationSet.MovingTime = &movingTime
-	totalTime := int64(activity.ElapsedTime)
+	totalTime := activity.ElapsedTime
 	operationSet.Time = &totalTime
 
 	now := time.Now()
@@ -1022,7 +1022,7 @@ func SyncStravaOperationsToExerciseSession(exerciseID uuid.UUID, userID uuid.UUI
 		return errors.New("Failed to convert exercise to exercise object.")
 	}
 
-	var newDuration int64 = 0
+	var newDuration models.Seconds = 0
 	for _, operation := range exerciseObject.Operations {
 		if operation.Duration != nil {
 			newDuration += *operation.Duration

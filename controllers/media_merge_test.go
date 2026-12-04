@@ -241,7 +241,7 @@ func TestScrobbleSpan(t *testing.T) {
 	finished := time.Date(2026, 10, 2, 14, 32, 13, 0, time.UTC)
 	cases := []struct {
 		name      string
-		lengthSec int64
+		lengthSec models.Seconds
 		wantStart time.Time
 		wantEnd   time.Time
 	}{
@@ -267,7 +267,7 @@ func TestContinuesListen(t *testing.T) {
 		startedAt: base, coverageEnd: base.Add(10 * time.Minute), trackLengthSec: 600,
 		trackLengthIsListened: true, hasPosition: true, positionStart: 0, positionEnd: 600,
 	}
-	resumeAfter := func(pause time.Duration, position float64) mediaPlayEvent {
+	resumeAfter := func(pause time.Duration, position models.FloatSeconds) mediaPlayEvent {
 		next := previous
 		next.startedAt = previous.coverageEnd.Add(pause)
 		next.coverageEnd = next.startedAt.Add(10 * time.Minute)

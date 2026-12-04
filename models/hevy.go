@@ -111,14 +111,14 @@ type HevyWorkoutExercise struct {
 // HevyWorkoutSet is one set within an exercise. All measurement fields are pointers
 // because Hevy omits/nulls those that don't apply to the exercise type.
 type HevyWorkoutSet struct {
-	Index           int      `json:"index"`
-	Type            string   `json:"type"`
-	WeightKg        *float64 `json:"weight_kg"`
-	Reps            *float64 `json:"reps"`
-	DistanceMeters  *float64 `json:"distance_meters"`
-	DurationSeconds *float64 `json:"duration_seconds"`
-	RPE             *float64 `json:"rpe"`
-	CustomMetric    *float64 `json:"custom_metric"` // floors or steps, per HevyStairMetric
+	Index           int           `json:"index"`
+	Type            string        `json:"type"`
+	WeightKg        *float64      `json:"weight_kg"`
+	Reps            *float64      `json:"reps"`
+	DistanceMeters  *float64      `json:"distance_meters"`
+	DurationSeconds *FloatSeconds `json:"duration_seconds"`
+	RPE             *float64      `json:"rpe"`
+	CustomMetric    *float64      `json:"custom_metric"` // floors or steps, per HevyStairMetric
 }
 
 // HevyWorkoutsResponse is one page of the GET /v1/workouts result.

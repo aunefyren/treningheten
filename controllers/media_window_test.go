@@ -14,7 +14,7 @@ import (
 // operation per entry in operationDurations (nil = no duration on that operation) and the
 // given set times under the first operation. Durations are a raw seconds count throughout,
 // per the repo convention.
-func seedSessionWithOperations(t *testing.T, userID uuid.UUID, sessionDuration *int64, operationDurations []*int64, setTimes []int64) models.Exercise {
+func seedSessionWithOperations(t *testing.T, userID uuid.UUID, sessionDuration *models.Seconds, operationDurations []*models.Seconds, setTimes []models.Seconds) models.Exercise {
 	t.Helper()
 
 	now := time.Now()
@@ -54,7 +54,7 @@ func seedSessionWithOperations(t *testing.T, userID uuid.UUID, sessionDuration *
 	return exercise
 }
 
-func secondsPtr(seconds int64) *int64 { return &seconds }
+func secondsPtr(seconds models.Seconds) *models.Seconds { return &seconds }
 
 // TestSessionFallbackSeconds covers the duration cascade used to size a soundtrack match
 // window when the session itself carries no Duration: operation durations first (Strava
@@ -66,7 +66,7 @@ func TestSessionFallbackSeconds(t *testing.T) {
 
 	t.Run("operation durations are summed", func(t *testing.T) {
 		exercise := seedSessionWithOperations(t, user.ID, nil,
-			[]*int64{secondsPtr(1800), secondsPtr(900)}, nil)
+			[]*models.Seconds{secondsPtr(1800), secondsPtr(900)}, nil)
 		if got := sessionFallbackSeconds(exercise); got != 2700 {
 			t.Errorf("got %d seconds, want 2700", got)
 		}
@@ -74,7 +74,7 @@ func TestSessionFallbackSeconds(t *testing.T) {
 
 	t.Run("operation durations win over set times", func(t *testing.T) {
 		exercise := seedSessionWithOperations(t, user.ID, nil,
-			[]*int64{secondsPtr(1800)}, []int64{60, 60})
+			[]*models.Seconds{secondsPtr(1800)}, []models.Seconds{60, 60})
 		if got := sessionFallbackSeconds(exercise); got != 1800 {
 			t.Errorf("got %d seconds, want the operation duration 1800", got)
 		}
@@ -82,14 +82,14 @@ func TestSessionFallbackSeconds(t *testing.T) {
 
 	t.Run("set times are the second fallback", func(t *testing.T) {
 		exercise := seedSessionWithOperations(t, user.ID, nil,
-			[]*int64{nil}, []int64{90, 120, 30})
+			[]*models.Seconds{nil}, []models.Seconds{90, 120, 30})
 		if got := sessionFallbackSeconds(exercise); got != 240 {
 			t.Errorf("got %d seconds, want the summed set times 240", got)
 		}
 	})
 
 	t.Run("nothing logged returns zero", func(t *testing.T) {
-		exercise := seedSessionWithOperations(t, user.ID, nil, []*int64{nil}, nil)
+		exercise := seedSessionWithOperations(t, user.ID, nil, []*models.Seconds{nil}, nil)
 		if got := sessionFallbackSeconds(exercise); got != 0 {
 			t.Errorf("got %d seconds, want 0", got)
 		}
@@ -113,7 +113,7 @@ func TestWindowSettledBy(t *testing.T) {
 	user := createTestUser(t, "settle@example.com", "Settle")
 
 	start := time.Date(2026, 8, 3, 10, 0, 0, 0, time.UTC)
-	oneHour := int64(3600)
+	oneHour := models.Seconds(3600)
 
 	day := models.ExerciseDay{Date: start, Enabled: true, UserID: &user.ID}
 	day.ID = uuid.New()

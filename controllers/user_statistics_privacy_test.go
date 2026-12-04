@@ -225,7 +225,7 @@ func TestPublishWindow(t *testing.T) {
 			window := models.UserStatisticsCompilation{}
 			window.Sums.Operations = testCase.operations
 			window.Sums.Distance = 10 * float64(testCase.operations)
-			window.Sums.Time = 60 * testCase.operations
+			window.Sums.Time = models.Seconds(60 * testCase.operations)
 			window.Sums.Weight = 5 * float64(testCase.operations)
 
 			published := publishWindow(window)

@@ -229,10 +229,9 @@ safe.
   operations' notes joined with `" + "`. This is what lets a single exercise session
   hold several Strava activities (see [combine/divide](#user-facing-management)).
 
-> **Unit caveat:** `ElapsedTime`/`MovingTime` are Strava **seconds**, cast straight
-> into `time.Duration(…)` — i.e. the stored value is a seconds count, not real
-> nanoseconds. Always read these with `int64(*d)`, never `.Seconds()`. See
-> [data-conventions.md](data-conventions.md#durations-are-stored-as-seconds-not-nanoseconds).
+> **Units:** `ElapsedTime`/`MovingTime` are Strava **seconds**, decoded straight into
+> `models.Seconds` and stored as they are. See
+> [data-conventions.md](data-conventions.md#durations-carry-their-unit-in-their-type).
 
 ### Activity tags
 

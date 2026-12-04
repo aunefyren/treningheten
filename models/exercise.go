@@ -72,10 +72,10 @@ type ExerciseDayUpdateRequest struct {
 
 type Exercise struct {
 	GormModel
-	Note     string `json:"note"`
-	Duration *int64 `json:"duration"`
-	Enabled  bool   `json:"enabled" gorm:"not null; default: true"`
-	IsOn     bool   `json:"is_on" gorm:"not null; default: true"`
+	Note     string   `json:"note"`
+	Duration *Seconds `json:"duration"`
+	Enabled  bool     `json:"enabled" gorm:"not null; default: true"`
+	IsOn     bool     `json:"is_on" gorm:"not null; default: true"`
 	// CountsTowardGoal decides whether this session tallies toward the weekly goal,
 	// season streak and personal streak. Distinct from IsOn (a reversible builder
 	// soft-delete): a session can be fully "on" and visible in the activity feed yet
@@ -109,10 +109,10 @@ type Exercise struct {
 }
 
 type ExerciseUpdateRequest struct {
-	Note     string `json:"note" sanitize:"trim"`
-	IsOn     bool   `json:"is_on"`
-	Duration *int64 `json:"duration"`
-	Time     string `json:"time" sanitize:"trim"`
+	Note     string   `json:"note" sanitize:"trim"`
+	IsOn     bool     `json:"is_on"`
+	Duration *Seconds `json:"duration"`
+	Time     string   `json:"time" sanitize:"trim"`
 	// CountsTowardGoal is a pointer so an omitted field leaves the stored value
 	// untouched — existing update callers that don't send it must not zero it.
 	CountsTowardGoal *bool `json:"counts_toward_goal"`
@@ -124,13 +124,13 @@ type ExerciseCreationRequest struct {
 	ExerciseDayID uuid.UUID `json:"exercise_day_id"`
 	Note          string    `json:"note" sanitize:"trim"`
 	IsOn          bool      `json:"is_on"`
-	Duration      *int64    `json:"duration"`
+	Duration      *Seconds  `json:"duration"`
 }
 
 type ExerciseObject struct {
 	GormModel
 	Note             string            `json:"note"`
-	Duration         *int64            `json:"duration"`
+	Duration         *Seconds          `json:"duration"`
 	Enabled          bool              `json:"enabled"`
 	IsOn             bool              `json:"is_on"`
 	CountsTowardGoal bool              `json:"counts_toward_goal"`

@@ -123,7 +123,7 @@ Strava and media features read.
   sessions with activities, and imports (Strava/Hevy) last.
   `ExerciseDaySummary` is the slim list view.
 - **Exercise** (`models/exercise.go`) — **one session** within a day (several per day
-  allowed). `Duration` is `*time.Duration` holding **seconds**.
+  allowed). `Duration` is `*models.Seconds` (whole seconds).
   `MediaRetrievedAt`/`MediaSettled` guard the soundtrack pull (see [media.md](media.md)).
   The soundtrack and Strava streams attach here, at the session grain. A session carries
   **four independent booleans** — don't conflate them:

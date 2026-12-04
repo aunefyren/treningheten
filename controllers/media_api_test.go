@@ -43,7 +43,7 @@ func timedSession(t *testing.T, h *apiHarness, token string, start time.Time) st
 
 	sessionID := createTodaySession(t, h, token)
 	h.ok("PUT", "/api/auth/exercises/"+sessionID, token, models.ExerciseUpdateRequest{
-		Note: "with music", IsOn: true, Duration: int64Ptr(2400), Time: start.Format(time.RFC3339),
+		Note: "with music", IsOn: true, Duration: models.SecondsPtr(2400), Time: start.Format(time.RFC3339),
 	})
 	return sessionID
 }

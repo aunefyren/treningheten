@@ -148,7 +148,7 @@ func TestAssembleSingleActivityInclude(t *testing.T) {
 		Enabled:       true,
 		OperationID:   op.ID,
 		Distance:      f64p(2.4),
-		Time:          i64p(800),
+		Time:          models.SecondsPtr(800),
 		StravaID:      sp("999"),
 		StravaStreams: &models.StravaStreamsJSON{StravaActivityStreams: *streams},
 	}

@@ -362,11 +362,10 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 	startTime := workout.StartTime.UTC()
 	exercise.Time = &startTime
 
-	// Session note from the workout title; duration from start/end span (stored as a
-	// raw seconds count, per the duration convention).
+	// Session note from the workout title; duration from the start/end span.
 	exercise.Note = strings.TrimSpace(workout.Title)
 	if workout.EndTime.After(workout.StartTime) {
-		duration := int64(workout.EndTime.Sub(workout.StartTime).Seconds())
+		duration := models.SecondsFrom(workout.EndTime.Sub(workout.StartTime))
 		exercise.Duration = &duration
 	}
 
@@ -444,8 +443,7 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 				operationSet.Distance = &km
 			}
 			if set.DurationSeconds != nil {
-				// Stored as a raw seconds count, per the duration convention.
-				duration := int64(*set.DurationSeconds)
+				duration := set.DurationSeconds.ToSeconds()
 				operationSet.Time = &duration
 			}
 			switch stairMetric {

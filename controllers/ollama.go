@@ -278,7 +278,7 @@ func buildLatestWorkout(exerciseDayObjects []models.ExerciseDayObject, pointInTi
 	seen := make(map[string]bool)
 	names := make([]string, 0, len(activities))
 	totalDistanceKm := 0.0
-	var totalSeconds int64
+	var totalSeconds models.Seconds
 	for _, a := range activities {
 		if a.Action != "" && !seen[a.Action] {
 			seen[a.Action] = true

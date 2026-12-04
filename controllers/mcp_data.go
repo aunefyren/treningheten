@@ -354,10 +354,9 @@ func mapSets(sets []models.OperationSetObject, weightUnit string, distanceUnit s
 	return result
 }
 
-// copySecondsPtr returns a copy of a nullable seconds value. The duration-ish fields
-// (Operation.Duration, OperationSet.Time/MovingTime) store a raw seconds count in an
-// int64, and the MCP *Seconds fields are seconds too, so this is a straight copy.
-func copySecondsPtr(v *int64) *int64 {
+// copySecondsPtr returns a copy of a nullable seconds value, so the MCP output never
+// aliases a model field.
+func copySecondsPtr(v *models.Seconds) *models.Seconds {
 	if v == nil {
 		return nil
 	}

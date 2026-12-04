@@ -43,7 +43,7 @@ func TestStatisticsQueries(t *testing.T) {
 	press := makeAction(t, "Press (stats)", "lifting")
 
 	monday := time.Date(2026, 10, 19, 0, 0, 0, 0, time.Local)
-	statsWorkout(t, user.ID, monday, &run.ID, "moving", models.OperationSet{Distance: f64(5), Time: i64(1500)}, models.OperationSet{Distance: f64(1), Time: i64(300)})
+	statsWorkout(t, user.ID, monday, &run.ID, "moving", models.OperationSet{Distance: f64(5), Time: models.SecondsPtr(1500)}, models.OperationSet{Distance: f64(1), Time: models.SecondsPtr(300)})
 	statsWorkout(t, user.ID, monday.AddDate(0, 0, 2), &press.ID, "lifting", models.OperationSet{Repetitions: f64(5), Weight: f64(60)}, models.OperationSet{Repetitions: f64(3), Weight: f64(70)}, models.OperationSet{})
 	statsWorkout(t, user.ID, monday.AddDate(0, 0, 3), nil, "")                                                    // a "+" workout without activities
 	statsWorkout(t, user.ID, monday.AddDate(0, 0, -10), &run.ID, "moving", models.OperationSet{Distance: f64(8)}) // outside the range below

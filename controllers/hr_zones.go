@@ -181,7 +181,7 @@ func computeHRZones(streams *models.StravaActivityStreams, times []int, anchor h
 	}
 
 	bounds := hrZoneBpmBounds(anchor)
-	seconds := make([]int64, len(bounds)+1)
+	seconds := make([]models.Seconds, len(bounds)+1)
 	var total int64
 	for i, v := range hr {
 		if v <= 0 {
@@ -196,7 +196,7 @@ func computeHRZones(streams *models.StravaActivityStreams, times []int, anchor h
 				dt = 0
 			}
 		}
-		seconds[hrZoneIndex(v, bounds)] += dt
+		seconds[hrZoneIndex(v, bounds)] += models.Seconds(dt)
 		total += dt
 	}
 	if total == 0 {
