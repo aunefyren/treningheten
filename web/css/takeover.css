@@ -1,0 +1,269 @@
+/* ============================================================================
+   Takeover — the shared full-screen shell (docs/takeover.md, styleguide → Takeover).
+   ----------------------------------------------------------------------------
+   The pages that take over the app — verify, the debt wheel, onboarding and the year in
+   review — share one frame: no navbar or footer, full-bleed on a phone, a phone-shaped
+   card centred on the page canvas from 40em. web/js/takeover.js builds the markup.
+
+   Two modes:
+   - steps (default): a header with the app mark and the way out, the progress as a row of
+     check boxes (the logo's own device, ticked as you go), the step, and an action row
+     (Back / Skip / Continue) pinned to the bottom.
+   - story (.takeover--story): progress hairlines across the top, a ✕, and tap zones that
+     move the story; the slides carry their own buttons.
+
+   Colours come through the --tk-* custom properties so a theme only re-points them:
+   the default is the light system, Wrapped's night sky lives in wrapped.css
+   (.takeover--night). Loaded after the shared sheets.
+   ============================================================================ */
+
+.takeover-body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  font-family: var(--font-body);
+}
+/* The frame fills the screen; the provenance line would only sit below it. */
+.takeover-body .site-footer { display: none; }
+
+.takeover {
+  --tk-canvas: var(--lightblue);
+  --tk-frame-bg: var(--white);
+  --tk-frame-edge: var(--grey);
+  --tk-text: var(--darkblue);
+  --tk-dim: var(--mediumblue);
+  --tk-track: var(--grey);
+  --tk-done: var(--mediumblue);
+  --tk-current: var(--blue);
+  --tk-focus: var(--focus-ring);
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--tk-canvas);
+  color: var(--tk-text);
+}
+
+/* ── The frame ───────────────────────────────────────────────────────────── */
+.takeover-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--tk-frame-bg);
+}
+
+@media (min-width: 40em) {
+  .takeover-frame {
+    width: 30rem;
+    height: min(calc(100dvh - 3rem), 52rem);
+    border: 1px solid var(--tk-frame-edge);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+  }
+}
+
+/* ── Header: the app mark, and the way out ───────────────────────────────── */
+.takeover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) 0 var(--space-5);
+  min-height: 3rem;
+}
+.takeover-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  color: var(--tk-text);
+}
+.takeover-brand img { width: 1.5rem; height: 1.5rem; }
+
+.takeover-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--tk-dim);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.takeover-exit img { width: 1.1rem; height: 1.1rem; opacity: 0.8; }
+.takeover-exit:hover { text-decoration: underline; }
+.takeover-exit:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--tk-focus); }
+
+/* ── Progress: one check box per step ────────────────────────────────────
+   The logo is a stack of ticked boxes; the steps are boxes you tick on the way in.
+   Done = filled with a tick, current = an accent outline, still to come = a hairline. */
+.takeover-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5) 0;
+}
+.takeover-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  box-sizing: border-box;
+  border: 2px solid var(--tk-track);
+  border-radius: var(--radius-xs);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.takeover-check img { width: 0.9rem; height: 0.9rem; filter: invert(1); opacity: 0; }
+.takeover-check.is-done { background: var(--tk-done); border-color: var(--tk-done); }
+.takeover-check.is-done img { opacity: 1; }
+.takeover-check.is-current { border-color: var(--tk-current); }
+.takeover-progress-label {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--tk-dim);
+}
+
+/* ── Steps ───────────────────────────────────────────────────────────────── */
+.takeover-steps {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.takeover-step {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  overflow-y: auto;
+}
+.takeover-step--top { justify-content: flex-start; }
+
+/* The step's own words: a plain heading in the body font, left-aligned. */
+.takeover-title {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--tk-text);
+}
+.takeover-text {
+  margin: 0;
+  max-width: 34em;
+  color: var(--tk-text);
+}
+.takeover-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--tk-dim);
+}
+/* Forms in a step are left-aligned and full width (the base form rule centres). Use the
+   shared .field / .field-label for each control. */
+.takeover-step form { align-items: stretch; gap: var(--space-2); margin: 0; }
+.takeover-step .field { width: 100%; margin: 0; }
+.takeover-step .field-label { text-align: left; margin: 0; }
+.takeover-note a, .takeover-text a { color: inherit; }
+
+/* A step answers Continue/Back by sliding in from the side it came from. */
+.takeover-step.is-current { animation: tk-step-in 0.3s ease-out; }
+.takeover-step.is-current.is-back { animation-name: tk-step-back; }
+@keyframes tk-step-in { from { opacity: 0; transform: translateX(0.75rem); } }
+@keyframes tk-step-back { from { opacity: 0; transform: translateX(-0.75rem); } }
+
+/* ── Actions: pinned to the bottom of the frame ──────────────────────────── */
+.takeover-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5) var(--space-5);
+}
+.takeover-actions .takeover-next { margin-left: auto; }
+
+/* Messages sit at the top of the frame, over the step. */
+.takeover-response { position: absolute; top: 3.25rem; left: 0; right: 0; z-index: 5; }
+.takeover-response .alert { margin: var(--space-2) var(--space-4); }
+
+/* Fireworks over the frame (they ignore pointer events). */
+.takeover .pyro { margin-top: 0; z-index: 3; }
+.takeover .pyro.is-on { display: block; }
+
+/* ── Story mode ──────────────────────────────────────────────────────────── */
+.takeover--story .takeover-head {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 4;
+  padding: 0.4rem;
+}
+.takeover--story .takeover-brand { display: none; }
+.takeover--story .takeover-exit { width: 2.75rem; justify-content: center; padding: 0; border-radius: var(--radius-circle); }
+
+.takeover--story .takeover-progress {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  right: 3.5rem;
+  z-index: 3;
+  gap: var(--space-1);
+  padding: 0;
+}
+.takeover-segment {
+  flex: 1 1 0;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--tk-track);
+  transition: background-color 0.2s;
+}
+.takeover-segment.is-done { background: var(--tk-done); opacity: 0.55; }
+.takeover-segment.is-current { background: var(--tk-current); }
+
+.takeover--story .takeover-frame {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.takeover--story .takeover-steps {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.takeover--story .takeover-steps a,
+.takeover--story .takeover-steps button { pointer-events: auto; }
+.takeover--story .takeover-step { padding: 4.5rem var(--space-6) var(--space-7); }
+
+/* Tap zones: the left third goes back, the right two thirds forward. Real buttons, so they
+   work from the keyboard too; the slide content lies above them and lets taps through. */
+.takeover-tap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.takeover-tap--back { left: 0; width: 33%; cursor: w-resize; }
+.takeover-tap--next { right: 0; width: 67%; cursor: e-resize; }
+.takeover-tap:focus-visible { outline: 0; box-shadow: inset 0 0 0 0.2rem var(--tk-current); }
+
+@media (prefers-reduced-motion: reduce) {
+  .takeover-step.is-current { animation: none; }
+  .takeover-check, .takeover-segment { transition: none; }
+  .takeover .pyro.is-on { display: none; }
+}

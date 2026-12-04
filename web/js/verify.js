@@ -1,59 +1,32 @@
 function load_page(result) {
 
-    if(result !== false) {
-        var login_data = JSON.parse(result);
-
-        if(login_data.error && !login_data.error.toLowerCase().includes("you must verify your account")) {
-            frontPageRedirect();
-            return;
-        }
-
+    // Only an account waiting for verification belongs here (docs/takeover.md).
+    if(result === false) {
+        logInPageRedirect();
+        return;
+    }
+    var login_data = JSON.parse(result);
+    if(login_data.pending_flow !== "verify") {
+        frontPageRedirect();
+        return;
     }
 
-    var html = `
-                <div class="" id="front-page">
-
-                    <div class="module auth-panel">
-
-                        <div class="title">
-                            {{.appName}}
-                        </div>
-
-                        <div class="text-body u-text-center">
-                            You must verify your account by giving us the access code we e-mailed you.
-                        </div>
-
-                        <div class="action-block">
-                            <form action="" data-action="verifyAccount">
-                                <input type="text" name="email_code" id="email_code" placeholder="Code" autocomplete="one-time-code" required />
-                                <button class="btn btn--primary btn--block" id="verify-button" type="submit">Verify</button>
-                            </form>
-                        </div>
-
-                    </div>
-
-                    <div class="module auth-alt">
-                        <a class="u-fs-sm u-pointer" data-action="newCode">Send me a new code!</a>
-                    </div>
-
-                </div>
-
-    `;
-
-    document.getElementById('content').innerHTML = html;
-    document.getElementById('card-header').innerHTML = 'Robot or human?';
+    takeoverMessage(`
+        <h1 class="takeover-title">Check your e-mail</h1>
+        <p class="takeover-text">We sent you a code to confirm this is your e-mail address. Enter it here to finish setting up your account.</p>
+        <form action="" data-action="verifyAccount">
+            <div class="field">
+                <label class="field-label" for="email_code">Code</label>
+                <input type="text" name="email_code" id="email_code" autocomplete="one-time-code" required />
+            </div>
+            <button class="btn btn--primary btn--block" id="verify-button" type="submit">Verify</button>
+        </form>
+        <p class="takeover-note">No e-mail? Check your spam folder, or <a class="u-pointer" data-action="newCode" href="#">send a new code</a>.</p>
+    `);
 
     clearResponse();
     showLoggedInMenu();
-    document.getElementById('navbar').style.display = 'none';
-
-    if(result !== false) {
-        showLoggedInMenu();
-    } else {
-        showLoggedOutMenu();
-        document.getElementById('front-page-text').innerHTML = 'Log in to use the platform.';
-        document.getElementById('log-in-button').style.display = 'inline-block';
-    }
+    document.getElementById("email_code").focus();
 }
 
 function verifyAccount(){
@@ -136,13 +109,6 @@ function newCode(){
     
 }
 
-function frontPageRedirect() {
-
-    window.location = '/'
-
-}
-
-
 // Page bootstrap (formerly an inline <script> in web/html/verify.html).
 var jwt;
 var fireworks_int = 0;
@@ -151,7 +117,7 @@ var user_id = 0;
 // bindVerifyActions wires the page's delegated handlers once (strict CSP: no inline handlers).
 function bindVerifyActions() {
     on_action(document.body, {
-        newCode: function() { newCode(); }
+        newCode: function(element, event) { event.preventDefault(); newCode(); }
     });
     on_action(document.body, {
         verifyAccount: function(element, event) { event.preventDefault(); verifyAccount(); }

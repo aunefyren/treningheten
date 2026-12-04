@@ -206,6 +206,18 @@ before the fix, without a data migration. Tests: `database.TestCreateOAuthClient
 and `controllers.TestOAuthConfidentialClientRegistration` (including a deliberately
 mis-stored legacy row).
 
+## Pending flows lock the API, not just the page (#97)
+
+An unverified account, or a web session whose owner has a wheel to spin, gets 403 with
+`pending_flow` on every `/api/auth/*` and `/api/admin/*` route except the few that the
+flow's page needs (`middlewares.FlowAllowedRoutes`). The frontend redirect is only a
+convenience: the lock holds against a hand-made request too.
+
+The debt lock deliberately exempts personal access tokens and third-party OAuth clients. An
+unspun wheel is a social obligation, not a security state, and breaking a user's MCP client
+over it would be out of proportion. Verify keeps locking every token type. Details:
+[takeover.md](takeover.md).
+
 ## Same-origin only, no CORS
 
 The web UI is served from the same origin as the API, and MCP/OAuth clients are not

@@ -19,9 +19,10 @@ import (
 // Principal is the authenticated caller, derived from either an access-token JWT
 // or a Personal Access Token.
 type Principal struct {
-	UserID uuid.UUID
-	Scope  string
-	IsPAT  bool
+	UserID   uuid.UUID
+	Scope    string
+	IsPAT    bool
+	ClientID string // the OAuth client the access token was issued to; empty for PATs
 }
 
 // authenticate resolves an Authorization header value into a Principal. It
@@ -55,7 +56,7 @@ func authenticate(authHeader string) (Principal, error) {
 	if err != nil {
 		return Principal{}, err
 	}
-	return Principal{UserID: claims.UserID, Scope: claims.Scope, IsPAT: false}, nil
+	return Principal{UserID: claims.UserID, Scope: claims.Scope, IsPAT: false, ClientID: claims.ClientID}, nil
 }
 
 // Authenticate resolves a bearer credential into a Principal and verifies the
@@ -156,48 +157,64 @@ func Auth(admin bool) gin.HandlerFunc {
 			return
 		}
 
-		// Check if the user is enabled.
-		enabled, err := database.VerifyUserIsEnabled(userID)
-		if err != nil {
-			logger.Log.Info("failed to check account. error: " + err.Error())
+		// One read for the account checks: enabled, then verified.
+		user, err := database.GetUserByIDIncludingDisabled(userID)
+		if err != nil || user == nil {
+			if err != nil {
+				logger.Log.Info("failed to check account. error: " + err.Error())
+			}
 			context.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check account"})
 			context.Abort()
 			return
-		} else if !enabled {
+		} else if !user.Enabled {
 			context.JSON(http.StatusForbidden, gin.H{"error": "account disabled"})
 			context.Abort()
 			return
 		}
 
 		// If SMTP is enabled, verify the account is email-verified.
-		if files.ConfigFile.SMTPEnabled {
-			verified, err := database.VerifyUserIsVerified(userID)
+		if files.ConfigFile.SMTPEnabled && !user.Verified {
+			// Ensure a verification code exists so the user can complete verification.
+			hasVerificationCode, err := database.VerifyUserHasVerificationCode(userID)
 			if err != nil {
-				logger.Log.Info("failed to check verification. error: " + err.Error())
-				context.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check verification"})
-				context.Abort()
+				bearerChallenge(context, http.StatusUnauthorized, "invalid_token", "failed to validate token")
 				return
-			} else if !verified {
-				// Ensure a verification code exists so the user can complete verification.
-				hasVerificationCode, err := database.VerifyUserHasVerificationCode(userID)
-				if err != nil {
+			}
+			if !hasVerificationCode {
+				if _, err := database.GenerateRandomVerificationCodeForUser(userID); err != nil {
 					bearerChallenge(context, http.StatusUnauthorized, "invalid_token", "failed to validate token")
 					return
 				}
-				if !hasVerificationCode {
-					if _, err := database.GenerateRandomVerificationCodeForUser(userID); err != nil {
-						bearerChallenge(context, http.StatusUnauthorized, "invalid_token", "failed to validate token")
-						return
-					}
-				}
-				context.JSON(http.StatusForbidden, gin.H{"error": "you must verify your account"})
+			}
+			pendingFlowResponse(context, FlowVerify)
+			return
+		}
+
+		// Takeover flows (docs/takeover.md): while one is pending, a web session may only
+		// call the routes that flow's page needs.
+		if takeoverApplies(principal) {
+			flow, err := pendingTakeover(userID)
+			if err != nil {
+				logger.Log.Info("failed to check pending flows. error: " + err.Error())
+				context.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check account"})
 				context.Abort()
+				return
+			}
+			if flow != "" && !flowAllows(flow, context.FullPath()) {
+				pendingFlowResponse(context, flow)
 				return
 			}
 		}
 
 		context.Next()
 	}
+}
+
+// pendingFlowResponse answers 403 for a request blocked by a pending flow. The frontend
+// routes on pending_flow; the error text stays human-readable (and, for verify, stable).
+func pendingFlowResponse(context *gin.Context, flow string) {
+	context.JSON(http.StatusForbidden, gin.H{"error": pendingFlowErrors[flow], "pending_flow": flow})
+	context.Abort()
 }
 
 // AuthImageReadOnly authenticates read-only image requests that may originate from an

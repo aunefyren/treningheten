@@ -15,7 +15,9 @@
         <link rel="stylesheet" type="text/css" href="/css/components.css">
         <link rel="stylesheet" type="text/css" href="/css/instrument.css">
         <link rel="stylesheet" type="text/css" href="/css/utilities.css">
+        <link rel="stylesheet" type="text/css" href="/css/takeover.css">
         <link rel="manifest" href="/manifest.json" />
+        <script src="/js/takeover.js" type="text/javascript"></script>
         <script src="/js/verify.js" type="text/javascript"></script>
         <script src="/js/functions.js" type="text/javascript"></script>
 
@@ -58,10 +60,11 @@
         <meta name="apple-mobile-web-app-capable" content="yes" /> <meta name="mobile-web-app-capable" content="yes" />
 
     </head>
-    <body>
+    <body class="takeover-body">
 
-        <!-- navbar -->
-        <div id="nav">
+        <!-- A takeover page (docs/takeover.md): the navbar stays in the page, since the shared
+             login and menu code expects it, but is not shown. -->
+        <div id="nav" hidden>
             <nav class="navbar" id="navbar">
                 <div class="nav-brand">
                     <a class="nav-logo" href="/" aria-label="{{.appName}} home">
@@ -90,30 +93,8 @@
         </div>
         <!-- /navbar -->
 
-        <!-- container -->
-        <main role="main" class="container starter-template">
-            <div class="row">
-                <div class="col">
-
-                  <!-- where prompt / messages will appear -->
-                  <div id="response"></div>
-
-                    <!-- where main content will appear -->
-                    <div class="card">
-                        <div class="card-header" id="card-header"></div>
-
-                        <!-- where fireworks will appear -->
-                        <div class="pyro" id="pyro">
-                            <div class="before"></div>
-                            <div class="after"></div>
-                        </div>
-
-                        <div class="card-body" id="content"></div>
-                    </div>
-                </div>
-            </div>
-        </main> 
-        <!-- /container -->
+        <!-- The frame is built by takeover.js. -->
+        <main role="main" class="takeover" id="takeover" data-exit="logout" data-label="Verify your account" data-app="{{.appName}}"></main>
       
 
         <noscript>

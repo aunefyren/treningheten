@@ -82,6 +82,9 @@ together with the maintainer; **coding agents** (Sonnet) implement an agreed pla
 - **New routes go in `initRouter`** (`main.go`) *and* in the test harness route table
   (`controllers/api_harness_test.go`).
 - **Background work uses `goSafely`**, never a bare `go`.
+- **A route a takeover page calls must be in `middlewares.FlowAllowedRoutes`**: while a flow
+  (verify, debt) is pending, every other auth route answers 403
+  ([takeover](docs/takeover.md)).
 - **No inline handlers, `style=` or inline scripts in `web/`**: the strict CSP is enforced
   (blocked silently) and `TestWebAssetsAreCSPClean` fails. Use `data-action` + `on_action`
   and the `hidden` attribute ([security](docs/security.md#strict-content-security-policy)).

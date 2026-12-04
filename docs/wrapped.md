@@ -31,10 +31,13 @@ page; see [server-settings.md](server-settings.md).
 `web/html/wrapped.html`, `web/js/wrapped.js`, `web/css/wrapped.css`, served at `/wrapped` like
 every page in `web/html`.
 
-- **A full-screen story.** On a phone it fills the screen; on a larger screen it is a
-  phone-shaped frame in the middle of the night sky. Progress segments run along the top, and
-  a close button leads back to the front page. The navbar is in the markup, because the
-  shared login code expects it, but it is hidden.
+- **A full-screen story,** built on the story mode of the shared takeover shell
+  ([takeover.md](takeover.md#the-shell)). Wrapped is not a takeover itself: it never locks
+  anything. On a phone the story fills the screen. On a larger screen it is a phone-shaped
+  frame in the middle of the night sky. Progress segments run along the top, and a close
+  button leads back to the front page. `wrapped.css` re-themes the shell through
+  `.takeover--night`. The navbar is in the markup, because the shared login code expects it,
+  but it is hidden.
 - **Moving through it.** Tap the left third to go back and anywhere else to go forward. You
   can also swipe sideways (pointer events) or use the arrow keys; Escape closes the story.
   There is no autoplay. The tap zones are two real buttons under the slide content. The

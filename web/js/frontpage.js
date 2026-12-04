@@ -8,11 +8,6 @@ function load_page(result) {
     if(result !== false) {
         var login_data = JSON.parse(result);
 
-        if(login_data.error === "You must verify your account.") {
-            load_verify_account();
-            return;
-        }
-
         user_id = login_data.data.id
 
         try {
@@ -403,9 +398,6 @@ function load_page(result) {
 
                     </div>
 
-                    <div class="module hero" id="unspun-wheel" hidden>
-
-                    </div>
 
                 </div>
     `;
@@ -1793,40 +1785,6 @@ function placeDebtOverview(overviewArray) {
 
 }
 
-function placeDebtSpin(overview) {
-    
-    var date_str = ""
-    try {
-        var date = new Date(overview.debt_lost[0].date);
-        var date_week = date.getWeek(1);
-        var date_year = date.getFullYear();
-        var date_str = date_week + " (" + date_year + ")"
-    } catch {
-        date_str = "Error"
-    }   
-    
-    try {
-        document.getElementById("ongoingseason").hidden = true;
-    } catch (e) {
-        console.log("Failed to hide ongoing season. Error: " + e)
-    }  
-
-    try {
-        document.getElementById("top-module").hidden = true;
-    } catch (e) {
-        console.log("Failed to hide top module. Error: " + e)
-    }  
-    
-    document.getElementById("unspun-wheel").hidden = false;
-    document.getElementById("unspun-wheel").innerHTML = `
-        You failed to reach your goal for week ${date_str} and must spin the wheel.
-        <div id="canvas-buttons" class="canvas-buttons">
-            <button class="btn" id="go-to-wheel" data-action="replaceURL" data-href="/wheel?debt_id=${overview.debt_lost[0].id}">Take me there</button>
-        </div>
-    `;
-    return;
-}
-
 function EditExercise(weekdayInt) {
 
     var existingID = document.getElementById("day_" + weekdayInt + "_id").value;
@@ -1948,19 +1906,6 @@ function placeWeekProgress(percentage, sickLeave, savedPercentage, savedCount) {
         ring.classList.remove("complete");
     }
 
-}
-
-function verifyPageRedirect() {
-
-    window.location = '/verify'
-
-}
-
-
-function registerGoalRedirect() {
-
-    window.location = '/registergoal'
-    
 }
 
 function exerciseRedirect(exerciseDayID) {

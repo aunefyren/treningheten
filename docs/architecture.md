@@ -63,7 +63,9 @@ bespoke route.
 `Auth(admin bool)` resolves a `Bearer` credential into a `Principal` from **either** an
 access-token JWT **or** a Personal Access Token (dispatched on the `trh_pat_` prefix). It then
 checks the user is enabled and (when SMTP is enabled) email-verified, enforces the admin scope
-plus DB admin for `Auth(true)`, and blocks write methods for read-only scopes. 401/403 answers
+plus DB admin for `Auth(true)`, and blocks write methods for read-only scopes. A **pending
+flow** (an unverified account, or an unspun wheel for a web session) narrows the routes it
+lets through to that flow's page. See [takeover.md](takeover.md). 401/403 answers
 carry RFC 6750 `WWW-Authenticate` challenges. `GetAuthUsername()` resolves the user UUID from
 either token type.
 

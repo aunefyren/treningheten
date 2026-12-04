@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aunefyren/treningheten/auth"
 	"github.com/aunefyren/treningheten/database"
+	"github.com/aunefyren/treningheten/middlewares"
 	"github.com/aunefyren/treningheten/models"
 
 	"github.com/google/uuid"
@@ -82,8 +84,30 @@ func TestWeeklyResultsDebtAndWheel(t *testing.T) {
 	debtID := idOf(t, debts[0])
 	debtPath := "/api/auth/debts/" + debtID
 
-	// Bob must spin before logging a new week.
-	h.expect(http.StatusBadRequest, "POST", "/api/auth/exercises/week", bobToken, models.WeekCreationRequest{Days: currentWeekDays(0), TimeZone: "UTC"})
+	// Bob must spin before doing anything else: the debt takeover (docs/takeover.md)
+	// locks his web session out of every route the wheel page doesn't need, and token
+	// validation tells the frontend where to send him.
+	locked := h.expect(http.StatusForbidden, "POST", "/api/auth/exercises/week", bobToken, models.WeekCreationRequest{Days: currentWeekDays(0), TimeZone: "UTC"})
+	if locked["pending_flow"] != middlewares.FlowDebt {
+		t.Errorf("locked response = %v, want pending_flow debt", locked)
+	}
+	h.expect(http.StatusForbidden, "GET", "/api/auth/seasons", bobToken, nil)
+	if validated := h.ok("POST", "/api/auth/tokens/validate", bobToken, nil); validated["pending_flow"] != middlewares.FlowDebt {
+		t.Errorf("validate pending_flow = %v, want debt", validated["pending_flow"])
+	}
+	// A third-party OAuth client (an MCP client, say) is not locked.
+	clientToken, _, err := auth.GenerateAccessToken(bob.ID, false, auth.ScopeForUser(false), "some-mcp-client")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.ok("GET", "/api/auth/seasons", clientToken, nil)
+	if validated := h.ok("POST", "/api/auth/tokens/validate", clientToken, nil); validated["pending_flow"] != "" {
+		t.Errorf("third-party client pending_flow = %v, want none", validated["pending_flow"])
+	}
+	// The winners are not locked.
+	if validated := h.ok("POST", "/api/auth/tokens/validate", aliceToken, nil); validated["pending_flow"] != "" {
+		t.Errorf("winner pending_flow = %v, want none", validated["pending_flow"])
+	}
 
 	// The wheel holds the two week winners, each with one ticket plus one per week of the
 	// streak they carried in (two goal weeks before last week → three tickets). Bob, who owes
@@ -112,6 +136,12 @@ func TestWeeklyResultsDebtAndWheel(t *testing.T) {
 		t.Fatalf("winner %s is not one of the two who met their goal", winnerID)
 	}
 	h.expect(http.StatusBadRequest, "POST", debtPath+"/choose", bobToken, nil)
+
+	// Spinning lifts the lock.
+	h.ok("GET", "/api/auth/seasons", bobToken, nil)
+	if validated := h.ok("POST", "/api/auth/tokens/validate", bobToken, nil); validated["pending_flow"] != "" {
+		t.Errorf("pending_flow after the spin = %v, want none", validated["pending_flow"])
+	}
 
 	winnerToken := aliceToken
 	if winnerID == dave.ID.String() {

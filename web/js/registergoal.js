@@ -167,12 +167,6 @@ function getSeason(userID, seasonID){
 
 }
 
-function frontPageRedirect() {
-
-    window.location = '/'
-
-}
-
 function registerGoalModule(season_object) {
 
     var date_start = new Date(season_object.start);
