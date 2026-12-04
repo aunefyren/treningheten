@@ -1,7 +1,8 @@
 # Onboarding
 
 A new member is walked through setting up their account before the app opens: joining a
-season, bringing in workouts, choosing what counts toward the goal, and notifications.
+season, bringing in workouts, leaving out activities that shouldn't count toward the goal,
+heart rate, and notifications.
 Onboarding is a [takeover](takeover.md): until it's finished, every page sends the user to
 `/onboarding` and the API answers other routes with `403 {"pending_flow": "onboarding"}`.
 Planned in #20.
@@ -49,8 +50,8 @@ doesn't allow late joining, it is `null`.
 The steps save through the endpoints the rest of the app uses. Those routes are in the
 onboarding allowlist (`middlewares.FlowAllowedRoutes`): validate, settings, the two
 onboarding routes, `GET users/:user_id`, `GET seasons/:season_id`, `POST goals`,
-`activity-goal-settings`, the Strava and Hevy connect routes, and
-`POST notifications/subscribe`.
+`activity-goal-settings`, the Strava and Hevy connect routes, `PUT
+users/:user_id/training-profile`, `GET hr-zone-systems`, and `POST notifications/subscribe`.
 
 ## The steps
 
@@ -62,7 +63,8 @@ appear depends on the state:
 | Welcome | always | — |
 | Season | there's a season to join, or the user has joined one | `POST /api/auth/goals` |
 | Bring in your workouts | Strava or Hevy is enabled on the server | Strava's authorize round trip; `POST users/:id/hevy` |
-| What counts toward your goal | Strava or Hevy is enabled | `activity-goal-settings` |
+| Anything that shouldn't count? | Strava or Hevy is enabled | `activity-goal-settings` |
+| Your heart rate | Strava or Hevy is enabled | `PUT users/:id/training-profile` |
 | Notifications | the browser supports push | `POST notifications/subscribe` |
 | You're all set | always | `POST onboarding/complete` |
 
@@ -76,8 +78,14 @@ appear depends on the state:
   (`web/js/oauth.js`) returns to `/onboarding` instead of `/`
   ([strava.md](strava.md#connecting-an-account-oauth-login)). `/oauth` is therefore one of onboarding's pages in
   `FLOW_PAGES`, so the lock doesn't bounce the callback.
-- **What counts.** The activity-type exclusions from `/account`, shared through
-  `web/js/goal-counting.js`.
+- **Anything that shouldn't count?** The activity-type exclusions from `/account`, shared
+  through `web/js/goal-counting.js`. The step is worded around leaving things out: everything
+  counts unless the member removes it.
+- **Your heart rate.** Birth date, max and resting heart rate, and the zone system with its
+  zone preview (`web/js/hr-zones.js`, shared with `/account` → Training). Continue saves only
+  when something was filled in or the zone system was changed, so passing through leaves the
+  zones automatic. The per-sport maxes stay on `/account`. The step comes with the import
+  steps, since imported workouts are where heart-rate data comes from.
 - **Notifications.** The permission request is made inside the button's click, as browsers
   require. Showing the step marks the front page's push prompt as dismissed on this device,
   since the question has been asked. When permission was denied, the step explains where to

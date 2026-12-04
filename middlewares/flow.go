@@ -41,6 +41,8 @@ var FlowAllowedRoutes = map[string][]string{
 		"/api/auth/users/:user_id/strava",
 		"/api/auth/users/:user_id/hevy",
 		"/api/auth/notifications/subscribe",
+		"/api/auth/users/:user_id/training-profile",
+		"/api/auth/hr-zone-systems",
 	},
 	FlowDebt: {
 		"/api/auth/tokens/validate",

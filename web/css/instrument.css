@@ -373,6 +373,9 @@
     align-items: center;
     justify-content: center;
 }
+/* The × is an icon, not a text glyph: a glyph sits on the font's baseline and rides high. */
+.goal-exclude-chip button { padding: 0; }
+.goal-exclude-chip button img { width: 0.75rem; height: 0.75rem; display: block; filter: brightness(0) invert(1); }
 .goal-exclude-chip button:hover { background: rgba(255, 255, 255, 0.45); }
 
 /* "Not everything has to count" hint shown in the connected Strava/Hevy blocks. */

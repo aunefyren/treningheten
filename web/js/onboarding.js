@@ -97,6 +97,7 @@ function buildOnboardingSteps(state) {
     if (imports) {
         steps.push(connectStep(state));
         steps.push(countsStep());
+        steps.push(heartRateStep());
     }
     var push = notificationsStep();
     if (push) steps.push(push);
@@ -306,8 +307,8 @@ function countsStep() {
         key: "counts",
         top: true,
         html: `
-            <h1 class="takeover-title">What counts toward your goal</h1>
-            <p class="takeover-text">Everything you import counts toward your weekly goal unless you say otherwise. Many people leave out walks. Anything you leave out still shows in your history.</p>
+            <h1 class="takeover-title">Anything that shouldn't count?</h1>
+            <p class="takeover-text">Every workout you import counts toward your weekly goal. If some kinds shouldn't, like walks, leave them out here. They still show up in your history.</p>
             <div id="goal-counting-body"><p class="takeover-note">Loading activity types…</p></div>`,
         onShow: function() {
             if (loaded) return;
@@ -315,6 +316,106 @@ function countsStep() {
             renderGoalCountingSection({ intro: false });
         }
     };
+}
+
+// ── Heart rate ───────────────────────────────────────────────────────────────
+
+// heartRateStep sets the training profile behind the heart-rate zones on imported workouts:
+// birth date, max and resting heart rate, and the zone system (web/js/hr-zones.js, shared
+// with /account → Training). The per-sport maxes stay on /account. Continue saves only when
+// something was filled in or changed, so passing through leaves everything automatic.
+function heartRateStep() {
+    var loaded = false;
+    var initialSystem = null;
+    return {
+        key: "heartrate",
+        top: true,
+        html: `
+            <h1 class="takeover-title">Your heart rate</h1>
+            <p class="takeover-text">Workouts with heart-rate data are split into zones. These help them fit you. Leave them blank and the zones are worked out from your workouts.</p>
+            <div class="field">
+                <label for="birth_date" class="field-label">Birth date</label>
+                <input type="date" id="birth_date" data-action="hrFieldInput">
+            </div>
+            <div class="field">
+                <label for="max_heartrate" class="field-label">Max heart rate</label>
+                <input type="number" id="max_heartrate" min="100" max="240" inputmode="numeric" placeholder="Automatic" data-action="hrFieldInput">
+                <span class="field-hint">If you know it from a test. Otherwise the highest heart rate in your workouts is used, or an estimate from your age.</span>
+            </div>
+            <div class="field">
+                <label for="resting_heartrate" class="field-label">Resting heart rate</label>
+                <input type="number" id="resting_heartrate" min="25" max="120" inputmode="numeric" placeholder="e.g. 50" data-action="hrFieldInput">
+                <span class="field-hint">Only the heart-rate reserve zone system uses it.</span>
+            </div>
+            <div class="field">
+                <label for="hr_zone_system" class="field-label">Zone system</label>
+                <select id="hr_zone_system" data-action="hrFieldInput"></select>
+                <span class="field-hint" id="hr_zone_system_description"></span>
+                <div class="hr-zone-preview" id="hr_zone_preview"></div>
+            </div>`,
+        onShow: function() {
+            if (loaded) return;
+            loaded = true;
+            hrZoneUserLoaded = true;
+            loadHRZoneSystems();
+        },
+        next: function() {
+            var birth = document.getElementById("birth_date").value;
+            var max = document.getElementById("max_heartrate").value;
+            var rest = document.getElementById("resting_heartrate").value;
+            var system = document.getElementById("hr_zone_system").value;
+            if (initialSystem === null) initialSystem = hrZoneSystems.length ? hrZoneSystems[0].key : "";
+            if (birth === "" && max === "" && rest === "" && (system === "" || system === initialSystem)) {
+                return Promise.resolve();
+            }
+            return saveOnboardingTrainingProfile({
+                "birth_date": birth === "" ? null : new Date(birth).toISOString(),
+                "max_heartrate": max === "" ? null : parseInt(max, 10),
+                "resting_heartrate": rest === "" ? null : parseInt(rest, 10),
+                "hr_zone_system": system === "" ? null : system,
+                "sport_max_heartrates": []
+            });
+        }
+    };
+}
+
+// hrFieldInput keeps the zone preview in step with the form: the age estimate follows the
+// birth date.
+function hrFieldInput() {
+    hrAgeEstimate = ageBasedMaxHR(document.getElementById("birth_date").value || null);
+    updateHRZonePreview();
+}
+
+function saveOnboardingTrainingProfile(profile) {
+    return new Promise(function(resolve, reject) {
+        var xhttp = new XMLHttpRequest();
+        xhttp.onreadystatechange = function() {
+            if (this.readyState != 4) {
+                info("Saving...");
+                return;
+            }
+            var result;
+            try {
+                result = JSON.parse(this.responseText);
+            } catch (e) {
+                error("Could not reach API.");
+                reject(e);
+                return;
+            }
+            if (result.error) {
+                error(result.error);
+                reject(new Error(result.error));
+                return;
+            }
+            clearResponse();
+            resolve();
+        };
+        xhttp.withCredentials = true;
+        xhttp.open("put", api_url + "auth/users/" + user_id + "/training-profile");
+        xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+        xhttp.setRequestHeader("Authorization", jwt);
+        xhttp.send(JSON.stringify(profile));
+    });
 }
 
 // ── Notifications ────────────────────────────────────────────────────────────
@@ -419,8 +520,12 @@ function bindOnboardingActions() {
         enablePush: enablePush
     });
     on_action(frame, {
-        pickSeason: function(element) { showSeasonForm(element.value); }
+        pickSeason: function(element) { showSeasonForm(element.value); },
+        hrFieldInput: hrFieldInput
     }, "change");
+    on_action(frame, {
+        hrFieldInput: hrFieldInput
+    }, "input");
     on_action(frame, {
         connectHevy: function(element, event) { event.preventDefault(); connectHevy(); }
     }, "submit");

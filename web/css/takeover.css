@@ -152,6 +152,8 @@
   overflow-y: auto;
 }
 .takeover-step--top { justify-content: flex-start; }
+/* A long step scrolls; its parts keep their height instead of being squeezed to fit. */
+.takeover-step > * { flex-shrink: 0; }
 
 /* The step's own words: a plain heading in the body font, left-aligned. */
 .takeover-title {

@@ -2852,6 +2852,7 @@ label {
 .onb-connected { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-weight: 600; color: var(--darkblue); }
 .onb-connected img { width: 1.25rem; height: 1.25rem; }
 .onb-strava { background: var(--strava); border-color: var(--strava); }
-.onb-strava img { filter: brightness(0) invert(1); }
+/* The logo brings its own orange square; on the orange button only its chevrons show. */
+.onb-strava img { width: 1.4rem; height: 1.4rem; }
 .onb-hevy { gap: var(--space-2); }
 .invite-season-field { margin: var(--space-3) 0; }

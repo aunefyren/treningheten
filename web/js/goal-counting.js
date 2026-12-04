@@ -82,7 +82,7 @@ function renderGoalExcludeChips() {
         return;
     }
     container.innerHTML = excluded.map(function(setting) {
-        return `<span class="goal-exclude-chip">${escapeHTML(setting.action_name)}<button type="button" title="Count this type again" data-action="includeGoalActivity" data-action-id="${setting.action_id}">×</button></span>`;
+        return `<span class="goal-exclude-chip">${escapeHTML(setting.action_name)}<button type="button" title="Count this type again" data-action="includeGoalActivity" data-action-id="${setting.action_id}" aria-label="Count ${escapeHTML(setting.action_name)} again"><img src="/assets/x.svg" alt=""></button></span>`;
     }).join("");
 }
 

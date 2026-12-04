@@ -66,6 +66,13 @@ func TestOnboardingFlow(t *testing.T) {
 	h.ok("GET", "/api/auth/seasons/"+invited.ID.String(), token, nil)
 	h.expect(http.StatusCreated, "POST", "/api/auth/goals", token, models.GoalCreationRequest{ExerciseInterval: 3, Competing: true, SeasonID: invited.ID})
 	h.ok("GET", "/api/auth/activity-goal-settings", token, nil)
+	h.ok("GET", "/api/auth/hr-zone-systems", token, nil)
+	member, err := database.GetAllUserInformationByEmail("new@onboarding.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	maxHR := 190
+	h.ok("PUT", "/api/auth/users/"+member.ID.String()+"/training-profile", token, models.UserTrainingProfileRequest{MaxHeartrate: &maxHR})
 
 	state = field(t, h.ok("GET", "/api/auth/onboarding", token, nil), "onboarding").(map[string]any)
 	if state["invite_season"] != nil {
@@ -85,7 +92,7 @@ func TestOnboardingFlow(t *testing.T) {
 	if validated := h.ok("POST", "/api/auth/tokens/validate", token, nil); validated["pending_flow"] != "" {
 		t.Errorf("validate pending_flow = %v after finishing, want none", validated["pending_flow"])
 	}
-	member, err := database.GetAllUserInformationByEmail("new@onboarding.test")
+	member, err = database.GetAllUserInformationByEmail("new@onboarding.test")
 	if err != nil || member.OnboardedAt == nil {
 		t.Fatalf("onboarded_at not set: %v, %v", member.OnboardedAt, err)
 	}
