@@ -3,51 +3,42 @@ function load_page(result) {
     // Reset session tokens
     clear_tokens();
 
-    var html = `
-                <div class="" id="forside">
+    takeoverMessage(`
+        <h1 class="takeover-title">Create your account</h1>
+        <p class="takeover-text" id="register-intro">You need an invitation code from someone already here.</p>
+        <form action="" data-action="sendRegistration">
+            <div class="field">
+                <label class="field-label" for="first_name">First name</label>
+                <input type="text" name="first_name" id="first_name" autocomplete="given-name" required/>
+            </div>
+            <div class="field">
+                <label class="field-label" for="last_name">Last name</label>
+                <input type="text" name="last_name" id="last_name" autocomplete="family-name" required/>
+            </div>
+            <div class="field">
+                <label class="field-label" for="email">E-mail</label>
+                <input type="email" name="email" id="email" autocomplete="email" required/>
+            </div>
+            <div class="field">
+                <label class="field-label" for="password">Password</label>
+                <input type="password" name="password" id="password" autocomplete="new-password" required/>
+            </div>
+            <div class="field">
+                <label class="field-label" for="password_repeat">Repeat the password</label>
+                <input type="password" name="password_repeat" id="password_repeat" autocomplete="new-password" required/>
+            </div>
+            <div class="field" id="invitation-field">
+                <label class="field-label" for="invitation_code">Invitation code</label>
+                <input type="text" name="invitation_code" id="invitation_code" autocomplete="one-time-code" required/>
+            </div>
+            <div class="field-check">
+                <input type="checkbox" id="confirm" name="confirm" value="confirm" required>
+                <label for="confirm">I confirm that {{.appName}} can store relevant information about me and that I am at least thirteen years of age.</label>
+            </div>
+            <button class="btn btn--primary btn--block" id="register-button" type="submit">Create account</button>
+        </form>
+    `, { top: true });
 
-                    <div class="module auth-panel">
-
-                        <div class="title">
-                            Register
-                        </div>
-
-                        <div class="text-body">
-                            Did you get an invitation?
-                        </div>
-
-                        <div class="action-block">
-                            <form action="" data-action="sendRegistration">
-
-                                <input type="email" name="email" id="email" placeholder="Email" autocomplete="email" required/>
-
-                                <input type="text" name="first_name" id="first_name" placeholder="First name" required/>
-
-                                <input type="text" name="last_name" id="last_name" placeholder="Last name" required/>
-
-                                <input type="password" name="password" id="password" placeholder="Password" autocomplete="new-password" required/>
-
-                                <input type="password" name="password_repeat" id="password_repeat" placeholder="Repeat the password" autocomplete="new-password" required/>
-
-                                <input type="text" name="invitation_code" id="invitation_code" placeholder="Invitation code" autocomplete="one-time-code" required/>
-
-                                <div class="auth-consent">
-                                    <input class="clickable" type="checkbox" id="confirm" name="confirm" value="confirm" required>
-                                    <label for="confirm" class="clickable">I confirm that {{.appName}} can store relevant information about me and that I am at least thirteen years of age.</label>
-                                </div>
-
-                                <button class="btn btn--primary btn--block" id="register-button" type="submit">Register</button>
-
-                            </form>
-                        </div>
-
-                    </div>
-
-                </div>
-    `;
-
-    document.getElementById('content').innerHTML = html;
-    document.getElementById('card-header').innerHTML = 'Tell me more about yourself.';
     clearResponse();
     showLoggedOutMenu();
     applyInviteFromURL();
@@ -62,8 +53,8 @@ function applyInviteFromURL() {
         return;
     }
     document.getElementById("invitation_code").value = code.trim();
-    document.querySelector("#forside .text-body").textContent = "You've been invited. Fill in your details to join.";
-    document.getElementById("email").focus();
+    document.getElementById("register-intro").textContent = "You've been invited. Fill in your details to join.";
+    document.getElementById("first_name").focus();
 }
 
 function send_registration(){
@@ -106,9 +97,15 @@ function send_registration(){
 
             } else {
 
-                success(result.message);
-                clear_data();
+                // Registering logs you in: store the session and let the front page route on
+                // to verify (when e-mail is on) and onboarding (docs/onboarding.md).
                 disable_register_button();
+                if(result.data) {
+                    store_tokens(result.data.access_token, result.data.expires_in);
+                    window.location = '/';
+                } else {
+                    success(result.message);
+                }
 
             }
 

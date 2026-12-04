@@ -60,7 +60,9 @@ Strava uses standard OAuth 2.0 authorization-code. The flow:
 
 2. **Callback** — Strava redirects to the redirect URI with `?code=…`. The callback
    page (`web/js/oauth.js`) reads that code and `POST`s it to
-   `POST /api/auth/users/:user_id/strava` (`APISetStravaCode`).
+   `POST /api/auth/users/:user_id/strava` (`APISetStravaCode`). It then goes to `/`, or
+   back to `/onboarding` when the authorize URL carried `state=onboarding`: the
+   [onboarding](onboarding.md) connect step starts the same flow.
 
 3. **Store + first sync** — the handler stores the code as `StravaCode = "c:" + code`
    and immediately runs a sync for the current week (`StravaSyncWeekForUser`).

@@ -44,7 +44,8 @@ func userWithPassword(h *apiHarness, email, password string) (models.User, strin
 	h.t.Helper()
 
 	admin := false
-	user := models.User{FirstName: "Mail", LastName: "Changer", Email: email, Enabled: true, Verified: true, Admin: &admin}
+	onboarded := time.Now()
+	user := models.User{FirstName: "Mail", LastName: "Changer", Email: email, Enabled: true, Verified: true, Admin: &admin, OnboardedAt: &onboarded}
 	user.ID = uuid.New()
 	if err := user.HashPassword(password); err != nil {
 		h.t.Fatalf("failed to hash password: %v", err)

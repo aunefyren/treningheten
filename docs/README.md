@@ -64,13 +64,16 @@ the rules every change follows; plans and open work live in GitHub issues, not h
   finished week (adding forgotten workouts, granting sick leave) and the idempotent week
   reconciliation behind it and the Monday job (debts, the wheel, debt achievements).
 - [takeover.md](takeover.md) — **takeovers** (pending flows): the full-screen pages you must
-  finish before the app opens (verify, the debt wheel; onboarding next). The backend lock with
+  finish before the app opens (verify, onboarding, the debt wheel). The backend lock with
   its per-flow route allowlist, who is exempt, and the shared shell (`takeover.js`/`.css`)
   that Wrapped's story mode also uses.
 - [server-settings.md](server-settings.md) — admin feature switches on `/admin` → Features
   (today: Wrapped on/off): storage, API, and what switching a feature off hides.
 - [invites.md](invites.md) — invite codes and `/register?invite=` links (admin "Copy link",
-  the startup `--generateinvite` link).
+  the startup `--generateinvite` link), and the season an invite can suggest.
+- [onboarding.md](onboarding.md) — setting up a new account after registering: the
+  `/onboarding` takeover's steps (season, imports, what counts, notifications), resuming,
+  `onboarded_at` and the backfill for existing users.
 - [achievements.md](achievements.md) — the `/achievements` page: the spotlight for new
   achievements, the Earned/Locked grids, what counts as seen, and the push that opens one.
 - [push-notifications.md](push-notifications.md) — web push categories, what each opens, and

@@ -1187,21 +1187,29 @@ function logInPageRedirect(errorMessage) {
     return false
 }
 
-// The page of each takeover flow (docs/takeover.md). While a flow is pending the API only
-// answers the routes that page needs, so every other page sends the user there.
+// The front page's "turn on notifications" prompt stays away once this is set (per device,
+// like push itself). The prompt sets it on Not now; onboarding's notifications step sets it
+// once the user has answered there.
+var PUSH_PROMPT_DISMISSED_KEY = 'trh_push_prompt_dismissed';
+
+// The pages of each takeover flow (docs/takeover.md), the flow's own page first. While a
+// flow is pending the API only answers the routes those pages need, so every other page
+// sends the user to the first one. Onboarding also allows /oauth, where Strava sends the
+// user back after they connect from the onboarding page.
 var FLOW_PAGES = {
-    verify: "/verify",
-    debt: "/wheel"
+    verify: ["/verify"],
+    onboarding: ["/onboarding", "/oauth"],
+    debt: ["/wheel"]
 };
 
-// goToPendingFlow sends the user to the page of a pending flow, unless they are on it.
-// Returns true when it navigated away.
+// goToPendingFlow sends the user to the page of a pending flow, unless they are on one of
+// its pages. Returns true when it navigated away.
 function goToPendingFlow(flow) {
-    var page = FLOW_PAGES[flow];
-    if(!page || window.location.pathname === page) {
+    var pages = FLOW_PAGES[flow];
+    if(!pages || pages.indexOf(window.location.pathname) !== -1) {
         return false;
     }
-    window.location = page;
+    window.location = pages[0];
     return true;
 }
 

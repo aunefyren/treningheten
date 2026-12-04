@@ -85,7 +85,8 @@ function escapeTakeoverText(text) {
 }
 
 // takeoverSetExit sets the way out: "logout" while a flow holds the user (there is nowhere
-// else to go), "close" back to the front page otherwise.
+// else to go), "login" on a page for people who aren't logged in (registering), "close"
+// back to the front page otherwise.
 function takeoverSetExit(mode) {
     var exit = document.getElementById("takeover-exit");
     if (!exit) return;
@@ -93,6 +94,9 @@ function takeoverSetExit(mode) {
     if (mode === "logout") {
         exit.innerHTML = `<img src="/assets/log-out.svg" alt="">Log out`;
         exit.setAttribute("aria-label", "Log out");
+    } else if (mode === "login") {
+        exit.textContent = "Log in instead";
+        exit.setAttribute("aria-label", "Log in instead");
     } else if (takeoverIsStory()) {
         exit.innerHTML = `<img src="/assets/x.svg" alt="">`;
         exit.setAttribute("aria-label", "Close and go to the front page");
@@ -106,6 +110,8 @@ function takeoverExit() {
     var exit = document.getElementById("takeover-exit");
     if (exit && exit.dataset.exit === "logout") {
         logout();
+    } else if (exit && exit.dataset.exit === "login") {
+        window.location.href = "/login";
     } else {
         window.location.href = "/";
     }

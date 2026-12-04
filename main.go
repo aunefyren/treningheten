@@ -266,6 +266,9 @@ func initRouter(configFile models.ConfigStruct) *gin.Engine {
 		{
 			auth.POST("/tokens/validate", controllers.ValidateToken)
 
+			auth.GET("/onboarding", controllers.APIGetOnboarding)
+			auth.POST("/onboarding/complete", controllers.APICompleteOnboarding)
+
 			auth.GET("/seasons", controllers.APIGetSeasons)
 			auth.GET("/seasons/:season_id", controllers.APIGetSeason)
 			auth.GET("/seasons/:season_id/weeks", controllers.APIGetSeasonWeeks)

@@ -78,6 +78,8 @@ ensure_user() {
     code=$(curl -fs "$MAILPIT/api/v1/message/$message_id" | jq -r .HTML \
         | sed -n 's/.*this code: <b>\([^<]*\)<\/b>.*/\1/p')
     api "$token" POST "open/users/verify/$code" >/dev/null || fail "verifying $3 failed"
+    token=$(login "$3")
+    api "$token" POST auth/onboarding/complete >/dev/null || fail "finishing onboarding for $3 failed"
     echo "Treningheten: registered and verified $3"
 }
 ensure_user Kari Nordmann kari@test.local

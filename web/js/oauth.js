@@ -10,7 +10,7 @@ function load_page(result) {
         const urlParams = new URLSearchParams(queryString);
         code = urlParams.get('code')
         // The state param tells us which provider this callback belongs to; Strava
-        // (no state) is the default.
+        // (no state, or "onboarding" when connected from the onboarding page) is the default.
         oauthState = urlParams.get('state') || "";
     }
 
@@ -34,7 +34,8 @@ function load_page(result) {
         if(oauthState === "spotify") {
             setSpotifyCode(code);
         } else {
-            setNewStravaCode(user_id, code);
+            // Connected from onboarding: go back there, to the step after Connect.
+            setNewStravaCode(user_id, code, oauthState === "onboarding" ? "/onboarding" : "/");
         }
     } else {
         showLoggedOutMenu();
@@ -67,7 +68,7 @@ function setSpotifyCode(code){
     return false;
 }
 
-function setNewStravaCode(user_id, code){
+function setNewStravaCode(user_id, code, returnTo){
     var form_obj = { 
         "strava_code" : code,
     };
@@ -89,7 +90,7 @@ function setNewStravaCode(user_id, code){
             if(result.error) {
                 error(result.error);
             } else {
-                frontPageRedirect();
+                window.location = returnTo;
             }
 
         }

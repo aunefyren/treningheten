@@ -54,7 +54,9 @@ type authUser struct {
 
 func makeAuthUser(t *testing.T, email string, spec authUser) models.User {
 	t.Helper()
-	user := models.User{FirstName: "M", LastName: "W", Email: email, Password: "x", Admin: &spec.admin, Enabled: spec.enabled, Verified: spec.verified}
+	// Onboarded: the onboarding takeover has its own tests (flow_test.go).
+	onboarded := time.Now()
+	user := models.User{FirstName: "M", LastName: "W", Email: email, Password: "x", Admin: &spec.admin, Enabled: spec.enabled, Verified: spec.verified, OnboardedAt: &onboarded}
 	user.ID = uuid.New()
 	created, err := database.RegisterUserInDB(user)
 	if err != nil {

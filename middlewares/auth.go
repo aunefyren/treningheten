@@ -193,7 +193,7 @@ func Auth(admin bool) gin.HandlerFunc {
 		// Takeover flows (docs/takeover.md): while one is pending, a web session may only
 		// call the routes that flow's page needs.
 		if takeoverApplies(principal) {
-			flow, err := pendingTakeover(userID)
+			flow, err := pendingTakeover(user)
 			if err != nil {
 				logger.Log.Info("failed to check pending flows. error: " + err.Error())
 				context.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check account"})

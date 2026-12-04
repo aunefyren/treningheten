@@ -176,6 +176,9 @@
 .takeover-step form { align-items: stretch; gap: var(--space-2); margin: 0; }
 .takeover-step .field { width: 100%; margin: 0; }
 .takeover-step .field-label { text-align: left; margin: 0; }
+/* The base field rule (base.css) indents every text input with a side margin; inside a
+   step the controls line up with the text instead, whether or not they sit in a .field. */
+.takeover-step input:not([type=checkbox], [type=radio]), .takeover-step select, .takeover-step textarea { margin: 0; }
 .takeover-note a, .takeover-text a { color: inherit; }
 
 /* A step answers Continue/Back by sliding in from the side it came from. */

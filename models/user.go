@@ -73,6 +73,10 @@ type User struct {
 	WheelEmoji        *string                            `json:"wheel_emoji" gorm:"default: null"`
 	ShareActivities   *bool                              `json:"share_activities" gorm:"default: true"`
 	ShareStatistics   *bool                              `json:"share_statistics" gorm:"default: true"`
+	// OnboardedAt is when the user finished (or skipped through) onboarding. NULL means the
+	// onboarding takeover is pending: a new registration starts there. Users who existed
+	// before onboarding shipped were backfilled once in Migrate(). See docs/onboarding.md.
+	OnboardedAt *time.Time `json:"onboarded_at" gorm:"default: null"`
 }
 
 // PublicUser is what one user is allowed to see of another. It exists as a distinct type

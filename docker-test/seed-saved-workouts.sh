@@ -79,6 +79,7 @@ if [ -z "$kari_token" ]; then
         | sed -n 's/.*this code: <b>\([^<]*\)<\/b>.*/\1/p')
     api "$kari_token" POST "open/users/verify/$code" >/dev/null || fail "verifying Kari failed"
     kari_token=$(login "$KARI_EMAIL")
+    api "$kari_token" POST auth/onboarding/complete >/dev/null || fail "finishing Kari's onboarding failed"
     echo "Treningheten: registered and verified $KARI_EMAIL"
 fi
 

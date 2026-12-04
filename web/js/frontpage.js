@@ -564,7 +564,7 @@ function hiddenIntegrationOutages() {
 
 // Key used to remember that the user dismissed the front-page notification prompt.
 // Stored per-device (localStorage), which matches push being a per-device feature.
-const PUSH_PROMPT_DISMISSED_KEY = 'trh_push_prompt_dismissed';
+// PUSH_PROMPT_DISMISSED_KEY lives in functions.js (onboarding sets it too).
 
 // maybeShowPushPrompt shows a small, dismissible card encouraging the user to enable
 // push notifications, but only when it makes sense: the browser supports push, the

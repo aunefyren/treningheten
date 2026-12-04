@@ -2799,3 +2799,59 @@ label {
     .ach-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
     .ach-tile-ring { width: 3.75rem; height: 3.75rem; }
 }
+
+/* ===== The join-a-season form (web/js/goal-form.js) =====
+   Shared by /registergoal and the onboarding season step: the season's details, the weekly
+   goal stepper, the compete choice and the prize line. Left-aligned and flat inside its
+   panel; the stepper's number uses the display font, as a numeral. */
+.goal-form { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; text-align: left; }
+.goal-form-season { display: flex; flex-direction: column; gap: var(--space-1); }
+.goal-form-season p { margin: 0; }
+.goal-form-season .saved-rule-preview { margin: var(--space-2) 0 0; }
+.goal-form-name { margin: 0; font-size: 1.2rem; color: var(--darkblue); }
+.goal-form-dates, .goal-form-desc { color: var(--darkblue); }
+.goal-form-join { font-size: 0.9rem; color: var(--mediumblue); }
+.goal-form-goal { display: flex; flex-direction: column; gap: var(--space-2); }
+.goal-form-goal .field-label { text-align: left; }
+.goal-form-stepper { display: flex; align-items: center; gap: var(--space-3); }
+.goal-form-stepper .number-box {
+  margin: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--darkblue);
+  background: var(--inset-bg);
+  border: 1px solid var(--inset-border);
+  border-radius: var(--radius-sm);
+}
+.goal-form .field-check { margin: 0; }
+.goal-form-prize { margin: 0; font-size: 0.9rem; color: var(--mediumblue); }
+
+/* ===== Onboarding (web/js/onboarding.js, docs/onboarding.md) =====
+   The steps sit in the takeover shell (takeover.css). Seasons to choose from are inset rows
+   with a radio; a connected service or a granted permission is a plain line led by a tick. */
+.onb-seasons { display: flex; flex-direction: column; gap: var(--space-2); }
+.onb-season {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  background: var(--inset-bg);
+  border: 1px solid var(--inset-border);
+  border-radius: var(--radius-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.onb-season:has(input:checked) { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.onb-season input { grid-row: span 2; width: auto; margin: 0; }
+.onb-season-name { font-weight: 600; color: var(--darkblue); }
+.onb-season-dates { font-size: 0.85rem; color: var(--mediumblue); }
+.onb-connected { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-weight: 600; color: var(--darkblue); }
+.onb-connected img { width: 1.25rem; height: 1.25rem; }
+.onb-strava { background: var(--strava); border-color: var(--strava); }
+.onb-strava img { filter: brightness(0) invert(1); }
+.onb-hevy { gap: var(--space-2); }
+.invite-season-field { margin: var(--space-3) 0; }

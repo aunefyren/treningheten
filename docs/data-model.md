@@ -85,7 +85,8 @@ Strava and media features read.
   (`WheelColor`/`WheelBorderColor`/`WheelEmoji`, see
   [wheel-customization.md](wheel-customization.md)), and share toggles
   (`ShareActivities`/`ShareStatistics`). `HevyConnected` is `gorm:"-"` (computed, not
-  stored). Credential fields are `json:"-"`.
+  stored). Credential fields are `json:"-"`. `OnboardedAt` is when the user finished
+  [onboarding](onboarding.md); `NULL` holds them in it.
 - **Season** (`models/season.go`) — a time-boxed competition (`Start`/`End`), a
   `Sickleave` allowance, an awarded `Prize`, `JoinAnytime`, and the saved-workouts rule
   (`CarryOverMax`, `CarryOverWeeks`; 0 = off). See [seasons-and-goals.md](seasons-and-goals.md)
@@ -241,7 +242,7 @@ Strava and media features read.
 - **Subscription** (`models/notification.go`) — a Web Push subscription plus its
   per-category alert toggles.
 - **Invite** (`models/invite.go`) — a signup invite `Code`, optionally tied to a
-  `Recipient`.
+  `Recipient`, and optionally suggesting a season (`SeasonID`, see [invites.md](invites.md)).
 - **News** (`models/news.go`) — an admin-posted news/changelog entry.
 
 ### Integration & infrastructure models (documented elsewhere)

@@ -12,11 +12,18 @@ import (
 
 // Generate a random invite code an return ut
 func GenerateRandomInvite() (string, error) {
+	return GenerateRandomInviteForSeason(nil)
+}
+
+// GenerateRandomInviteForSeason creates an invite that suggests a season to join (nil for
+// none) and returns its code.
+func GenerateRandomInviteForSeason(seasonID *uuid.UUID) (string, error) {
 	var invite models.Invite
 
 	randomString := randstr.String(16)
 	invite.Code = strings.ToUpper(randomString)
 	invite.ID = uuid.New()
+	invite.SeasonID = seasonID
 
 	record := Instance.Create(&invite)
 	if record.Error != nil {
@@ -102,4 +109,18 @@ func DeleteInviteByID(inviteID uuid.UUID) error {
 	}
 
 	return nil
+}
+
+// GetUsedInviteByRecipientID returns the invite the user registered with, or nil when there
+// is none (the first user, or an invite since deleted).
+func GetUsedInviteByRecipientID(userID uuid.UUID) (*models.Invite, error) {
+	var invite models.Invite
+	record := Instance.Where("invites.used = ?", true).Where("invites.recipient_id = ?", userID).Find(&invite)
+	if record.Error != nil {
+		return nil, record.Error
+	}
+	if record.RowsAffected == 0 {
+		return nil, nil
+	}
+	return &invite, nil
 }

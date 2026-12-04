@@ -166,8 +166,20 @@ func RegisterUser(context *gin.Context) {
 		}
 	}
 
-	// Return response
-	context.JSON(http.StatusCreated, gin.H{"message": "User created!"})
+	// Log the new user in, so the onboarding flow (docs/onboarding.md) continues without a
+	// second password prompt. With SMTP on the session can only verify until the e-mailed
+	// code is entered, exactly as after a normal login.
+	admin := user.Admin != nil && *user.Admin
+	tokenSet, err := auth.IssueTokenSet(user.ID, admin, auth.ScopeForUser(admin), models.FirstPartyClientID)
+	if err != nil {
+		logger.Log.Error("Failed to issue tokens for the new user. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "User created, but logging in failed. Log in to continue."})
+		context.Abort()
+		return
+	}
+	tokenSet = setRefreshCookie(context, tokenSet)
+
+	context.JSON(http.StatusCreated, gin.H{"message": "User created!", "data": tokenSet})
 
 }
 
