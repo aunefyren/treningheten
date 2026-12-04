@@ -19,6 +19,8 @@
 //   --click SEL            click SEL before shooting (repeatable), e.g. to open an editor or
 //                          a modal; the actions run in the order given, after the page loads
 //   --element SEL          shoot only that element (scrolled into view), not the viewport
+//   --slow TEXT=MS         hold back responses whose URL contains TEXT by MS milliseconds
+//                          (repeatable), to see a page settle when its parts load out of order
 //
 //   ./docker-test/screenshot.sh --select '#push-target=seasons' --check '#push-seasons input' \
 //       --element '#push-module' /admin
@@ -38,7 +40,7 @@ const WIDTHS = {
 function parseArgs(argv) {
     const options = {
         paths: [], steps: 0, key: "ArrowRight", widths: ["desktop", "phone"], motion: false, full: false,
-        actions: [], element: null,
+        actions: [], element: null, slow: [],
         base: process.env.TT_BASE || "http://treningheten:8080",
         email: process.env.TT_EMAIL || "admin@test.local",
         password: process.env.TT_PASSWORD || "Password123"
@@ -61,6 +63,10 @@ function parseArgs(argv) {
         else if (arg === "--check") options.actions.push({ kind: "check", selector: value() });
         else if (arg === "--click") options.actions.push({ kind: "click", selector: value() });
         else if (arg === "--element") options.element = value();
+        else if (arg === "--slow") {
+            const [text, ms] = value().split(/=(?=[^=]*$)/);
+            options.slow.push({ text, ms: parseInt(ms, 10) });
+        }
         else if (arg.startsWith("--")) throw new Error("unknown option " + arg);
         else options.paths.push(arg);
     }
@@ -101,6 +107,12 @@ async function main() {
         // The frontend keeps its access token in this cookie (web/js/functions.js).
         await context.addCookies([{ name: "treningheten", value: token, url: options.base }]);
         const page = await context.newPage();
+        for (const rule of options.slow) {
+            await page.route((url) => url.href.includes(rule.text), async (route) => {
+                await new Promise((resolve) => setTimeout(resolve, rule.ms));
+                await route.continue();
+            });
+        }
         const errors = [];
         page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
         page.on("pageerror", (error) => errors.push(error.message));

@@ -2451,7 +2451,7 @@ function partnerPromptHTML(tag) {
 }
 
 // highlightPartnerPrompt marks the prompt a partner push opened (?partner_tag=<workout id>)
-// and brings it into view. The parameter is dropped from the address afterwards, so a reload
+// and keeps it in view while the rest of the page loads. The parameter is dropped from the address afterwards, so a reload
 // or a later answer doesn't highlight it again. An answered tag has no row: nothing happens.
 function highlightPartnerPrompt() {
     var parameters = new URLSearchParams(window.location.search);
@@ -2469,12 +2469,60 @@ function highlightPartnerPrompt() {
         return;
     }
     row.classList.add("partner-prompt--highlight");
-    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    row.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
     var primary = row.querySelector(".btn:not(.btn--ghost)");
     if (primary) {
         primary.focus({ preventScroll: true });
     }
+    keepInViewWhileSettling(row);
+}
+
+// PAGE_SETTLE_MS is how long the front page may keep moving after load: the hero's banners,
+// the week and the feed arrive in any order, and info()/success() scroll to the top.
+const PAGE_SETTLE_MS = 6000;
+
+// keepInViewWhileSettling centres an element and keeps it there while the page settles:
+// content loading above it pushes it down, and a status message scrolls to the top. Any
+// layout change or scroll the user didn't make re-centres it, until the user touches,
+// scrolls, clicks or types, or PAGE_SETTLE_MS passes.
+function keepInViewWhileSettling(element) {
+    var settled = false;
+    var frame = null;
+
+    var recentre = function() {
+        frame = null;
+        if (settled || !element.isConnected) {
+            return;
+        }
+        var rect = element.getBoundingClientRect();
+        var offCentre = Math.abs((rect.top + rect.bottom) / 2 - window.innerHeight / 2);
+        if (rect.top < 0 || rect.bottom > window.innerHeight || offCentre > window.innerHeight / 4) {
+            element.scrollIntoView({ block: "center" });
+        }
+    };
+    var schedule = function() {
+        if (!settled && frame === null) {
+            frame = requestAnimationFrame(recentre);
+        }
+    };
+
+    var observer = new ResizeObserver(schedule);
+    observer.observe(document.body);
+    window.addEventListener("scroll", schedule, { passive: true });
+
+    var userEvents = ["pointerdown", "wheel", "touchstart", "keydown"];
+    var stop = function() {
+        if (settled) {
+            return;
+        }
+        settled = true;
+        observer.disconnect();
+        window.removeEventListener("scroll", schedule);
+        userEvents.forEach(name => window.removeEventListener(name, stop, true));
+    };
+    userEvents.forEach(name => window.addEventListener(name, stop, { capture: true, passive: true }));
+    setTimeout(stop, PAGE_SETTLE_MS);
+
+    element.scrollIntoView({ block: "center" });
 }
 
 // partnerPromptDay is "today", "yesterday" or the weekday: prompts only cover this week.

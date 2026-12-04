@@ -123,7 +123,11 @@ Newly tagged users get a push in the `partner` category, worded like their front
 The workout id travels as the payload's `additional_data`; the service worker puts it in the
 URL only when it is a UUID, and gives each workout its own notification tag (`partner-<id>`).
 The front page then rings that prompt, scrolls it into view and focuses its main button
-(`highlightPartnerPrompt`), and drops the parameter from the address. An answered tag has no
+(`highlightPartnerPrompt`), and drops the parameter from the address. The prompts often load
+before the rest of the hero (banners, the week) and a status message scrolls to the top, so
+`keepInViewWhileSettling` re-centres the row on any layout change or scroll for six seconds,
+stopping at the user's first touch, scroll, click or key. To see it settle on a slow
+connection: `./docker-test/screenshot.sh --slow auth/seasons=2500 --slow wrapped=2500 '/?partner_tag=<id>'`. An answered tag has no
 row, so nothing is highlighted.
 
 Pushes go to devices that opted into **account alerts**; there is no separate opt-in. Nothing

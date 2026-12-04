@@ -189,6 +189,7 @@ It writes this year up to yesterday, plus last year, straight into the database:
 ./screenshot.sh --select '#push-target=seasons' --check '#push-seasons input' \
     --element '#push-module' /admin       # change the form first, shoot one element
 ./screenshot.sh --click '[data-action=switchToFullEditor]' /exercises/<day-id>   # click first
+./screenshot.sh --slow auth/seasons=2500 /     # hold back matching responses: parts load out of order
 ```
 
 This is the harness's headless browser and the one used for checking every UI change before
