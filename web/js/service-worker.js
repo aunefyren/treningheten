@@ -224,6 +224,10 @@ self.addEventListener('push', function(event) {
         } else if(jsonData.category == "debt") {
             url = "/wheel?debt_id=" + jsonData.additional_data
             action = "Spin"
+        } else if(jsonData.category == "partner") {
+            // Someone tagged you on their workout; the front-page feed shows it.
+            url = "/"
+            action = "See it"
         } else if(jsonData.category == "wrapped") {
             // The year in review; the page picks the year (docs/wrapped.md).
             url = "/wrapped"

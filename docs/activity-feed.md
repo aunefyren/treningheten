@@ -71,7 +71,10 @@ same SQL-scoped `GetExerciseDaysForSharingUsersInListUsingDates` for the single 
 user, so `share_activities` is enforced in the query and the handler's explicit gate on the
 real user row is defence in depth. The builder applies the
 `IsOn`/`Enabled`/`Private` filter, the `StravaPublic` gate, and the
-general-"Workout"-action fallback so an activity is never actionless. Every social
+general-"Workout"-action fallback so an activity is never actionless. It also attaches
+partner tags and merges workouts that tag each other into one joint entry, naming only the
+partners the viewer shares a season with ([partners.md](partners.md)); that is the one
+viewer-aware step, so the builder takes the viewer's id. Every social
 surface goes through this one builder on purpose — a visibility rule added in one place
 must not be missing from another.
 

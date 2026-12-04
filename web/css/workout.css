@@ -1251,6 +1251,17 @@ button.wv-split:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus
 /* ── Gear ─────────────────────────────────────────────────────────────────── */
 /* Session-level gear selector sits inside .we-session-fields next to Time/Duration.
    The manage-gear modal renders the shared .gear-* component (instrument.css + gear-shared.js). */
+/* "Trained with" (docs/partners.md): tagged people are selected tag chips, suggestions are
+   dimmed chips that name why they were suggested, and a select adds anyone else. */
+.we-partners { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.75rem 0; }
+.we-partner-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.we-partner-chips { justify-content: flex-start; margin: 0; }
+.we-partner-chips .tag-chip { font-size: 0.85rem; }
+.we-partner-reason { font-weight: normal; opacity: 0.85; }
+.we-partner-add { flex: 0 1 14rem; min-width: 10rem; }
+.we-partner-empty { font-size: 0.85rem; color: var(--text-dim); }
+.wv-session-partners { font-size: 0.85rem; color: var(--text-dim); }
+
 .we-gear-row { display: flex; align-items: center; gap: 0.4rem; }
 .we-gear-row .we-gear-select { flex: 1; }
 .we-gear-row .wv-action-icon { padding: 0.5rem; flex: 0 0 auto; }

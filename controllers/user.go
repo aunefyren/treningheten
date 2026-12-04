@@ -1231,7 +1231,9 @@ func APIGetUserActivities(context *gin.Context) {
 	// The profile feed shares its shape and its visibility rules (switched-off, disabled and
 	// private sessions excluded; Strava links per the owner's StravaPublic setting) with the
 	// front-page and season feeds, so it flattens through the same builder.
-	allActivities, err := buildActivitiesFromExerciseDays(exerciseDays)
+	// The viewer only decides which partner names show; an unreadable token names none.
+	viewerID, _ := middlewares.GetAuthUsername(context.GetHeader("Authorization"))
+	allActivities, err := buildActivitiesFromExerciseDays(exerciseDays, viewerID)
 	if err != nil {
 		logger.Log.Info("Failed to build activities. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

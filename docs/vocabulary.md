@@ -19,6 +19,7 @@ this page is the bridge between the two.
 | **Saved workout** | A workout beyond the weekly goal, kept to make up a later short week ("Use saved workouts"). Never "carry-over", "bank" or "credit" in the UI. See [flexible-workouts.md](flexible-workouts.md). | computed; opt-in `CarryOverUse` | "carry-over" (`CarryOverMax`, `carry_used`, `/carryover`) |
 | **Streak** | Weeks in a row at 100% of the weekly goal (see [streaks.md](streaks.md)). | — | — |
 | **Gear** | Shoes, bikes and the like, tracked by distance or time. | `Gear` | — |
+| **Trained with** | The people tagged on a workout ("Alice went for a run with Bob"). Two who tag each other share a joint entry ("… together"). See [partners.md](partners.md). | `ExercisePartner` | "partner", "partners" |
 | **Record** | The best you have done for one measure of one activity type: longest run, heaviest bench press set. "Personal record" in full; never "PR" or "PB" in the UI. | computed (`PersonalRecord`) | "record" |
 | **Best effort** | The fastest stretch of an activity over a fixed distance (the 5 km inside a 12 km run). Feeds the time records. | `BestEffort` | "best effort" |
 

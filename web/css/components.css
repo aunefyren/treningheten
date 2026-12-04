@@ -1551,6 +1551,19 @@ label {
   margin: 0 0.25rem;
 }
 
+/* A joint workout (docs/partners.md): the second person's avatar overlaps the first one's
+   lower-right edge, ring on ring, inside the same 3rem slot. */
+.activity-photo-wrapper--joint { position: relative; }
+.activity-photo-wrapper--joint .activity-user-photo { width: 2.4rem; height: 2.4rem; }
+.activity-user-photo--second {
+  position: absolute;
+  right: -0.35rem;
+  bottom: -0.35rem;
+  box-shadow: 0 0 0 0.15rem var(--white);
+}
+
+.activity-untag { margin-top: 0.35rem; }
+
 .activity-strava-wrapper {
   max-width: 20%;
   width: auto;

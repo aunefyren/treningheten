@@ -173,8 +173,13 @@ const sharedActivityFeedLimit = 50
 // Private sessions are dropped unconditionally, including for the owner's own view of their
 // own feed: this builder backs three endpoints and every one of them is a social surface, so
 // one rule beats a viewer-aware branch. Your private sessions stay in the /exercises timeline
-// and the builder.
-func buildActivitiesFromExerciseDays(exerciseDays []models.ExerciseDay) ([]models.Activity, error) {
+// and the builder. A private session's partner tags therefore never show either.
+//
+// Partners (docs/partners.md) are the one viewer-aware part: an entry names only the tagged
+// users who are the viewer's own season peers (or the viewer), and counts the rest in
+// HiddenPartners. Sessions tagging each other on the same day merge into one joint entry
+// (see mergeJointActivities).
+func buildActivitiesFromExerciseDays(exerciseDays []models.ExerciseDay, viewerID uuid.UUID) ([]models.Activity, error) {
 	exerciseDayObjects, err := ConvertExerciseDaysToExerciseDayObjects(exerciseDays)
 	if err != nil {
 		return nil, errors.New("Failed to convert exercise day to exercise day objects.")
@@ -187,7 +192,7 @@ func buildActivitiesFromExerciseDays(exerciseDays []models.ExerciseDay) ([]model
 		return nil, errors.New("Failed to find general action object.")
 	}
 
-	activities := []models.Activity{}
+	entries := []feedEntry{}
 	for _, exerciseDayObject := range exerciseDayObjects {
 		for _, exercise := range exerciseDayObject.Exercises {
 			if !exercise.IsOn || !exercise.Enabled || exercise.Private {
@@ -221,14 +226,146 @@ func buildActivitiesFromExerciseDays(exerciseDays []models.ExerciseDay) ([]model
 				activity.Actions = append(activity.Actions, *generalAction)
 			}
 
-			activities = append(activities, activity)
+			entries = append(entries, feedEntry{
+				activity: activity,
+				day:      exerciseDayObject.Date.Format("2006-01-02"),
+				partners: exercise.Partners,
+			})
 		}
+	}
+
+	activities, err := mergeJointActivities(entries, viewerID)
+	if err != nil {
+		return nil, err
 	}
 
 	sort.Slice(activities, func(i, j int) bool {
 		return activities[j].Time.Before(activities[i].Time)
 	})
 
+	return activities, nil
+}
+
+// feedEntry is one session on its way into the feed, with what the partner merge needs.
+type feedEntry struct {
+	activity models.Activity
+	day      string // the session's exercise day, YYYY-MM-DD
+	partners []models.PublicUser
+}
+
+func (entry feedEntry) tags(userID uuid.UUID) bool {
+	for _, partner := range entry.partners {
+		if partner.ID == userID {
+			return true
+		}
+	}
+	return false
+}
+
+// mergeJointActivities folds sessions that tag each other on the same day into one entry: A's
+// session tags B and B's session that day tags A. Groups merge transitively. The entry is the
+// group's earliest session (its headline and logos), with the others' owners as Participants
+// and every member's Strava links. A one-sided tag merges nothing; it shows as a partner.
+// Partners are then limited to people the viewer may see: their season peers and themself.
+func mergeJointActivities(entries []feedEntry, viewerID uuid.UUID) ([]models.Activity, error) {
+	parent := make([]int, len(entries))
+	for i := range parent {
+		parent[i] = i
+	}
+	var find func(int) int
+	find = func(i int) int {
+		if parent[i] != i {
+			parent[i] = find(parent[i])
+		}
+		return parent[i]
+	}
+
+	type ownerDay struct {
+		owner uuid.UUID
+		day   string
+	}
+	byOwnerDay := map[ownerDay][]int{}
+	anyPartners := false
+	for i, entry := range entries {
+		key := ownerDay{entry.activity.User.ID, entry.day}
+		byOwnerDay[key] = append(byOwnerDay[key], i)
+		if len(entry.partners) > 0 {
+			anyPartners = true
+		}
+	}
+	for i, entry := range entries {
+		for _, partner := range entry.partners {
+			for _, j := range byOwnerDay[ownerDay{partner.ID, entry.day}] {
+				if entries[j].tags(entry.activity.User.ID) {
+					parent[find(i)] = find(j)
+				}
+			}
+		}
+	}
+
+	visible := map[uuid.UUID]bool{viewerID: true}
+	if anyPartners && viewerID != uuid.Nil {
+		peers, err := seasonPeerSet(viewerID)
+		if err != nil {
+			return nil, errors.New("Failed to get season peers.")
+		}
+		for peerID := range peers {
+			visible[peerID] = true
+		}
+	}
+
+	groups := map[int][]int{}
+	order := []int{}
+	for i := range entries {
+		root := find(i)
+		if _, found := groups[root]; !found {
+			order = append(order, root)
+		}
+		groups[root] = append(groups[root], i)
+	}
+
+	activities := make([]models.Activity, 0, len(order))
+	for _, root := range order {
+		members := groups[root]
+		primary := members[0]
+		for _, member := range members[1:] {
+			if entries[member].activity.Time.Before(entries[primary].activity.Time) {
+				primary = member
+			}
+		}
+
+		activity := entries[primary].activity
+		activity.Participants = []models.PublicUser{}
+		activity.Partners = []models.PublicUser{}
+		inEntry := map[uuid.UUID]bool{activity.User.ID: true}
+		for _, member := range members {
+			if member == primary {
+				continue
+			}
+			other := entries[member].activity
+			if !inEntry[other.User.ID] {
+				inEntry[other.User.ID] = true
+				activity.Participants = append(activity.Participants, other.User)
+			}
+			activity.StravaIDs = append(activity.StravaIDs, other.StravaIDs...)
+		}
+
+		listed := map[uuid.UUID]bool{}
+		for _, member := range members {
+			for _, partner := range entries[member].partners {
+				if inEntry[partner.ID] || listed[partner.ID] {
+					continue
+				}
+				listed[partner.ID] = true
+				if visible[partner.ID] {
+					activity.Partners = append(activity.Partners, partner)
+				} else {
+					activity.HiddenPartners++
+				}
+			}
+		}
+		activities = append(activities, activity)
+	}
 	return activities, nil
 }
 
@@ -279,7 +416,7 @@ func APIGetSharedActivities(context *gin.Context) {
 		return
 	}
 
-	activities, err := buildActivitiesFromExerciseDays(exerciseDays)
+	activities, err := buildActivitiesFromExerciseDays(exerciseDays, userID)
 	if err != nil {
 		logger.Log.Info("Failed to build activities. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

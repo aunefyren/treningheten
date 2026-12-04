@@ -11,6 +11,7 @@ push and opens its page on click.
 | `news` | a news post | `/news` | — |
 | `alert` | Sunday reminders, a lost week | `/` | — |
 | `debt` | a wheel to spin, a spin to check, a win | `/wheel?debt_id=…` | the debt id |
+| `partner` | someone tagged you on their workout ([partners.md](partners.md)); sent to devices with account alerts on | `/` | — |
 | `account` | a broken integration ([integration-health.md](integration-health.md)) | `/account` | — |
 | `wrapped` | an admin push announcing the year in review ([wrapped.md](wrapped.md)) | `/wrapped` | — |
 

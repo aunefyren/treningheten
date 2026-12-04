@@ -797,6 +797,11 @@ func ConvertExerciseToExerciseObject(exercise models.Exercise) (exerciseObject m
 	exerciseObject.IsOn = exercise.IsOn
 	exerciseObject.CountsTowardGoal = exercise.CountsTowardGoal
 	exerciseObject.Private = exercise.Private
+	exerciseObject.Partners, err = exercisePartnerUsers(exercise.ID)
+	if err != nil {
+		logger.Log.Info("Failed to get partners for exercise. Error: " + err.Error())
+		return exerciseObject, errors.New("Failed to get partners for exercise.")
+	}
 	exerciseObject.UpdatedAt = exercise.UpdatedAt
 	exerciseObject.Duration = exercise.Duration
 	exerciseObject.HevyWorkoutID = exercise.HevyWorkoutID

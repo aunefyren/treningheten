@@ -2331,6 +2331,33 @@ function generateActivityHTML(activity) {
 
     var dateObject = new Date(activity.time)
 
+    // A joint workout (docs/partners.md) names everyone whose own workout merged in; tagged
+    // partners follow as "with …", and partners the viewer shares no season with are counted.
+    const participants = activity.participants || [];
+    const partners = activity.partners || [];
+    const owners = [activity.user].concat(participants);
+    var sentence = escapeHTML(joinNames(owners.map(user => user.first_name))) + " " + activitySentence;
+    if (participants.length > 0) {
+        sentence += " together";
+    }
+    const withNames = partners.map(user => escapeHTML(user.first_name));
+    if (activity.hidden_partners > 0) {
+        withNames.push(activity.hidden_partners + (activity.hidden_partners === 1 ? " other" : " others"));
+    }
+    if (withNames.length > 0) {
+        sentence += " with " + joinNames(withNames);
+    }
+
+    var removeTagHTML = "";
+    if (partners.some(user => user.id === user_id)) {
+        removeTagHTML = `<button type="button" class="btn btn--ghost btn--sm activity-untag" data-action="removePartnerTag" data-exercise-id="${activity.id}">Remove me</button>`;
+    }
+
+    var photoHTML = activityPhotoHTML(activity.user, "");
+    if (participants.length > 0) {
+        photoHTML += activityPhotoHTML(participants[0], " activity-user-photo--second");
+    }
+
     activityHTML = `
         <div class="activity">
 
@@ -2339,16 +2366,15 @@ function generateActivityHTML(activity) {
             </div>
 
             <div class="activity-sections">
-                <div class="activity-photo-wrapper">
-                    <div class="activity-user-photo" title="` + escapeHTML(activity.user.first_name + " " + activity.user.last_name) + `" data-action="openURL" data-href="/users/${activity.user.id}">
-                        <img class="activity-user-photo-img" src="${profileImageURL(activity.user.id, true)}" data-fallback="placeholder">
-                    </div>
+                <div class="activity-photo-wrapper${participants.length > 0 ? " activity-photo-wrapper--joint" : ""}">
+                    ${photoHTML}
                 </div>
 
                 <div class="activity-details">
                     <div>
-                        ${escapeHTML(activity.user.first_name)} ${activitySentence}!
+                        ${sentence}!
                     </div>
+                    ${removeTagHTML}
 
                     <div class="activity-logo-wrapper">
                         ${activityLogoBarHTML}
@@ -2365,6 +2391,40 @@ function generateActivityHTML(activity) {
     `;
 
     return activityHTML;
+}
+
+function activityPhotoHTML(user, extraClass) {
+    return `
+        <div class="activity-user-photo${extraClass}" title="${escapeHTML(user.first_name + " " + user.last_name)}" data-action="openURL" data-href="/users/${user.id}">
+            <img class="activity-user-photo-img" src="${profileImageURL(user.id, true)}" data-fallback="placeholder">
+        </div>
+    `;
+}
+
+// removePartnerTag takes the viewer's own tag off someone else's workout.
+function removePartnerTag(exerciseID) {
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState == 4) {
+            try {
+                var result = JSON.parse(this.responseText);
+            } catch(e) {
+                error("Could not reach API.");
+                return;
+            }
+            if (result.error) {
+                error(result.error);
+            } else {
+                success("Tag removed.");
+                getActivities();
+            }
+        }
+    };
+    xhttp.withCredentials = true;
+    xhttp.open("delete", api_url + "auth/exercises/" + exerciseID + "/partners/me");
+    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send();
 }
 
 function placeSeasonAlternatives(seasonObject, userID, alternatives) {
@@ -2414,7 +2474,8 @@ function bindFrontpageActions() {
         enablePushFromPrompt: function(element, event) { event.preventDefault(); enablePushFromPrompt(); },
         dismissPushPrompt: function(element, event) { event.preventDefault(); dismissPushPrompt(); },
         setPrizeReceived: function(element) { setPrizeReceived(element.dataset.debtId); },
-        deleteGoal: function(element) { deleteGoal(element.dataset.goalId); }
+        deleteGoal: function(element) { deleteGoal(element.dataset.goalId); },
+        removePartnerTag: function(element) { removePartnerTag(element.dataset.exerciseId); }
     });
     on_action(body, {
         switchSeason: function(element) { switchSeason(element.dataset.userId); }
