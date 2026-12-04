@@ -226,8 +226,13 @@ func TestBackfillHevyCustomActions(t *testing.T) {
 	alice := makeTestUser(t, "alice-custom@test.dev", nil)
 	bob := makeTestUser(t, "bob-custom@test.dev", nil)
 
+	// Each session gets its own day, a day apart in creation order, so "the earliest logged
+	// spelling names the action" has one answer on every database.
+	firstDay := time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC)
+	sessions := 0
 	newSession := func(userID uuid.UUID, hevyWorkoutID *string) uuid.UUID {
-		day := models.ExerciseDay{UserID: &userID, Enabled: true, Date: time.Now()}
+		day := models.ExerciseDay{UserID: &userID, Enabled: true, Date: firstDay.AddDate(0, 0, sessions)}
+		sessions++
 		day.ID = uuid.New()
 		insertRow(t, &day)
 		exercise := models.Exercise{ExerciseDayID: day.ID, Enabled: true, IsOn: true, HevyWorkoutID: hevyWorkoutID}
