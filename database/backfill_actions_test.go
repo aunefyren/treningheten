@@ -414,3 +414,41 @@ func TestOperationPositions(t *testing.T) {
 		t.Errorf("reordered set position = %d, want 0", reordered.Position)
 	}
 }
+
+func TestBackfillActionGearTypes(t *testing.T) {
+	newTestDB(t)
+
+	newAction := func(name string, stravaName string, gearType string) uuid.UUID {
+		action := models.Action{Enabled: true, Name: name, Type: "moving", StravaName: stravaName, GearType: gearType}
+		action.ID = uuid.New()
+		insertRow(t, &action)
+		return action.ID
+	}
+	run := newAction("Run", "Run", "")
+	gravel := newAction("Gravel", "GravelRide", "")
+	hike := newAction("Hike", "hike", "")
+	padel := newAction("Padel", "Padel", "")
+	custom := newAction("Garage Loop", "", "")
+	kept := newAction("Spin Ride", "Ride", models.GearTypeOther)
+
+	backfillActionGearTypes()
+	backfillActionGearTypes() // idempotent
+
+	tests := []struct {
+		name string
+		id   uuid.UUID
+		want string
+	}{
+		{"run is done in shoes", run, models.GearTypeShoe},
+		{"gravel ride is done on a bike", gravel, models.GearTypeBike},
+		{"strava names match case-insensitively", hike, models.GearTypeShoe},
+		{"padel carries no gear type", padel, ""},
+		{"actions without a strava name stay empty", custom, ""},
+		{"a set gear type is never overwritten", kept, models.GearTypeOther},
+	}
+	for _, tc := range tests {
+		if got := loadAction(t, tc.id).GearType; got != tc.want {
+			t.Errorf("%s: gear type %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

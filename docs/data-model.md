@@ -195,13 +195,16 @@ Strava and media features read.
 - **Action** (`models/operation.go`) — the **catalog** of activity types (run, bench
   press, …): names (incl. `NorwegianName`, `StravaName`, `HevyTemplateID` for import
   mapping), `Type` (how it is measured), `Category` (what kind of training — drives the
-  session headline), `Equipment`, `BodyPart`, `HasLogo`. Shared reference data, except where
+  session headline), `Equipment`, `BodyPart`, `HasLogo`, `GearType` (the gear it is done in,
+  `shoe`/`bike`/`other` or empty; picks which primary gear a new activity gets, see
+  [gear.md](gear.md#primary-gear)). Shared reference data, except where
   `UserID` is set: then the action is **private** to that user (their builder-made
   types and Hevy custom exercises). Catalog lookups ignore private actions; the picker and
   per-action reads use "visible to the user" lookups (catalog plus own). See
   [exercises.md](exercises.md#private-activity-types) and
   [exercises.md](exercises.md#session-headline-title-feed-phrase-logos).
-- **Gear** (`models/gear.go`) — a piece of equipment (shoe/bike) a user logs against,
+- **Gear** (`models/gear.go`) — a piece of equipment (shoe/bike/other) a user logs against, with
+  at most one primary per type,
   linked per-operation via `Operation.GearID`. Total distance is **computed** from
   linked operations, not stored (`GearObject.Distance`). See [gear.md](gear.md).
 - **UserActivityGoalSetting** (`models/useractivitygoalsetting.go`) — a per-user, per-`Action`

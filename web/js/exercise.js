@@ -440,6 +440,68 @@ function placeExerciseDay(exerciseDay) {
 
 var exerciseCache = {};
 
+// ── Workout summaries ───────────────────────────────────────────────────────
+// Each workout's totals come from the feed endpoint filtered to this day
+// (GET /auth/activities?exercise_day_id=…) — the same models.SessionFeedItem the /exercises
+// feed shows — rather than being re-derived from the raw sets here. They are refetched after
+// every edit (debounced), and only the scoreboards and activity metric lines are re-rendered,
+// so focus stays in the field being edited. See docs/exercises.md, "Workout summary".
+var summaryByExerciseID = {};
+var activitySummaryByOperationID = {};
+var summaryRefreshTimer = null;
+
+function refreshDaySummaries() {
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState != 4) return;
+        var response;
+        try {
+            response = JSON.parse(this.responseText);
+        } catch(e) {
+            console.log(e + ' - Response: ' + this.responseText);
+            return;
+        }
+        if (response.error) {
+            console.log("Failed to load workout summaries: " + response.error);
+            return;
+        }
+        summaryByExerciseID = {};
+        activitySummaryByOperationID = {};
+        (response.sessions || []).forEach(session => {
+            summaryByExerciseID[session.exercise_id] = session;
+            (session.activities || []).forEach(activity => {
+                activitySummaryByOperationID[activity.operation_id] = activity;
+            });
+        });
+        placeWorkoutSummaries();
+    };
+    xhttp.withCredentials = true;
+    xhttp.open("get", api_url + "auth/activities?limit=100&exercise_day_id=" + encodeURIComponent(exerciseDayID));
+    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send();
+}
+
+function scheduleSummaryRefresh() {
+    clearTimeout(summaryRefreshTimer);
+    summaryRefreshTimer = setTimeout(refreshDaySummaries, 400);
+}
+
+// placeWorkoutSummaries re-renders every scoreboard and activity metric line from the
+// summary maps, leaving the rest of the page (and any focused input) alone.
+function placeWorkoutSummaries() {
+    document.querySelectorAll('.ws-slot').forEach(slot => {
+        slot.innerHTML = workoutScoreboardHTML(summaryByExerciseID[slot.dataset.exerciseId]);
+    });
+    document.querySelectorAll('.we-op-metrics').forEach(line => {
+        line.innerHTML = activityMetricsLineHTML(activitySummaryByOperationID[line.dataset.operationId]);
+    });
+}
+
+function workoutScoreboardSlotHTML(exercise) {
+    return `<div class="ws-slot" data-exercise-id="${exercise.id}">${workoutScoreboardHTML(summaryByExerciseID[exercise.id])}</div>`;
+}
+
 function placeExercises(exercises) {
     exercisesHTML = "";
     counter = 1;
@@ -463,6 +525,7 @@ function placeExercises(exercises) {
     });
 
     document.getElementById('exercisesWrapper').innerHTML = exercisesHTML;
+    refreshDaySummaries();
     placeDayEmpty();
     placeDayGear();
     placeCombineButton();
@@ -548,7 +611,6 @@ function renderWorkoutSummary(exercise, count) {
         dateLine = day + " · " + clock;
     }
 
-    const totalDuration = exercise.duration ? secondsToDurationString(exercise.duration) : "—";
     // The server's headline names the session (the source's own title, else one generated from
     // the activity categories); the joined activity titles are only a fallback.
     const summaryLine = (exercise.headline && exercise.headline.title)
@@ -569,11 +631,8 @@ function renderWorkoutSummary(exercise, count) {
                         <span class="wv-session-summary">${escapeHTML(summaryLine)}${noCountBadge}${privateBadge}</span>
                         ${partnersSummaryHTML(exercise)}
                     </div>
-                    <div class="wv-session-total">
-                        <span class="wv-total-value">${totalDuration}</span>
-                        <span class="wv-total-label">Total</span>
-                    </div>
                 </div>
+                ${workoutScoreboardSlotHTML(exercise)}
                 ${renderSessionActionRow(exercise, count)}
                 <div class="wv-activities">
                     ${subCards}
@@ -2122,6 +2181,8 @@ function renderWorkoutEditor(exercise, count) {
                         ${sessionDeleteButton(exercise, count)}
                     </div>
                 </div>
+                ${workoutScoreboardSlotHTML(exercise)}
+                <h3 class="we-section-title">Workout</h3>
                 <div class="we-session-fields">
                     <label class="we-field">
                         <span class="we-field-label">Time</span>
@@ -2145,6 +2206,7 @@ function renderWorkoutEditor(exercise, count) {
                 <textarea class="we-note" id="exercise-note-${exercise.id}" rows="2" placeholder="Workout note" ${onChange}>${escapeHTML(exercise.note || '')}</textarea>
                 ${stravaLinks}
                 <div class="we-exercises" id="operationsWrapper-${exercise.id}">
+                    <h3 class="we-section-title">Activities${exercise.operations.length > 0 ? ` <span class="we-section-count">${exercise.operations.length}</span>` : ""}</h3>
                     ${generateOperationsHTML(exercise.operations, exercise.id)}
                 </div>
             </div>
@@ -2200,6 +2262,7 @@ function generateOperationHTML(operation) {
 
     return `
         <div class="we-exercise-head">
+            <span class="we-op-index" title="Activity ${operationPosition(operation)} in this workout">${operationPosition(operation)}</span>
             <select class="we-type-select" id="operation-type-text-${operation.id}" title="Type" data-action="updateOperation" data-operation-id="${operation.id}">
                 <option value="lifting" ${liftingSel}>💪</option>
                 <option value="moving" ${movingSel}>🏃</option>
@@ -2216,6 +2279,8 @@ function generateOperationHTML(operation) {
             ${moveButtonsHTML("moveOperation", `data-operation-id="${operation.id}"`, operationIndex, operationCount, "activity")}
         </div>
 
+        <div class="we-op-metrics" data-operation-id="${operation.id}">${activityMetricsLineHTML(activitySummaryByOperationID[operation.id])}</div>
+
         ${gearRowHTML}
 
         ${generateTagSelectorHTML(operation)}
@@ -2227,6 +2292,15 @@ function generateOperationHTML(operation) {
 
         ${generateOperationSetsHTML(operation.operation_sets, operation)}
     `;
+}
+
+// operationPosition is the activity's 1-based place in its workout, read from the cache so a
+// re-rendered card (placeOperation) keeps its number.
+function operationPosition(operation) {
+    const exercise = exerciseCache[operation.exercise];
+    if (!exercise || !exercise.operations) return 1;
+    const index = exercise.operations.findIndex(o => o && o.id === operation.id);
+    return index === -1 ? exercise.operations.length + 1 : index + 1;
 }
 
 function generateOperationSetsHTML(operationSets, operation) {
@@ -2529,6 +2603,7 @@ function rerenderExerciseEditor(exerciseID) {
     document.getElementById('exercise-' + exerciseID).innerHTML = generateExerciseHTML(exercise, exercise._count, true);
     afterEditorRender(exerciseID);
     placeDayGear();
+    scheduleSummaryRefresh();
 }
 
 // Remove an operation from whichever cached exercise holds it; returns that id.
@@ -2611,10 +2686,11 @@ function updateOperation(operationID) {
         "description": description,
     };
 
-    // Only moving ops render a gear selector; when present, send its value so
-    // an empty selection clears gear and any other selection assigns it.
+    // Gear-carrying activities render a gear selector. Its value is sent only when the user
+    // changed it ("" clears the gear), so other edits leave gear to the server: picking an
+    // activity type with a gear type fills in that type's primary (docs/gear.md).
     var gearEl = document.getElementById('operation-gear-' + operationID);
-    if (gearEl) {
+    if (gearEl && gearEl.value !== storedOperationGearID(operationID)) {
         form_obj["gear_id"] = gearEl.value;
     }
 
@@ -2665,6 +2741,7 @@ function syncOperationToCache(operation) {
         exercise.operations[idx] = operation;
     }
     placeDayGear();
+    scheduleSummaryRefresh();
 }
 
 function updateOperationSet(operationSetID, setCount) {
@@ -2803,6 +2880,7 @@ function updateExercise(exerciseID, on, count, originalTimeString, fromEditor = 
                 // Deleting, restoring or changing what counts moves the week's numbers.
                 getExerciseDayWeek(exerciseDayID);
                 placeDayGear();
+                scheduleSummaryRefresh();
             }
 
         }
@@ -3088,6 +3166,16 @@ function addAction(operationID) {
                 </select>
             </div>
             <div class="trm-field">
+                <span class="trm-label">Done in</span>
+                <select class="trm-select" id="new-action-gear-type-input-${operationID}" name="new-action-gear-type-input">
+                    <option value="">No particular gear</option>
+                    <option value="shoe">Shoes</option>
+                    <option value="bike">A bike</option>
+                    <option value="other">Other gear</option>
+                </select>
+                <span class="field-hint">New activities of this type get your primary gear of that kind.</span>
+            </div>
+            <div class="trm-field">
                 <span class="trm-label">Body part</span>
                 <input class="trm-input" type="text" id="new-action-bodypart-input-${operationID}" name="new-action-bodypart-input" placeholder="Legs" value="">
             </div>
@@ -3129,31 +3217,29 @@ function loadGearList() {
 }
 
 // The gear assigned to a session is the gear shared by its operations. When the
-// operations disagree (a combined session with mixed gear) nothing is shown; for
-// a session with no gear yet, the user's primary gear is suggested as the default.
+// operations disagree (a combined session with mixed gear), or none has gear yet, nothing is
+// shown. There is no primary fallback: primary gear is per type, and the server saves it onto
+// each activity itself (docs/gear.md).
 function currentSessionGearID(exercise) {
     const ops = (exercise.operations || []).filter(operationTakesGear);
-    if (ops.length > 0) {
-        const ids = ops.map(o => (o.gear ? o.gear.id : ""));
-        const first = ids[0];
-        if (ids.every(id => id === first)) {
-            return first;
-        }
-        return "";
-    }
-    const primary = gearList.find(g => g.is_primary && !g.retired);
-    return primary ? primary.id : "";
+    if (ops.length === 0) return "";
+    const ids = ops.map(o => (o.gear ? o.gear.id : ""));
+    return ids.every(id => id === ids[0]) ? ids[0] : "";
 }
 
-// Gear for a single operation: its stored gear, else (for a moving op with none)
-// suggest the user's primary — matching the session default. The suggestion is saved by the
-// next updateOperation, so time-based activities get none: the primary is usually running
-// shoes, and editing a padel card must not quietly assign them.
+// Gear for a single operation: what is stored. The selector never shows an unsaved
+// suggestion — the server fills in the primary when an activity type is picked.
 function currentOperationGearID(operation) {
-    if (operation.gear) return operation.gear.id;
-    if (operation.type !== 'moving') return "";
-    const primary = gearList.find(g => g.is_primary && !g.retired);
-    return primary ? primary.id : "";
+    return operation.gear ? operation.gear.id : "";
+}
+
+// storedOperationGearID reads an operation's saved gear from the cache ("" for none).
+function storedOperationGearID(operationID) {
+    for (const exerciseID in exerciseCache) {
+        const operation = (exerciseCache[exerciseID].operations || []).find(o => o && o.id === operationID);
+        if (operation) return currentOperationGearID(operation);
+    }
+    return "";
 }
 
 function gearOptionLabel(gear) {
@@ -3375,21 +3461,21 @@ function setExerciseGear(exerciseID, gearID) {
     xhttp.send(JSON.stringify(form_obj));
 }
 
+// The day page's gear modal is a quick pick: the active gear by type, with usage and the
+// primary marked, plus a short add form. Editing, retiring and deleting happen on /gear.
 function openGearModal() {
     closeAllLists();
     // While the modal is open, any gear change re-renders its body and refreshes the on-page selectors.
     onGearChanged = function() { renderGearModalBody(); refreshGearSelectors(); placeDayGear(); };
-    TRModal.open({ eyebrow: "Gear", title: "Manage gear", body: `<div class="gear-empty">Loading gear…</div>` });
+    TRModal.open({ eyebrow: "Gear", title: "Your gear", body: `<div class="gear-empty">Loading gear…</div>` });
     getGear();
 }
 
-// Renders the shared gear list + add form into the modal body (same `.gear-*` markup as the /gear
-// page, via gear-shared.js), plus a link out to the full page.
 function renderGearModalBody() {
     TRModal.setBody(`
-        <div class="gear-list">${gearListHTML()}</div>
-        ${gearAddFormHTML()}
-        <p class="gear-empty u-mt-sm"><a href="/gear">Open the full gear page →</a></p>
+        ${gearQuickListHTML()}
+        ${gearQuickAddHTML()}
+        <p class="gear-quick-manage"><a href="/gear">Edit, retire or delete gear on the gear page</a></p>
     `);
 }
 
@@ -3403,6 +3489,7 @@ function createAction(operationID) {
     var body_part = document.getElementById('new-action-bodypart-input-' + operationID).value
     const category = document.getElementById('new-action-category-input-' + operationID).value;
     const equipment = document.getElementById('new-action-equipment-input-' + operationID).value;
+    const gearType = document.getElementById('new-action-gear-type-input-' + operationID).value;
     const sharedInput = document.getElementById('new-action-shared-input-' + operationID);
     const shared = sharedInput ? sharedInput.checked : false;
 
@@ -3414,6 +3501,7 @@ function createAction(operationID) {
         "body_part": body_part,
         "category": category,
         "equipment": equipment,
+        "gear_type": gearType,
         "shared": shared
     };
 

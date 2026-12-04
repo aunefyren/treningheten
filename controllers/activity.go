@@ -57,6 +57,14 @@ func parseActivityFeedFilter(context *gin.Context) (models.ActivityFeedFilter, e
 		filter.ActionID = &actionID
 	}
 
+	if value := strings.TrimSpace(context.Query("exercise_day_id")); value != "" {
+		exerciseDayID, err := uuid.Parse(value)
+		if err != nil {
+			return filter, errors.New("Invalid exercise day id.")
+		}
+		filter.ExerciseDayID = &exerciseDayID
+	}
+
 	if value := strings.TrimSpace(context.Query("start")); value != "" {
 		parsed, err := parseActivityFeedTime(value)
 		if err != nil {

@@ -1165,6 +1165,119 @@
 
 /* .gear-btn retired — the "Add gear" button now uses the shared .btn (.btn--primary). */
 
+/* ── /gear page groups — one per gear type, as each type has its own primary ── */
+/* Groups sit in .gear-list's column; their cards keep the list's own rhythm. */
+.gear-group,
+.gear-retired {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+}
+.gear-group + .gear-group { margin-top: 0.8rem; }
+
+.gear-group-title {
+    font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--darkblue);
+    margin: 0;
+}
+
+.gear-retired { margin-top: 0.8rem; }
+
+.gear-retired-summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--mediumblue);
+    padding: 0.35rem 0;
+}
+
+.gear-retired-count,
+.we-section-count {
+    display: inline-block;
+    min-width: 1.4rem;
+    padding: 0 0.4rem;
+    border-radius: var(--radius-pill);
+    background: var(--inset-bg);
+    border: 1px solid var(--inset-border);
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--mediumblue);
+    vertical-align: middle;
+}
+
+.gear-toggle input:disabled { cursor: not-allowed; }
+
+/* ── Day page quick-pick modal — read-only gear by type, a short add form ── */
+.gear-quick-group + .gear-quick-group { margin-top: 1rem; }
+
+.gear-quick-title {
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--darkblue);
+    margin: 0 0 0.4rem;
+}
+
+.gear-quick-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.gear-quick-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 0.75rem;
+    background: var(--inset-bg);
+    border: 1px solid var(--inset-border);
+    border-radius: var(--radius-sm);
+}
+
+.gear-quick-glyph { flex-shrink: 0; width: 1.4rem; text-align: center; }
+
+.gear-quick-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    color: var(--darkblue);
+    overflow-wrap: anywhere;
+}
+
+.gear-quick-nick { font-weight: 400; color: var(--mediumblue); }
+
+.gear-quick-primary { flex-shrink: 0; color: var(--mediumblue); }
+
+.gear-quick-usage {
+    flex-shrink: 0;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--darkblue);
+}
+
+.gear-quick-add { margin-top: 1.25rem; }
+
+.gear-quick-add-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+}
+/* Name on its own row when narrow; the type and the button share the next. */
+.gear-quick-add-fields .trm-input { flex: 1 1 14rem; width: auto; }
+.gear-quick-add-fields .trm-select { flex: 1 0 7rem; width: auto; }
+.gear-quick-add-fields .btn { flex: 0 0 auto; }
+
+.gear-quick-manage { margin: 1rem 0 0; font-size: 0.9rem; }
+
 @media (max-width: 480px) {
     .gear-item {
         flex-wrap: wrap;

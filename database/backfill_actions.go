@@ -46,6 +46,26 @@ func backfillActionCategories() {
 	logger.Log.Info("Backfilled categories for " + strconv.Itoa(updated) + " actions.")
 }
 
+// backfillActionGearTypes gives actions with a gear-bearing Strava sport type (runs, rides,
+// walks, hikes — models.ActionGearTypeForStravaName) their Action.GearType. Self-limiting:
+// only actions whose gear type is still empty match, so a set value is never overwritten.
+// Actions with another sport type stay empty and are never matched.
+func backfillActionGearTypes() {
+	for gearType, stravaNames := range models.ActionGearStravaNames() {
+		result := Instance.Model(&models.Action{}).
+			Where("LOWER(actions.strava_name) IN ?", stravaNames).
+			Where("actions.gear_type IS NULL OR actions.gear_type = ?", "").
+			Update("gear_type", gearType)
+		if result.Error != nil {
+			logger.Log.Warn("Failed to backfill gear type '" + gearType + "' on actions. Error: " + result.Error.Error())
+			continue
+		}
+		if result.RowsAffected > 0 {
+			logger.Log.Info("Backfilled gear type '" + gearType + "' on " + strconv.FormatInt(result.RowsAffected, 10) + " actions.")
+		}
+	}
+}
+
 // backfillHevyOperationNotes moves a Hevy catalog exercise's per-exercise note out of
 // Operation.Note (the activity's title slot) into Operation.Description, where the importer now
 // writes it. Only imports set Operation.Note, and custom Hevy exercises (no action) keep their

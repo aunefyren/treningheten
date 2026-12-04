@@ -78,29 +78,48 @@
   letter-spacing: 0.01em;
 }
 
-.wv-session-total {
+/* ── Workout scoreboard — the workout's totals, read from the feed ─────────
+   A row of display-font figures (value over a sentence-case caption) in the workout's header,
+   in the read view and, live, in the editor. Deliberately unboxed: the workout's own numbers
+   sit flat on the panel and each activity is a boxed card, so the two levels never look alike.
+   A <dl>: the caption is the <dt>, shown under its value. */
+.ws-board {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  text-align: right;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  min-height: 2.75rem;
 }
 
-.wv-total-value {
+.ws-figure {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.ws-value {
+  margin: 0;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(1.8rem, 6vw, 2.6rem);
+  font-size: clamp(1.35rem, 4.6vw, 1.85rem);
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
+  color: var(--darkblue);
+  white-space: nowrap;
 }
 
-.wv-total-label {
-  font-size: 0.65rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  margin-top: 0.15rem;
+.ws-caption {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--mediumblue);
+}
+
+.ws-board-empty {
+  align-items: center;
+  font-size: 0.9rem;
+  color: var(--mediumblue);
 }
 
 /* ── Action row ──────────────────────────────────────────────────────────── */
@@ -1068,8 +1087,52 @@ button.wv-split:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus
 }
 .we-strava-link img { height: 0.85rem; filter: invert(46%) sepia(83%) saturate(2500%) hue-rotate(354deg); }
 
+/* ── Editor sections — the workout's own fields, then its activities ────── */
+.we-section-title {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--darkblue);
+  margin: 1.5rem 0 0.75rem;
+}
+
 /* ── Exercise cards (vertical list) ──────────────────────────────────────── */
-.we-exercises { margin-top: 1.25rem; }
+.we-exercises { margin-top: 1.75rem; }
+.we-exercises > .we-section-title { margin-top: 0; }
+
+/* The activity's place in its workout, at the head of its card. */
+.we-op-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: var(--radius-circle);
+  background: var(--white);
+  border: 1px solid var(--inset-border);
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--mediumblue);
+}
+
+/* The activity's own totals (its ActivityFeedItem), under its head. */
+.we-op-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  color: var(--mediumblue);
+}
+.we-op-metrics:empty { display: none; }
+.we-op-metric-value {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--darkblue);
+}
 .we-exercise-list { display: flex; flex-direction: column; gap: 1rem; }
 
 .we-exercise {

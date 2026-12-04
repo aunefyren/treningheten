@@ -235,6 +235,7 @@ func Migrate() {
 	mergeDuplicateExerciseDays()
 	capListenedTimeToPlaySpan()
 	backfillActionCategories()
+	backfillActionGearTypes()
 	backfillHevyOperationNotes()
 	backfillHevyStairActionTypes()
 	backfillHevyCustomActions()

@@ -4,6 +4,7 @@ import (
 	"github.com/aunefyren/treningheten/models"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 func GetGearForUser(userID uuid.UUID) (gear []models.Gear, err error) {
@@ -95,14 +96,91 @@ func UpdateGearInDB(gear models.Gear) (models.Gear, error) {
 	return gear, nil
 }
 
-// UnsetPrimaryGearForUser clears the is_primary flag on every gear belonging to
-// a user except exceptID, so a single gear can be promoted to primary.
-func UnsetPrimaryGearForUser(userID uuid.UUID, exceptID uuid.UUID) error {
-	record := Instance.Model(&models.Gear{}).
+// Primary gear is per type: a user has at most one primary shoe, one primary bike and one
+// primary "other" (see docs/gear.md). Retired gear is never primary. The rules live here, in
+// the write helpers, so every path (the API, the Strava import) keeps them.
+
+// UnsetPrimaryGearForUserAndType clears the is_primary flag on every gear of one type
+// belonging to a user except exceptID, so a single gear can be that type's primary.
+func UnsetPrimaryGearForUserAndType(userID uuid.UUID, gearType string, exceptID uuid.UUID) error {
+	return unsetPrimaryGear(Instance, userID, gearType, exceptID)
+}
+
+func unsetPrimaryGear(db *gorm.DB, userID uuid.UUID, gearType string, exceptID uuid.UUID) error {
+	record := db.Model(&models.Gear{}).
 		Where("gear.user_id = ?", userID).
+		Where("gear.type = ?", gearType).
 		Where("gear.id != ?", exceptID).
 		Update("is_primary", false)
 	return record.Error
+}
+
+// GetPrimaryGearForUserAndType returns the user's primary gear of one type, or nil when
+// there is none. Only enabled, non-retired gear counts.
+func GetPrimaryGearForUserAndType(userID uuid.UUID, gearType string) (*models.Gear, error) {
+	return getPrimaryGear(Instance, userID, gearType)
+}
+
+func getPrimaryGear(db *gorm.DB, userID uuid.UUID, gearType string) (*models.Gear, error) {
+	found := []models.Gear{}
+	record := db.Where("gear.enabled = ?", true).
+		Where("gear.user_id = ?", userID).
+		Where("gear.type = ?", gearType).
+		Where("gear.retired = ?", false).
+		Where("gear.is_primary = ?", true).
+		Order("gear.updated_at desc").
+		Limit(1).
+		Find(&found)
+	if record.Error != nil {
+		return nil, record.Error
+	} else if len(found) == 0 {
+		return nil, nil
+	}
+	return &found[0], nil
+}
+
+// CreateGearWithPrimary inserts gear and applies the primary rules in one transaction:
+// retired gear is never primary; the first active gear of a type becomes that type's
+// primary; and gear created as primary demotes the type's previous primary.
+func CreateGearWithPrimary(gear models.Gear) (models.Gear, error) {
+	err := Instance.Transaction(func(tx *gorm.DB) error {
+		if gear.Retired {
+			gear.IsPrimary = false
+		} else if !gear.IsPrimary {
+			current, err := getPrimaryGear(tx, gear.UserID, gear.Type)
+			if err != nil {
+				return err
+			}
+			gear.IsPrimary = current == nil
+		}
+		if err := tx.Create(&gear).Error; err != nil {
+			return err
+		}
+		if gear.IsPrimary {
+			return unsetPrimaryGear(tx, gear.UserID, gear.Type, gear.ID)
+		}
+		return nil
+	})
+	return gear, err
+}
+
+// SaveGearWithPrimary saves gear and, when it is primary, demotes the user's other primary
+// gear of the same type, in one transaction. Retired gear is saved as not primary. Unlike
+// creation it never promotes: un-marking a type's only primary is honoured.
+func SaveGearWithPrimary(gear models.Gear) (models.Gear, error) {
+	if gear.Retired {
+		gear.IsPrimary = false
+	}
+	err := Instance.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&gear).Error; err != nil {
+			return err
+		}
+		if gear.IsPrimary {
+			return unsetPrimaryGear(tx, gear.UserID, gear.Type, gear.ID)
+		}
+		return nil
+	})
+	return gear, err
 }
 
 // GetGearUsageTotalsForUser returns each gear's total logged distance (km) and time

@@ -25,8 +25,9 @@ function load_page(result) {
 
             <div class="module">
                 <div class="text-body u-text-center">
-                    Manage your shoes, bikes and other equipment. Assign gear to a session from an
-                    exercise and its distance and time tally up here.
+                    Your shoes, bikes and other gear, and the distance and time on each. Each type
+                    has one primary, which new runs, rides and walks get automatically. Change the
+                    gear on an activity from its workout.
                 </div>
             </div>
 

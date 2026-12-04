@@ -257,7 +257,8 @@ func TestMovingActivityAndGear(t *testing.T) {
 		t.Errorf("lifting gear = %v, want none", gear)
 	}
 
-	h.ok("PUT", "/api/auth/gear/"+shoeID, token, models.GearUpdateRequest{Name: stringPtr("Racer 2"), Retired: boolPtr(true), IsPrimary: boolPtr(true)})
+	h.ok("PUT", "/api/auth/gear/"+shoeID, token, models.GearUpdateRequest{Name: stringPtr("Racer 2"), Retired: boolPtr(true)})
+	h.expect(http.StatusBadRequest, "PUT", "/api/auth/gear/"+shoeID, token, models.GearUpdateRequest{IsPrimary: boolPtr(true)})
 	h.expect(http.StatusBadRequest, "PUT", "/api/auth/gear/"+shoeID, token, models.GearUpdateRequest{Type: stringPtr("boat")})
 	if code := h.do("PUT", "/api/auth/gear/"+shoeID, strangerToken, models.GearUpdateRequest{Name: stringPtr("mine")}).Code; code < 400 {
 		t.Errorf("stranger updating gear: status = %d, want an error", code)

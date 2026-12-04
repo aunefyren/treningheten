@@ -184,6 +184,9 @@ type Action struct {
 	// see action_category.go); Equipment is what it is performed with ("" when unknown).
 	Category  string `json:"category"`
 	Equipment string `json:"equipment"`
+	// GearType is the kind of gear the action is done in (shoe/bike/other, "" for none). The
+	// builder pre-fills that type's primary gear on a new activity (see docs/gear.md).
+	GearType string `json:"gear_type" gorm:"not null; default: ''"`
 }
 
 type ActionCreationRequest struct {
@@ -195,6 +198,8 @@ type ActionCreationRequest struct {
 	// Category defaults from Type when empty; Equipment is optional.
 	Category  string `json:"category" sanitize:"trim"`
 	Equipment string `json:"equipment" sanitize:"trim"`
+	// GearType is optional: "" (none), shoe, bike or other.
+	GearType string `json:"gear_type" sanitize:"trim,lower"`
 	// Shared puts the action in the global catalog; only admins may set it. Otherwise
 	// the action is private to its creator.
 	Shared bool `json:"shared"`

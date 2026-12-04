@@ -62,6 +62,11 @@ func activityRowsBase(userID uuid.UUID) *gorm.DB {
 		Group("o.id, o.exercise_id, e.exercise_day_id, d.date, e.time, o.action_id, a.name, a.type, a.has_logo, a.strava_name, a.category, a.past_tense_verb, o.note, o.distance_unit, o.weight_unit, e.hevy_workout_id, e.counts_toward_goal, e.private")
 }
 
+// sessionOperationDurationSQL sums a session's enabled activities' own durations. It is
+// correlated on e.id, which is in the session feed's GROUP BY, so it is valid on every
+// supported database.
+const sessionOperationDurationSQL = "(SELECT COALESCE(SUM(so.duration), 0) FROM operations AS so WHERE so.exercise_id = e.id AND so.enabled = true)"
+
 // sessionFeedBase builds the filtered, grouped query for the session feed. The root table is
 // `exercises` and the joins down to operations/sets are LEFT joins, which is the whole point:
 // a session logged with the front page's "+" button has no Operation rows at all, and an
@@ -81,6 +86,9 @@ func sessionFeedBase(userID uuid.UUID, filter models.ActivityFeedFilter) *gorm.D
 		Where("d.user_id = ?", userID).
 		Group("e.id, e.exercise_day_id, d.date, e.time, e.note, e.duration, e.hevy_workout_id, e.counts_toward_goal, e.private")
 
+	if filter.ExerciseDayID != nil {
+		query = query.Where("e.exercise_day_id = ?", *filter.ExerciseDayID)
+	}
 	if filter.ActionID != nil {
 		query = query.Where("EXISTS (SELECT 1 FROM operations AS fo WHERE fo.exercise_id = e.id AND fo.enabled = true AND fo.action_id = ?)", *filter.ActionID)
 	}
@@ -150,10 +158,14 @@ func GetSessionFeedForUser(userID uuid.UUID, filter models.ActivityFeedFilter) (
 			// each nested activity still carries its own exact unit.
 			"COALESCE(MAX(o.distance_unit), '') AS distance_unit, " +
 			"COALESCE(MAX(o.weight_unit), '') AS weight_unit, " +
-			// The session's own duration wins over the summed set times (same cascade as
-			// resolveSessionWindow), so a session logged with only a duration still reads
-			// as one rather than as zero.
-			"CASE WHEN e.duration > 0 THEN e.duration ELSE COALESCE(SUM(os.time), 0) END AS duration_seconds, " +
+			// The same cascade as resolveSessionWindow (minus its default window): the
+			// session's own duration, else the sum of its activities' durations (Strava
+			// carries these), else the summed set times. A session logged with only a
+			// duration still reads as one rather than as zero. The activity sum is a
+			// correlated subquery because the set join repeats each operation once per set.
+			"CASE WHEN e.duration > 0 THEN e.duration " +
+			"WHEN " + sessionOperationDurationSQL + " > 0 THEN " + sessionOperationDurationSQL + " " +
+			"ELSE COALESCE(SUM(os.time), 0) END AS duration_seconds, " +
 			"COALESCE(SUM(os.moving_time), 0) AS moving_seconds, " +
 			"COALESCE(SUM(os.repetitions), 0) AS repetitions, " +
 			"COALESCE(MAX(os.weight), 0) AS top_weight, " +
