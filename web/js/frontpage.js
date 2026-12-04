@@ -2416,6 +2416,7 @@ function loadPartnerPrompts() {
         var tags = result.tags || [];
         container.innerHTML = tags.map(partnerPromptHTML).join("");
         container.hidden = tags.length === 0;
+        highlightPartnerPrompt();
     }).catch(function(e) {
         console.log("Failed to load partner tags. Error: " + e);
         container.hidden = true;
@@ -2436,7 +2437,7 @@ function partnerPromptHTML(tag) {
         : `<button type="button" class="btn btn--sm" data-action="answerPartnerTag" data-answer="copy" data-exercise-id="${id}">Add to my workouts</button>`;
 
     return `
-        <div class="partner-prompt">
+        <div class="partner-prompt" data-exercise-id="${id}">
             <img src="${profileImageURL(tag.owner.id, true)}" class="partner-prompt-photo" alt="" data-fallback="placeholder">
             <div class="partner-prompt-body">
                 <p class="partner-prompt-text">${name} says you ${verb} together ${partnerPromptDay(tag.date)}.</p>
@@ -2447,6 +2448,33 @@ function partnerPromptHTML(tag) {
                 </div>
             </div>
         </div>`;
+}
+
+// highlightPartnerPrompt marks the prompt a partner push opened (?partner_tag=<workout id>)
+// and brings it into view. The parameter is dropped from the address afterwards, so a reload
+// or a later answer doesn't highlight it again. An answered tag has no row: nothing happens.
+function highlightPartnerPrompt() {
+    var parameters = new URLSearchParams(window.location.search);
+    var exerciseID = parameters.get("partner_tag");
+    if (!exerciseID) {
+        return;
+    }
+    parameters.delete("partner_tag");
+    var query = parameters.toString();
+    history.replaceState(null, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+
+    var row = Array.from(document.querySelectorAll(".partner-prompt"))
+        .find(element => element.dataset.exerciseId === exerciseID);
+    if (!row) {
+        return;
+    }
+    row.classList.add("partner-prompt--highlight");
+    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    var primary = row.querySelector(".btn:not(.btn--ghost)");
+    if (primary) {
+        primary.focus({ preventScroll: true });
+    }
 }
 
 // partnerPromptDay is "today", "yesterday" or the weekday: prompts only cover this week.

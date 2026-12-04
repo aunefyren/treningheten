@@ -117,6 +117,19 @@
 .partner-prompt-body { display: flex; flex-direction: column; gap: 0.5em; min-width: 0; }
 .partner-prompt-text { margin: 0; line-height: 1.4; }
 .partner-prompt-actions { display: flex; flex-wrap: wrap; gap: 0.5em; }
+/* The prompt a push opened: a mediumblue edge and ring that stay until it's answered, after
+   one short pulse to catch the eye (none under reduced motion). */
+.partner-prompt--highlight {
+  border-color: var(--mediumblue);
+  box-shadow: 0 0 0 3px var(--trans-lightblue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .partner-prompt--highlight { animation: partner-prompt-pulse 1.2s ease-out 1; }
+}
+@keyframes partner-prompt-pulse {
+  0% { box-shadow: 0 0 0 0 var(--mediumblue); }
+  100% { box-shadow: 0 0 0 3px var(--trans-lightblue); }
+}
 
 /* ── Inline loading spinner ── */
 .exercise-loading { display: flex; justify-content: center; align-items: center; padding: 1.5em 0; }

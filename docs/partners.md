@@ -110,11 +110,26 @@ trained along. **It never tags anyone by itself.**
 
 ## Notification
 
-Newly tagged users get a push, "Alice says you trained together.", in the `partner` category
-(it opens the front page). It goes to devices that opted into **account alerts**; there is no
-separate opt-in. Nothing is sent when the session is private, and re-saving a list notifies
-only the people added by that save (`SetExercisePartners` returns them). See
-[push-notifications.md](push-notifications.md).
+Newly tagged users get a push in the `partner` category, worded like their front-page prompt
+(`partnerPushMessage`):
+
+| Situation | Push | Opens |
+|---|---|---|
+| Open tag, you logged that day | "Alice says you went for a run together today. Tag them back?" | `/?partner_tag=<workout id>` |
+| Open tag, you logged nothing | "… Add it to your workouts?" | `/?partner_tag=<workout id>` |
+| A tag-back (you already tagged Alice that day) | "Alice tagged you back: you went for a run together today." | `/` |
+| Anything else (e.g. last week's workout) | "Alice says you went for a run together on 20 November." | `/` |
+
+The workout id travels as the payload's `additional_data`; the service worker puts it in the
+URL only when it is a UUID, and gives each workout its own notification tag (`partner-<id>`).
+The front page then rings that prompt, scrolls it into view and focuses its main button
+(`highlightPartnerPrompt`), and drops the parameter from the address. An answered tag has no
+row, so nothing is highlighted.
+
+Pushes go to devices that opted into **account alerts**; there is no separate opt-in. Nothing
+is sent when the session is private, and re-saving a list notifies only the people added by
+that save (`SetExercisePartners` returns them). Not me and Dismiss send nothing, and an
+unanswered prompt isn't pushed again. See [push-notifications.md](push-notifications.md).
 
 ## UI
 

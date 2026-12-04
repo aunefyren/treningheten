@@ -242,3 +242,56 @@ func TestTagBackTarget(t *testing.T) {
 		t.Errorf("target with no workouts = %v, want nil", got)
 	}
 }
+
+func TestPartnerPushMessage(t *testing.T) {
+	h := newAPIHarness(t)
+	w := newPartnerWorld(t, h)
+	at := promptSessionTime()
+	now := time.Now()
+	alice, err := database.GetUserInformation(w.alice.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bob, err := database.GetUserInformation(w.bob.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	aliceRun := seedSharedActivity(t, w.alice.ID, at, &w.run.ID, "", true)
+	setPartners(t, aliceRun, w.alice.ID, w.bob.ID)
+
+	// Bob logged nothing: the copy offer, opening his prompt.
+	body, highlight, err := partnerPushMessage(w.bob.ID, alice, aliceRun.ID, now)
+	if err != nil || highlight == nil || *highlight != aliceRun.ID.String() ||
+		body != alice.FirstName+" says you went for a run together today. Add it to your workouts?" {
+		t.Errorf("copy push = %q, %v, %v", body, highlight, err)
+	}
+
+	// Bob logged a workout: the tag-back offer.
+	bobRun := seedSharedActivity(t, w.bob.ID, at.Add(time.Minute), &w.run.ID, "", true)
+	body, highlight, _ = partnerPushMessage(w.bob.ID, alice, aliceRun.ID, now)
+	if highlight == nil || body != alice.FirstName+" says you went for a run together today. Tag them back?" {
+		t.Errorf("tag-back push = %q, %v", body, highlight)
+	}
+
+	// Bob tags Alice back: her push says so and opens the feed, not a prompt.
+	setPartners(t, bobRun, w.bob.ID, w.alice.ID)
+	body, highlight, _ = partnerPushMessage(w.alice.ID, bob, bobRun.ID, now)
+	if highlight != nil || body != bob.FirstName+" tagged you back: you went for a run together today." {
+		t.Errorf("tagged-back push = %q, %v", body, highlight)
+	}
+}
+
+func TestPartnerDayPhrase(t *testing.T) {
+	now := time.Date(2026, 12, 4, 15, 0, 0, 0, time.UTC) // a Friday
+	cases := map[time.Time]string{
+		time.Date(2026, 12, 4, 6, 0, 0, 0, time.UTC):  "today",
+		time.Date(2026, 12, 3, 23, 0, 0, 0, time.UTC): "yesterday",
+		time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC): "on Monday",
+		time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC): "on 20 November",
+	}
+	for date, want := range cases {
+		if got := partnerDayPhrase(date, now); got != want {
+			t.Errorf("partnerDayPhrase(%s) = %q, want %q", date, got, want)
+		}
+	}
+}

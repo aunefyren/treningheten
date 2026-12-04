@@ -154,7 +154,7 @@ func APISetExercisePartners(context *gin.Context) {
 	}
 
 	if len(added) > 0 && !exercise.Private {
-		goSafely("partner push", func() { notifyTaggedPartners(userID, added) })
+		goSafely("partner push", func() { notifyTaggedPartners(userID, exerciseID, added) })
 	}
 
 	partners, err := exercisePartnerUsers(exerciseID)
@@ -361,7 +361,7 @@ func windowsOverlapEnough(startA, endA, startB, endB time.Time) bool {
 
 // notifyTaggedPartners tells each newly tagged user who tagged them. It reuses the account
 // alerts opt-in; there is no separate subscription flag.
-func notifyTaggedPartners(taggerID uuid.UUID, partnerIDs []uuid.UUID) {
+func notifyTaggedPartners(taggerID uuid.UUID, exerciseID uuid.UUID, partnerIDs []uuid.UUID) {
 	if strings.ToLower(files.ConfigFile.TreninghetenEnvironment) == "test" {
 		return
 	}
@@ -370,8 +370,12 @@ func notifyTaggedPartners(taggerID uuid.UUID, partnerIDs []uuid.UUID) {
 		logger.Log.Info("Failed to get tagger for partner push. Error: " + err.Error())
 		return
 	}
-	body := tagger.FirstName + " says you trained together."
 	for _, partnerID := range partnerIDs {
+		body, highlight, err := partnerPushMessage(partnerID, tagger, exerciseID, time.Now())
+		if err != nil {
+			logger.Log.Info("Failed to build partner push. Error: " + err.Error())
+			continue
+		}
 		subscriptions, err := database.GetAllSubscriptionsForAccountAlertsForUserID(partnerID)
 		if err != nil {
 			logger.Log.Info("Failed to get subscriptions for partner push. Error: " + err.Error())
@@ -379,7 +383,7 @@ func notifyTaggedPartners(taggerID uuid.UUID, partnerIDs []uuid.UUID) {
 		} else if len(subscriptions) == 0 {
 			continue
 		}
-		if _, err := PushNotificationToSubscriptions("partner", body, "Treningheten", subscriptions, nil, pushTTLDefault); err != nil {
+		if _, err := PushNotificationToSubscriptions("partner", body, "Treningheten", subscriptions, highlight, pushTTLDefault); err != nil {
 			logger.Log.Info("Failed to push partner notification. Error: " + err.Error())
 		}
 	}

@@ -232,7 +232,7 @@ func tagOwnerOnSession(userID uuid.UUID, session models.Exercise, ownerID uuid.U
 		return err
 	}
 	if len(added) > 0 && !session.Private {
-		goSafely("partner push", func() { notifyTaggedPartners(userID, added) })
+		goSafely("partner push", func() { notifyTaggedPartners(userID, session.ID, added) })
 	}
 	return nil
 }
@@ -452,4 +452,84 @@ func copyableActionID(actionID uuid.UUID, userID uuid.UUID) (*uuid.UUID, string,
 		return nil, action.Name, nil // no usable namesake: the copy keeps the name instead
 	}
 	return &namesake.ID, action.Name, nil
+}
+
+// partnerPushMessage is the push a newly tagged user gets, worded like their front-page prompt
+// ("Kari says you played some football together today. Tag them back?"). When the tag opens a
+// prompt, highlight is the session's id: the push opens the front page on that prompt. A
+// tag-back (the recipient already tagged the tagger that day) says so instead and opens the
+// feed. See docs/partners.md, "Notification".
+func partnerPushMessage(recipientID uuid.UUID, tagger models.PublicUser, exerciseID uuid.UUID, now time.Time) (body string, highlight *string, err error) {
+	prompt, open, err := partnerTagPrompt(recipientID, exerciseID, now)
+	if err != nil {
+		return "", nil, err
+	}
+	if open {
+		body = tagger.FirstName + " says you " + partnerVerb(prompt.Headline) + " together " + partnerDayPhrase(prompt.Date, now) + "."
+		if prompt.MyExerciseID != nil {
+			body += " Tag them back?"
+		} else {
+			body += " Add it to your workouts?"
+		}
+		id := exerciseID.String()
+		return body, &id, nil
+	}
+
+	session, err := database.GetSessionWithOwner(exerciseID)
+	if err != nil || session == nil {
+		return tagger.FirstName + " says you trained together.", nil, err
+	}
+	object, err := ConvertExerciseToExerciseObject(session.Exercise)
+	if err != nil {
+		return "", nil, err
+	}
+	activity := "you " + partnerVerb(object.Headline) + " together " + partnerDayPhrase(object.Time, now)
+
+	day, err := database.GetExerciseDayByID(session.ExerciseDayID)
+	if err != nil || day == nil {
+		return tagger.FirstName + " says " + activity + ".", nil, err
+	}
+	mine, err := ownSessionsOnDay(recipientID, day.Date)
+	if err != nil {
+		return "", nil, err
+	}
+	for _, own := range mine {
+		partners, err := database.GetExercisePartnerUserIDs(own.ID)
+		if err != nil {
+			return "", nil, err
+		}
+		for _, partnerID := range partners {
+			if partnerID == tagger.ID {
+				return tagger.FirstName + " tagged you back: " + activity + ".", nil, nil
+			}
+		}
+	}
+	return tagger.FirstName + " says " + activity + ".", nil, nil
+}
+
+// partnerVerb is the session headline's past-tense verb ("played some football"), or
+// "worked out" for a session without one.
+func partnerVerb(headline models.SessionHeadline) string {
+	if headline.PastTenseVerb == "" {
+		return "worked out"
+	}
+	return headline.PastTenseVerb
+}
+
+// partnerDayPhrase is "today", "yesterday" or "on Tuesday", like the front-page prompt. Older
+// dates get the date itself, since only the current week asks for an answer.
+func partnerDayPhrase(date time.Time, now time.Time) string {
+	date = date.In(now.Location())
+	day := utilities.SetClockToMinimum(date)
+	today := utilities.SetClockToMinimum(now)
+	switch days := int(today.Sub(day).Hours()/24 + 0.5); {
+	case days == 0:
+		return "today"
+	case days == 1:
+		return "yesterday"
+	case days > 1 && days < 7:
+		return "on " + date.Weekday().String()
+	default:
+		return "on " + date.Format("2 January")
+	}
 }
