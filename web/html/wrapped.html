@@ -16,8 +16,10 @@
         <link rel="stylesheet" type="text/css" href="/css/instrument.css">
         <link rel="stylesheet" type="text/css" href="/css/utilities.css">
         <link rel="stylesheet" type="text/css" href="/css/modal.css">
+        <link rel="stylesheet" type="text/css" href="/css/takeover.css">
         <link rel="stylesheet" type="text/css" href="/css/wrapped.css">
         <link rel="manifest" href="/manifest.json" />
+        <script src="/js/takeover.js" type="text/javascript"></script>
         <script src="/js/wrapped.js" type="text/javascript"></script>
         <script src="/js/functions.js" type="text/javascript"></script>
         <script src="/js/modal.js" type="text/javascript"></script>
@@ -61,11 +63,11 @@
         <meta name="apple-mobile-web-app-capable" content="yes" /> <meta name="mobile-web-app-capable" content="yes" />
 
     </head>
-    <body class="wrapped-body">
+    <body class="takeover-body wrapped-body">
 
-        <!-- The year in review is a full-screen story. The navbar stays in the page (the shared
-             login and menu code expects it) but is not shown; the close button leads back to
-             the front page. -->
+        <!-- The year in review is a full-screen story on the takeover shell (docs/takeover.md).
+             The navbar stays in the page (the shared login and menu code expects it) but is not
+             shown; the close button leads back to the front page. -->
         <div id="nav" hidden>
             <nav class="navbar" id="navbar">
                 <div class="nav-brand">
@@ -94,29 +96,8 @@
             </nav>
         </div>
 
-        <main role="main" class="wrapped" id="wrapped">
-
-            <div class="pyro" id="pyro" aria-hidden="true">
-                <div class="before"></div>
-                <div class="after"></div>
-            </div>
-
-            <section class="wrapped-story" id="wrapped-story" aria-roledescription="story" aria-label="Your year in review">
-                <div class="wrapped-progress" id="wrapped-progress" aria-hidden="true"></div>
-
-                <button type="button" class="wrapped-close" data-action="closeWrapped" aria-label="Close and go to the front page">
-                    <img src="/assets/x.svg" alt="">
-                </button>
-
-                <button type="button" class="wrapped-step wrapped-step--back" data-action="previousSlide" aria-label="Previous slide"></button>
-                <button type="button" class="wrapped-step wrapped-step--next" data-action="nextSlide" aria-label="Next slide"></button>
-
-                <div class="wrapped-slides" id="wrapped-slides" aria-live="polite"></div>
-
-                <div class="wrapped-response" id="response"></div>
-            </section>
-
-        </main>
+        <!-- The frame is built by takeover.js; wrapped.js fills it with slides. -->
+        <main role="main" class="takeover takeover--story takeover--night wrapped" id="takeover" data-exit="close" data-label="Your year in review" data-app="{{.appName}}"></main>
 
         <noscript>
             <h3>You need JavaScript to use this website.</h3>

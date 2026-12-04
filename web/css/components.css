@@ -551,29 +551,6 @@ input[type=checkbox]
   pointer-events: none !important;
 }
 
-.canvas-buttons, .spinner-info {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-content: center;
-  justify-content: center;
-  align-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  width: -webkit-fill-available;
-  width: -moz-available;
-  text-align: center;
-}
-
-.spinner-info {
-  margin: 1rem;
-  font-size: 1.2rem;
-}
-
-#unspun-wheel {
-  text-align: center;
-}
-
 .debt-module-notifications {
   display: flex;
   flex-direction: column;
@@ -2549,6 +2526,11 @@ label {
 
 /* /wheel canvas wrapper — clips + caps the spinner width (was two inline styles). */
 .wheel-canvas-wrap { overflow: hidden; max-width: 35em; }
+/* The wheel inside the takeover frame (docs/takeover.md): canvas and buttons centred under
+   the left-aligned heading. */
+.wheel-stage { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); width: 100%; }
+.wheel-stage .wheel-canvas-wrap { width: 100%; }
+.wheel-stage .spinner-winner-image-wrapper .takeover-title { text-align: center; }
 .wheel-canvas-wrap canvas { max-width: 100%; }
 
 /* /news posts → module panels (white + hairline + blue left bar + soft shadow) on the light card. */
@@ -2645,7 +2627,7 @@ label {
 
 /* Wheel page: the module and the Reset / Replay buttons start with the `hidden` attribute and
    are revealed from JS; these win over .module / .btn, which set their own display. */
-#wheel-module[hidden], .canvas-buttons [hidden] { display: none; }
+#wheel-module[hidden], .wheel-buttons [hidden] { display: none; }
 
 
 /* ===== /achievements (web/js/achievements.js) =====

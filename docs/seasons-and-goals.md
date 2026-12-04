@@ -187,6 +187,10 @@ means. On `/seasons`, a season the user joined and that has started also gets a
 **Statistics** button to `/statistics?tab=seasons&season=<id>`, their own weeks of it
 ([statistics.md](statistics.md#seasons-and-body)).
 
+**The spin can't wait.** An unspun debt is a takeover ([takeover.md](takeover.md)). Until the
+loser spins, their web session only reaches `/wheel` and the few routes it needs. Every other
+page and API route sends them there.
+
 **Who can see a debt.** A wheel spin is a season-social event, not a private one: the week
 table on the front page and `/seasons` links every participant's debt, so
 `GET /api/auth/debts/:debt_id` is scoped to **season membership** — the caller must hold a

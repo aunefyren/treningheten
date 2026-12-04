@@ -371,11 +371,12 @@ function get_login(cookie, triedRefresh) {
                 load_page(false);
             }
             
-            // If the error is to verify, allow loading page anyways
-            if(result.error && result.error.toLowerCase().includes("you must verify your account") && window.location.pathname !== "/verify") {
-                verifyPageRedirect();
-                return;
-            } else if(result.error && result.error.toLowerCase().includes("you must verify your account") && window.location.pathname == "/verify") {
+            // A pending flow (docs/takeover.md) holds the user on its page: verify answers
+            // 403, the others a valid session that names the flow. The flow's own page loads.
+            if(result.pending_flow) {
+                if(goToPendingFlow(result.pending_flow)) {
+                    return;
+                }
                 load_page(this.responseText);
                 return;
             } else if(result.error) {
@@ -1024,11 +1025,9 @@ function getDebtOverview() {
 
             } else {
 
-                if(result.overview.debt_lost.length > 0) {
-
-                    placeDebtSpin(result.overview);
-
-                } else if(result.overview.debt_unviewed.length > 0 || result.overview.debt_won.length > 0 || result.overview.debt_unpaid.length > 0) {
+                // An unspun wheel (debt_lost) never reaches here: it is a takeover, and
+                // get_login has already sent the user to /wheel (docs/takeover.md).
+                if(result.overview.debt_unviewed.length > 0 || result.overview.debt_won.length > 0 || result.overview.debt_unpaid.length > 0) {
 
                     placeDebtOverview(result.overview);
 
@@ -1188,13 +1187,45 @@ function logInPageRedirect(errorMessage) {
     return false
 }
 
-function verifyPageRedirect() {
-    if(window.location.pathname !== "/verify") {
-        window.location = '/verify';
-        return true
+// The page of each takeover flow (docs/takeover.md). While a flow is pending the API only
+// answers the routes that page needs, so every other page sends the user there.
+var FLOW_PAGES = {
+    verify: "/verify",
+    debt: "/wheel"
+};
+
+// goToPendingFlow sends the user to the page of a pending flow, unless they are on it.
+// Returns true when it navigated away.
+function goToPendingFlow(flow) {
+    var page = FLOW_PAGES[flow];
+    if(!page || window.location.pathname === page) {
+        return false;
     }
-    return false
+    window.location = page;
+    return true;
 }
+
+// A flow can start while a page is open (the Monday debt, say): any API call answered with
+// 403 + pending_flow sends the user to that flow's page, whichever page made the call.
+(function watchPendingFlows() {
+    var send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function() {
+        this.addEventListener('load', function() {
+            if(this.status !== 403) {
+                return;
+            }
+            try {
+                var result = JSON.parse(this.responseText);
+                if(result && result.pending_flow) {
+                    goToPendingFlow(result.pending_flow);
+                }
+            } catch(e) {
+                // Not JSON: not a flow answer.
+            }
+        });
+        return send.apply(this, arguments);
+    };
+})();
 
 function frontPageRedirect(refresh) {
     if(window.location.pathname !== "/" || refresh) {

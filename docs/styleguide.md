@@ -21,6 +21,7 @@ web/css/instrument.css    data-dense components (profile, heatmap, stat/streak c
 web/css/utilities.css     atomic helpers (spacing / alignment / sizing) — loaded last so they win
 web/css/modal.css        the shared light modal (TRModal, .trm-*) — app-wide dialogs
 web/css/workout.css      the workout summary view (.workout-view, .wv-*)
+web/css/takeover.css     the full-screen takeover shell (.takeover-*): verify, the wheel, Wrapped
 web/css/admin.css        admin page
 ```
 
@@ -731,10 +732,41 @@ the 310×150 wide tile). ImageMagick ignores `<style>` in SVG, so `favicon.svg` 
 previewed that way. Check it in a browser. When icons change, bump `OFFLINE_VERSION` in
 `service-worker.js`: it precaches `/manifest.json` and `favicon.ico`.
 
+### Takeover shell
+
+`.takeover` (`web/css/takeover.css`, built by `web/js/takeover.js`). This is the full-screen
+frame for the pages that take over the app until something is done: verify and the debt
+wheel, with onboarding next ([takeover.md](takeover.md)). It has no navbar and no footer. On
+a phone it is full-bleed white. From 40em it is a 30rem phone-shaped white card, centred on
+the `--lightblue` page canvas, with `--radius-lg` and `--shadow-md`.
+
+- **Header:** the logo and app name on the left, the way out on the right. **Log out** while
+  a flow holds the user (there is nowhere else to go), **Close** (to `/`) otherwise. It is a
+  quiet text button, not a `.btn`.
+- **Progress is a row of check boxes**, shown only when there are several steps. This is the
+  shell's one signature: the logo is a stack of ticked boxes, and the steps are boxes you tick
+  on the way in. Done is a `--mediumblue` fill with a white tick, current is a `--blue`
+  outline, and still to come is a `--grey` hairline. "Step 2 of 5" sits to the right.
+- **The step** is left-aligned. `.takeover-title` is a plain heading in the body font (no
+  display font: there is no numeral). `.takeover-text` holds the copy, and `.takeover-note`
+  is a small `--mediumblue` aside. Forms are full width, with each control in the shared
+  `.field`/`.field-label`. The content is centred vertically unless the step asks for
+  `top`.
+- **Actions** are pinned to the bottom of the frame: Back and Skip as `.btn--ghost` on the
+  left, Continue (or Finish) as the one `.btn--primary` on the right. A single-panel page
+  (`takeoverMessage`) has no action row and carries its own buttons.
+- **Messages** (`#response`) sit at the top of the frame, over the step.
+- **Motion:** a step slides in from the side it came from (0.3 s). That is the only motion,
+  and it is off under `prefers-reduced-motion`.
+- **Theming:** colours go through `--tk-*` custom properties, so a theme only re-points them.
+  `.takeover--story` is the story layout (hairline progress, ✕, tap zones). Wrapped is
+  `.takeover--story.takeover--night`, and its theme lives in `wrapped.css`.
+
 ### Wrapped (year in review)
 
 `/wrapped` ([wrapped.md](wrapped.md)) is the **one dark page**, a deliberate exception to "light
-everywhere". The year in review is a once-a-year celebration that people share, so it gets a New
+everywhere". Its frame, progress, ✕ and tap zones are the [takeover shell](#takeover-shell)'s
+story mode, re-themed by `.takeover--night`. The year in review is a once-a-year celebration that people share, so it gets a New
 Year night sky: midnight navy (`--night-950` → `--night-900`, a faint `--night-700` glow along the
 horizon) with champagne gold (`--gold`, `--gold-pale`) and frost text (`--frost`, `--frost-dim`).
 These tokens are not used anywhere else, except in the small `.wrapped-banner` that offers the
@@ -818,6 +850,12 @@ blocks. Dynamic (`${…}`) values go through the `data-*` styles (rule 6 below).
 
 ## Decisions log
 
+- **One takeover shell (#97).** Verify, the debt wheel and Wrapped used to be three one-offs:
+  a card page with the navbar hidden from JS, a card page, and a hand-built story. They now
+  share `.takeover`, so onboarding gets the same frame for free. The progress became check
+  boxes, borrowed from the logo, instead of a generic stepper or dots: in this app, ticking a
+  box is the thing you do. Wrapped kept its look and lost only its private copy of the story
+  chrome.
 - **Wrapped is the one dark page (#83).** The year in review breaks "light everywhere" on
   purpose. It is a once-a-year celebration designed to be shared, so it gets its own New Year
   night palette (`--night-*`, `--gold*`, `--frost*` in `tokens.css`). The tokens stay inside

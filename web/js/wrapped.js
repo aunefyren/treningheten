@@ -1,7 +1,8 @@
 // /wrapped — the year in review, told as a story of slides (docs/wrapped.md). The server
 // decides which sections exist (GET /api/auth/wrapped); this file lays out the ones that are
-// present, in a fixed order, and handles moving through them: tap the left third to go back
-// and the rest to go forward, swipe, or use the arrow keys. There is no autoplay.
+// present, in a fixed order. Moving through them — tap the left third to go back and the rest
+// to go forward, swipe, or use the arrow keys — is the takeover shell's story mode
+// (web/js/takeover.js, docs/takeover.md). There is no autoplay.
 
 var jwt;
 var user_id = 0;
@@ -9,10 +10,6 @@ var user_id = 0;
 var wrappedState = {
     year: 0,
     wrapped: null,
-    slides: [],   // { key, html, fireworks }
-    index: 0,
-    pointer: null,
-    swiped: false,
     image: null   // the share image, once drawn
 };
 
@@ -924,90 +921,27 @@ function buildSlides(w) {
 
 // ── The story ────────────────────────────────────────────────────────────────
 
+// placeStory hands the slides to the shell. Seen to the end, the front-page banner has done
+// its job for this year on this device.
 function placeStory(slides) {
-    wrappedState.slides = slides;
-    wrappedState.index = 0;
-    document.getElementById("wrapped-progress").innerHTML = slides.map(function() {
-        return `<span class="wrapped-progress-segment"></span>`;
-    }).join("");
-    document.getElementById("wrapped-slides").innerHTML = slides.map(function(slide, i) {
-        return `<article class="wrapped-slide${slide.top ? " wrapped-slide--top" : ""}" id="wrapped-slide-${i}" data-slide="${slide.key}" aria-label="Slide ${i + 1} of ${slides.length}" hidden>${slide.html}</article>`;
-    }).join("");
-    var single = slides.length < 2;
-    document.querySelectorAll(".wrapped-step").forEach(function(step) { step.hidden = single; });
-    showSlide(0, false);
-}
-
-function showSlide(index, back) {
-    var slides = wrappedState.slides;
-    if (index < 0 || index >= slides.length) return;
-    wrappedState.index = index;
-
-    document.querySelectorAll(".wrapped-slide").forEach(function(element, i) {
-        var current = i === index;
-        element.hidden = !current;
-        element.classList.toggle("is-current", current);
-        element.classList.toggle("is-back", current && !!back);
-    });
-    document.querySelectorAll(".wrapped-progress-segment").forEach(function(segment, i) {
-        segment.classList.toggle("is-seen", i < index);
-        segment.classList.toggle("is-current", i === index);
-    });
-    document.getElementById("pyro").classList.toggle("is-on", !!slides[index].fireworks);
-    // Seen to the end: the front-page banner has done its job for this year on this device.
-    if (slides.length > 1 && index === slides.length - 1) {
-        rememberWrappedBannerHidden(wrappedState.year);
-    }
-}
-
-function nextSlide() {
-    showSlide(wrappedState.index + 1, false);
-}
-
-function previousSlide() {
-    showSlide(wrappedState.index - 1, true);
-}
-
-// A horizontal swipe moves the story; the tap it ends with is then ignored.
-function bindSwipe() {
-    var story = document.getElementById("wrapped-story");
-    story.addEventListener("pointerdown", function(event) {
-        wrappedState.pointer = { x: event.clientX, y: event.clientY };
-        wrappedState.swiped = false;
-    });
-    story.addEventListener("pointerup", function(event) {
-        var start = wrappedState.pointer;
-        wrappedState.pointer = null;
-        if (!start) return;
-        var dx = event.clientX - start.x;
-        var dy = event.clientY - start.y;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-            wrappedState.swiped = true;
-            if (dx < 0) nextSlide(); else previousSlide();
+    takeoverMount({
+        story: true,
+        steps: slides.map(function(slide) {
+            return { key: slide.key, html: slide.html, top: slide.top, fireworks: slide.fireworks, className: "wrapped-slide" };
+        }),
+        onStep: function(index) {
+            if (slides.length > 1 && index === slides.length - 1) {
+                rememberWrappedBannerHidden(wrappedState.year);
+            }
         }
     });
 }
 
 function bindWrappedActions() {
-    on_action(document.getElementById("wrapped-story"), {
-        nextSlide: function() {
-            if (wrappedState.swiped) { wrappedState.swiped = false; return; }
-            nextSlide();
-        },
-        previousSlide: function() {
-            if (wrappedState.swiped) { wrappedState.swiped = false; return; }
-            previousSlide();
-        },
-        closeWrapped: function() { window.location.href = "/"; },
+    on_action(document.getElementById("takeover-frame"), {
         shareImage: shareImage,
         downloadImage: downloadImage
     });
-    document.addEventListener("keydown", function(event) {
-        if (event.key === "ArrowRight") nextSlide();
-        else if (event.key === "ArrowLeft") previousSlide();
-        else if (event.key === "Escape") window.location.href = "/";
-    });
-    bindSwipe();
 }
 
 // ── Loading ──────────────────────────────────────────────────────────────────

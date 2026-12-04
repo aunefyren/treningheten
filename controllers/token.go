@@ -21,6 +21,14 @@ func ValidateToken(context *gin.Context) {
 		return
 	}
 
+	pendingFlow, err := middlewares.PendingFlowFor(context.GetHeader("Authorization"))
+	if err != nil {
+		logger.Log.Info("Failed to check pending flows. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check account."})
+		context.Abort()
+		return
+	}
+
 	// Get public VAPID key
 	VAPIDSettings, err := GetVAPIDSettings()
 	if err != nil {
@@ -30,6 +38,7 @@ func ValidateToken(context *gin.Context) {
 	context.JSON(http.StatusOK, gin.H{
 		"message":                "Valid session!",
 		"data":                   claims,
+		"pending_flow":           pendingFlow,
 		"vapid_public_key":       VAPIDSettings.VAPIDPublicKey,
 		"strava_enabled":         files.ConfigFile.StravaEnabled,
 		"strava_client_id":       files.ConfigFile.StravaClientID,

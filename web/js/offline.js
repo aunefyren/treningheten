@@ -3,11 +3,6 @@ function load_page(result) {
     if(result !== false) {
         var login_data = JSON.parse(result);
 
-        if(login_data.error === "You must verify your account.") {
-            load_verify_account();
-            return;
-        }
-
         user_id = login_data.data.id
 
         try {

@@ -63,6 +63,10 @@ the rules every change follows; plans and open work live in GitHub issues, not h
 - [admin-week-fix.md](admin-week-fix.md) — the admin **Fix a week** tool: correcting a
   finished week (adding forgotten workouts, granting sick leave) and the idempotent week
   reconciliation behind it and the Monday job (debts, the wheel, debt achievements).
+- [takeover.md](takeover.md) — **takeovers** (pending flows): the full-screen pages you must
+  finish before the app opens (verify, the debt wheel; onboarding next). The backend lock with
+  its per-flow route allowlist, who is exempt, and the shared shell (`takeover.js`/`.css`)
+  that Wrapped's story mode also uses.
 - [server-settings.md](server-settings.md) — admin feature switches on `/admin` → Features
   (today: Wrapped on/off): storage, API, and what switching a feature off hides.
 - [invites.md](invites.md) — invite codes and `/register?invite=` links (admin "Copy link",

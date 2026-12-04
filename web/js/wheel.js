@@ -1,66 +1,37 @@
 function load_page(result) {
 
-    if(result !== false) {
-        var login_data = JSON.parse(result);
+    if(result === false) {
+        logInPageRedirect();
+        return;
+    }
 
-        try {
-            var email = login_data.data.email
-            var first_name = login_data.data.first_name
-            var last_name = login_data.data.last_name
-            var sunday_alert = login_data.data.sunday_alert
-            admin = login_data.data.admin
-            user_id = login_data.data.id
-        } catch {
-            var email = ""
-            var first_name = ""
-            var last_name = ""
-            var sunday_alert = false
-            admin = false
-            user_id = 0;
-        }
-
-        showAdminMenu(admin)
-
-    } else {
-        var email = ""
-        var first_name = ""
-        var last_name = ""
-        var admin = false;
-        var sunday_reminder = false
+    var login_data = JSON.parse(result);
+    try {
+        admin = login_data.data.admin
+        user_id = login_data.data.id
+    } catch {
+        admin = false
         user_id = 0;
     }
+    showAdminMenu(admin)
+    showLoggedInMenu();
 
-    try {
-        string_index = document.URL.lastIndexOf('/');
-        wishlist_id = document.URL.substring(string_index+1);
-
-        group_id = 0
-    }
-    catch {
-        group_id = 0
-        wishlist_id = 0
-    }
-
-    if(sunday_alert) {
-        sunday_reminder_str = "checked"
-    } else {
-        sunday_reminder_str = ""
-    }
+    // An unspun debt is a takeover (docs/takeover.md): the wheel is the only page open, so
+    // the way out is logging out. Anyone else looking at a wheel can close it.
+    locked = login_data.pending_flow === "debt";
+    takeoverSetExit(locked ? "logout" : "close");
 
     var html = `
-                    
-        <div class="module" id="wheel-module" hidden>
+        <h1 class="takeover-title" id="wheel-title">The wheel</h1>
+        <p class="takeover-text" id="spinner-info"></p>
+
+        <div class="wheel-stage" id="wheel-module" hidden>
 
             <div id="spinner-winner-image-wrapper" class="spinner-winner-image-wrapper">
-                <div class="title">
-                    Winner!
-                </div>
+                <p class="takeover-title">Winner!</p>
                 <div class="spinner-winner-image-div" id="spinner-winner-image-div">
-                    <img src="/assets/images/barbell.gif" id="spinner-winner-image" class="shiny-image"></img>
+                    <img src="/assets/images/barbell.gif" id="spinner-winner-image" class="shiny-image" alt=""></img>
                 </div>
-            </div>
-
-            <div id="spinner-info" class="spinner-info">
             </div>
 
             <div class="wheel-canvas-wrap">
@@ -69,16 +40,16 @@ function load_page(result) {
                 </canvas>
             </div>
 
-            <div id="canvas-buttons" class="canvas-buttons">
-
-                <button id="bigButton" class="btn btn--primary" type="button">Spin the Wheel</button>
+            <div id="canvas-buttons" class="btn-group wheel-buttons">
+                <button id="bigButton" class="btn btn--primary" type="button">Spin the wheel</button>
                 <button id="reset-button" class="btn btn--ghost" type="button" hidden>Reset</button>
                 <button id="reload-button" class="btn btn--ghost" type="button" hidden>Replay</button>
+                <button id="continue-button" class="btn btn--primary" type="button" data-action="replaceURL" data-href="/wheel" hidden>Continue</button>
             </div>
         </div>
     `;
 
-    document.getElementById('content').innerHTML = html;
+    takeoverMessage(html, { top: true, className: "wheel-step" });
 
     document.getElementById('bigButton').addEventListener('click', function() {
         calculatePrize();
@@ -90,6 +61,7 @@ function load_page(result) {
         theWheel.draw();
         drawTriangle();
         document.getElementById('bigButton').disabled = false;
+        document.getElementById('bigButton').hidden = false;
         clearResponse();
         resetPage();
     });
@@ -97,32 +69,57 @@ function load_page(result) {
         location.reload();
     });
 
-    document.getElementById('card-header').innerHTML = 'It\'s not gambling...';
     clearResponse();
-
-    console.log("user id: " + user_id)
 
     // Check URL for parameters
     const query_string = window.location.search;
     parameters = get_url_parameters(query_string)
-    console.log(parameters)
     if(parameters != false && "debt_id" in parameters) {
         debt_id = decodeURI(parameters.debt_id)
-    } else {
-        console.log("Debt ID not found in parameters.")
     }
 
-    if(result !== false) {
-        showLoggedInMenu();
-        // Usual pointer drawing code.
+    if(debt_id) {
         get_debt(debt_id);
-        if(debt_id) {
-            closeNotifications("debt", debt_id);
-        }
+        closeNotifications("debt", debt_id);
     } else {
-        showLoggedOutMenu();
-        invalid_session();
+        // No wheel named: open the user's next unspun one, or go home when there is none.
+        get_unchosen_debt(function(unchosenID) {
+            if(!unchosenID) {
+                frontPageRedirect();
+                return;
+            }
+            debt_id = unchosenID;
+            get_debt(debt_id);
+            closeNotifications("debt", debt_id);
+        });
     }
+}
+
+// get_unchosen_debt calls back with the ID of the user's first debt still waiting for its
+// spin, or null.
+function get_unchosen_debt(callback) {
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState != 4) {
+            return;
+        }
+        try {
+            var result = JSON.parse(this.responseText);
+        } catch(e) {
+            error("Could not reach API.");
+            return;
+        }
+        if(result.error) {
+            error(result.error);
+            return;
+        }
+        callback(result.debt && result.debt.length ? result.debt[0].id : null);
+    };
+    xhttp.withCredentials = true;
+    xhttp.open("get", api_url + "auth/debts/unchosen");
+    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send();
 }
 
 function get_debt(debt_id) {
@@ -169,7 +166,13 @@ function get_debt(debt_id) {
                     date_str = "Error"
                 }
 
-                document.getElementById('spinner-info').innerHTML = escapeHTML(result.debt.loser.first_name + " " + result.debt.loser.last_name) + " is spinning for week " + date_str + "!";
+                if(result.debt.winner == null) {
+                    document.getElementById('wheel-title').textContent = "Spin the wheel";
+                    document.getElementById('spinner-info').textContent = "You missed your goal in week " + date_str + ", so you owe a prize. Spin to see who gets it.";
+                } else {
+                    document.getElementById('wheel-title').textContent = "The wheel for week " + date_str;
+                    document.getElementById('spinner-info').textContent = result.debt.loser.first_name + " " + result.debt.loser.last_name + " spun for week " + date_str + ".";
+                }
 
                 loser = result.debt.loser;
                 prize = result.debt.season.prize;
@@ -454,6 +457,7 @@ async function calculatePrize()
     if(!replay) {
         document.getElementById('reload-button').hidden = false;
     }
+    document.getElementById('bigButton').hidden = true;
 
 }
 
@@ -494,6 +498,11 @@ function spinFinished() {
     }
 
     trigger_fireworks(2);
+
+    // The spin settled the debt: the lock lifts (or moves on to the next unspun wheel).
+    if(locked && !replay) {
+        document.getElementById('continue-button').hidden = false;
+    }
 
 }
 
@@ -569,6 +578,7 @@ var placementArray = [];
 var debt_id = 0;
 var user_id = 0;
 var replay = false;
+var locked = false;
 var jwt;
 
 document.addEventListener('DOMContentLoaded', function() {

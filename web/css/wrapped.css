@@ -27,110 +27,30 @@
   background: radial-gradient(120% 60% at 50% 110%, var(--night-700) 0%, var(--night-900) 45%, var(--night-950) 100%);
 }
 
-/* The story fills the screen; the provenance line would only sit below it. */
-.wrapped-body .site-footer { display: none; }
-
-/* ── The story frame ─────────────────────────────────────────────────────────
-   Full-bleed on a phone; a phone-shaped frame centred in the sky on larger screens. */
-.wrapped-story {
-  position: relative;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
+/* ── The night theme of the takeover shell ───────────────────────────────────
+   The frame, progress, close button and tap zones are the shared story mode
+   (takeover.css, docs/takeover.md); this re-points its colours at the night sky. */
+.takeover--night {
+  --tk-canvas: var(--night-950);
+  --tk-frame-bg: transparent;
+  --tk-frame-edge: var(--night-700);
+  --tk-text: var(--frost);
+  --tk-dim: var(--frost-dim);
+  --tk-track: var(--night-700);
+  --tk-done: var(--gold);
+  --tk-current: var(--gold-pale);
+  --tk-focus: var(--gold);
 }
-
 @media (min-width: 40em) {
-  .wrapped-story {
+  .takeover--night .takeover-frame {
     width: 28rem;
     height: min(calc(100dvh - 3rem), 54rem);
-    border: 1px solid var(--night-700);
-    border-radius: var(--radius-lg);
     background: linear-gradient(180deg, var(--night-950) 0%, var(--night-900) 100%);
+    box-shadow: none;
   }
 }
-
-/* Progress: one segment per slide. Seen slides are gold, the current one bright, the rest
-   unlit stars. */
-.wrapped-progress {
-  position: absolute;
-  top: var(--space-4);
-  left: var(--space-4);
-  right: 3.5rem;
-  z-index: 3;
-  display: flex;
-  gap: var(--space-1);
-}
-.wrapped-progress-segment {
-  flex: 1 1 0;
-  height: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--night-700);
-  transition: background-color 0.2s;
-}
-.wrapped-progress-segment.is-seen { background: var(--gold); opacity: 0.55; }
-.wrapped-progress-segment.is-current { background: var(--gold-pale); }
-
-.wrapped-close {
-  position: absolute;
-  top: 0.4rem;
-  right: 0.4rem;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-circle);
-  background: transparent;
-  cursor: pointer;
-}
-.wrapped-close img { width: 1.4rem; height: 1.4rem; filter: invert(1); opacity: 0.8; }
-.wrapped-close:hover img { opacity: 1; }
-.wrapped-close:focus-visible { outline: 0; box-shadow: 0 0 0 0.2rem var(--gold); }
-
-/* Tap zones: the left third goes back, the right two thirds forward. Real buttons, so they
-   work from the keyboard too; the slide content lies above them and lets taps through. */
-.wrapped-step {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 1;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.wrapped-step--back { left: 0; width: 33%; cursor: w-resize; }
-.wrapped-step--next { right: 0; width: 67%; cursor: e-resize; }
-.wrapped-step:focus-visible { outline: 0; box-shadow: inset 0 0 0 0.2rem var(--gold); }
-
-/* ── Slides ──────────────────────────────────────────────────────────────── */
-.wrapped-slides {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-}
-.wrapped-slides a,
-.wrapped-slides button { pointer-events: auto; }
-
-.wrapped-slide {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-4);
-  padding: 4.5rem var(--space-6) var(--space-7);
-  overflow-y: auto;
-}
-.wrapped-slide--top { justify-content: flex-start; }
+.takeover--night .takeover-exit img { filter: invert(1); width: 1.4rem; height: 1.4rem; }
+.takeover--night .takeover-exit:hover img { opacity: 1; }
 
 /* The one numeral of a slide. */
 .wr-numeral {
@@ -384,29 +304,9 @@
 .wrapped .btn--ghost:hover { background: var(--night-700); }
 .wrapped .btn:focus-visible { box-shadow: 0 0 0 0.2rem var(--gold-pale); }
 
-.wrapped .alert { margin: var(--space-4); }
-.wrapped-response { position: absolute; top: 3rem; left: 0; right: 0; z-index: 5; }
-
-/* Fireworks over the intro and outro. */
-/* Above the slides (it ignores pointer events), below the close button. */
-.wrapped .pyro { margin-top: 0; z-index: 3; }
-.wrapped .pyro.is-on { display: block; }
-
-/* A slide answers a tap by fading in, nothing more. */
-.wrapped-slide.is-current { animation: wr-slide-in 0.35s ease-out; }
-@keyframes wr-slide-in {
-  from { opacity: 0; transform: translateX(0.75rem); }
-}
-.wrapped-slide.is-current.is-back { animation-name: wr-slide-back; }
-@keyframes wr-slide-back {
-  from { opacity: 0; transform: translateX(-0.75rem); }
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .wrapped-slide.is-current,
   .wrapped-slide.is-current .wr-star[data-level],
   .wrapped-slide.is-current .wr-star[data-side] { animation: none; }
-  .wrapped .pyro.is-on { display: none; }
-  .wrapped-progress-segment { transition: none; }
   .wr-twinkle span { animation: none; opacity: 0.7; }
 }
