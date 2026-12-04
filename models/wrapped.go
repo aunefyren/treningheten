@@ -23,7 +23,11 @@ type WrappedYear struct {
 	AvailableYears []int              `json:"available_years"`
 	DataQuality    WrappedDataQuality `json:"data_quality"`
 
+	// Totals and the sections below count only workouts that count toward the goal, except
+	// Records, Effort, Seasons, Achievements and Soundtrack, which read every workout. Side
+	// sums up the rest (docs/wrapped.md#what-counts).
 	Totals       WrappedTotals          `json:"totals"`
+	Side         *WrappedSide           `json:"side"`
 	Previous     *WrappedTotals         `json:"previous"`
 	Calendar     *WrappedCalendar       `json:"calendar"`
 	Mix          *WrappedMix            `json:"mix"`
@@ -56,10 +60,29 @@ type WrappedTotals struct {
 	Distances       []UnitAmount `json:"distances"`
 }
 
+// WrappedSide sums up the year's workouts that don't count toward the goal, such as walks a
+// user excluded. DurationSeconds follows the same rule as WrappedTotals. Top is the activity
+// type with the most time, nil when none of the workouts has a type; OtherTypes counts the rest.
+type WrappedSide struct {
+	Workouts        int              `json:"workouts"`
+	DurationSeconds *int64           `json:"duration_seconds"`
+	Top             *WrappedSideType `json:"top"`
+	OtherTypes      int              `json:"other_types"`
+}
+
+type WrappedSideType struct {
+	ActionID        uuid.UUID `json:"action_id"`
+	Name            string    `json:"name"`
+	Activities      int       `json:"activities"`
+	DurationSeconds int64     `json:"duration_seconds"`
+}
+
 // WrappedCalendar is the year as a grid of days.
 type WrappedCalendar struct {
-	// Days holds the workouts on each day of the year, index 0 being January 1.
-	Days              []int `json:"days"`
+	// Days holds the goal-counting workouts on each day of the year, index 0 being January 1.
+	Days []int `json:"days"`
+	// SideDays holds the other workouts on each day, parallel to Days.
+	SideDays          []int `json:"side_days"`
 	BusiestMonth      int   `json:"busiest_month" jsonschema:"1 = January"`
 	BusiestMonthCount int   `json:"busiest_month_workouts"`
 	FavouriteWeekday  int   `json:"favourite_weekday" jsonschema:"0 = Sunday, as in JavaScript"`

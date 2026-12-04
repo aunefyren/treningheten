@@ -181,7 +181,10 @@ function slideIntro(w) {
 function slideNumbers(w) {
     var totals = w.totals;
     var previous = w.previous;
-    var lines = [`on <strong>${formatNumber(totals.active_days, 0)} ${plural(totals.active_days, "day", "different days")}</strong>`];
+    var lines = [];
+    if (totals.workouts > 0) {
+        lines.push(`on <strong>${formatNumber(totals.active_days, 0)} ${plural(totals.active_days, "day", "different days")}</strong>`);
+    }
     if (totals.duration_seconds != null) {
         lines.push(`<strong>${formatHours(totals.duration_seconds)}</strong> in total`);
     }
@@ -202,11 +205,38 @@ function slideNumbers(w) {
         chips = `<ul class="wr-chips">${chips}</ul>`;
     }
 
+    // A year with only workouts that don't count toward the goal says so, rather than
+    // "0 workouts".
+    var lead = totals.workouts > 0 || !w.side
+        ? `${plural(totals.workouts, "workout", "workouts")} in ${w.year}`
+        : `workouts toward your goal in ${w.year}`;
+
     return `
         <p class="wr-numeral">${formatNumber(totals.workouts, 0)}</p>
-        <p class="wr-lead">${plural(totals.workouts, "workout", "workouts")} in ${w.year}</p>
-        <p class="wr-text">${lines.join(", ")}.</p>
-        ${chips}`;
+        <p class="wr-lead">${lead}</p>
+        ${lines.length ? `<p class="wr-text">${lines.join(", ")}.</p>` : ""}
+        ${chips}
+        ${sideAside(w.side)}`;
+}
+
+// sideAside is the quiet line for workouts that don't count toward the goal (walks, say):
+// they aren't part of the headline, but they aren't lost either. See docs/wrapped.md.
+function sideAside(side) {
+    if (!side) return "";
+    var name = side.top ? escapeHTML(side.top.name) : "";
+    var text;
+    if (side.duration_seconds != null) {
+        var hours = `<strong>${formatHours(side.duration_seconds)}</strong>`;
+        if (side.top && side.other_types === 0) text = `Plus ${hours} of ${name} on the side.`;
+        else if (side.top) text = `Plus ${hours} on the side, mostly ${name}.`;
+        else text = `Plus ${hours} on the side.`;
+    } else {
+        var count = formatNumber(side.workouts, 0);
+        if (side.top && side.other_types === 0) text = `Plus <strong>${count}</strong> ${name} ${plural(side.workouts, "workout", "workouts")} on the side.`;
+        else if (side.top) text = `Plus <strong>${count} ${plural(side.workouts, "workout", "workouts")}</strong> on the side, mostly ${name}.`;
+        else text = `Plus <strong>${count} ${plural(side.workouts, "workout", "workouts")}</strong> on the side.`;
+    }
+    return `<p class="wr-aside">${text}</p>`;
 }
 
 function slideCalendar(w) {
@@ -214,6 +244,7 @@ function slideCalendar(w) {
     var today = new Date();
     var rows = "";
     var index = 0;
+    var sideOnlyDays = 0;
     for (var month = 0; month < 12; month++) {
         var days = new Date(w.year, month + 1, 0).getDate();
         var stars = "";
@@ -222,27 +253,44 @@ function slideCalendar(w) {
                 stars += `<span class="wr-star is-future"></span>`;
                 continue;
             }
-            var count = calendar.days[index++] || 0;
+            var count = calendar.days[index] || 0;
+            var side = (calendar.side_days && calendar.side_days[index]) || 0;
+            index++;
             var future = w.so_far && new Date(w.year, month, day) > today;
-            var level = count > 0 ? ` data-level="${Math.min(count, 4)}"` : "";
+            // A day with only workouts that don't count toward the goal is a silver star: a
+            // different kind of day, not a dimmer gold one.
+            var level = count > 0 ? ` data-level="${Math.min(count, 4)}"` : side > 0 ? " data-side" : "";
+            if (count === 0 && side > 0 && !future) sideOnlyDays++;
             stars += `<span class="wr-star${future ? " is-future" : ""}"${level}></span>`;
         }
         rows += `<div class="wr-sky-month"><span class="wr-sky-label" aria-hidden="true">${wrappedMonths[month].charAt(0)}</span>${stars}</div>`;
     }
 
-    var facts = [
+    // A year with only side workouts has no busiest month or favourite day to tell.
+    var facts = calendar.busiest_month ? [
         ["Busiest month", `${wrappedMonths[calendar.busiest_month - 1]}, ${calendar.busiest_month_workouts} ${plural(calendar.busiest_month_workouts, "workout", "workouts")}`],
         ["Favourite day", wrappedWeekdays[calendar.favourite_weekday] + "s"],
         ["Most days in a row", formatNumber(calendar.longest_day_streak, 0)],
         ["Most weeks in a row", formatNumber(calendar.longest_week_streak, 0)]
-    ];
+    ] : [];
+
+    var label = `Your workouts in ${w.year}, by day: ${w.totals.active_days} active days`;
+    var legend = "";
+    if (sideOnlyDays > 0) {
+        label += `, plus ${sideOnlyDays} ${plural(sideOnlyDays, "day", "days")} with only workouts you don't count toward your goal`;
+        var only = w.side && w.side.top && w.side.other_types === 0
+            ? escapeHTML(w.side.top.name)
+            : "workouts you don't count toward your goal";
+        legend = `<p class="wr-sky-legend"><span class="wr-star" data-side aria-hidden="true"></span>Silver: days with only ${only}</p>`;
+    }
 
     return `
         <p class="wr-lead">Every star is a day you worked out</p>
-        <div class="wr-sky" role="img" aria-label="Your workouts in ${w.year}, by day: ${w.totals.active_days} active days">${rows}</div>
-        <ul class="wr-facts">${facts.map(function(fact) {
+        <div class="wr-sky" role="img" aria-label="${label}">${rows}</div>
+        ${legend}
+        ${facts.length ? `<ul class="wr-facts">${facts.map(function(fact) {
             return `<li class="wr-fact"><span>${fact[0]}</span><span class="wr-fact-value">${fact[1]}</span></li>`;
-        }).join("")}</ul>`;
+        }).join("")}</ul>` : ""}`;
 }
 
 function slideMix(w) {
@@ -655,15 +703,18 @@ function drawShareStars(context, w, colours, top) {
     for (var month = 0; month < 12; month++) {
         var days = new Date(w.year, month + 1, 0).getDate();
         for (var day = 1; day <= days; day++) {
-            var count = w.calendar.days[index++] || 0;
+            var count = w.calendar.days[index] || 0;
+            var side = (w.calendar.side_days && w.calendar.side_days[index]) || 0;
+            index++;
             if (w.so_far && new Date(w.year, month, day) > today) continue;
             var level = Math.min(count, 4);
+            var silver = level === 0 && side > 0;
             context.beginPath();
-            context.arc(left + (day - 0.5) * columnWidth, top + month * rowHeight, radius[level], 0, Math.PI * 2);
-            context.fillStyle = level === 0 ? colours.unlit : level >= 3 ? colours.pale : colours.gold;
+            context.arc(left + (day - 0.5) * columnWidth, top + month * rowHeight, silver ? radius[1] - 1 : radius[level], 0, Math.PI * 2);
+            context.fillStyle = silver ? colours.dim : level === 0 ? colours.unlit : level >= 3 ? colours.pale : colours.gold;
             context.shadowColor = colours.gold;
             context.shadowBlur = level >= 3 ? 14 : 0;
-            context.globalAlpha = level === 1 ? 0.75 : 1;
+            context.globalAlpha = silver ? 0.9 : level === 1 ? 0.75 : 1;
             context.fill();
         }
     }

@@ -32,7 +32,9 @@ switched-on workout, enabled activities and sets. Two things follow from that:
 - **Counting toward the goal doesn't matter here.** That setting is about the weekly goal; an
   imported walk you excluded from the goal is still a walk you did. The one exception is the
   **personal streaks**, which keep their own rule (only goal-counting workouts, see
-  [streaks.md](streaks.md)).
+  [streaks.md](streaks.md)). **Wrapped differs on purpose**: it tells the year from the
+  goal-counting workouts and sums the rest up on the side, because it is the story you share,
+  not the full record ([wrapped.md](wrapped.md#what-counts)).
 - **Hidden duplicates and deleted workouts are left out**, because both have
   `exercises.enabled = false` (see [activity-dedup.md](activity-dedup.md)).
 - **Private workouts are included.** The page is only ever the owner's.

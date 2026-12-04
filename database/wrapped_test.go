@@ -58,13 +58,22 @@ func TestGetWorkoutDaysForAllUsersBetweenDates(t *testing.T) {
 	jan := time.Date(2025, 1, 1, 0, 0, 0, 0, time.Local)
 	dec := time.Date(2025, 12, 31, 0, 0, 0, 0, time.Local)
 
-	// Two workouts on one day for Alice, one for Bob; a hidden one, one out of range and a
-	// disabled user's are all left out.
+	// Two workouts on one day for Alice, one for Bob; a hidden one, one out of range, a
+	// disabled user's and workouts that don't count toward the goal are all left out.
 	day := makeDay(t, alice.ID, jan)
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 3; i++ {
 		exercise := models.Exercise{ExerciseDayID: day.ID, Enabled: true, IsOn: true}
 		exercise.ID = uuid.New()
 		insertRow(t, &exercise)
+		if i == 2 {
+			if err := SetExerciseCountsTowardGoal(exercise.ID, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	walk, _ := statsWorkout(t, bob.ID, jan.AddDate(0, 5, 0), nil, "")
+	if err := SetExerciseCountsTowardGoal(walk, false); err != nil {
+		t.Fatal(err)
 	}
 	statsWorkout(t, bob.ID, dec, nil, "")
 	hidden, _ := statsWorkout(t, bob.ID, jan.AddDate(0, 3, 0), nil, "")

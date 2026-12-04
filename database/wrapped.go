@@ -29,14 +29,15 @@ func GetMediaPlaybackForUserBetweenDates(userID uuid.UUID, start time.Time, end 
 }
 
 // GetWorkoutDaysForAllUsersBetweenDates returns every enabled user's exercise days between
-// start and end that hold visible workouts, with the number of workouts on each. Days are
+// start and end that hold visible workouts counting toward the goal, with the number of such
+// workouts on each, so the group comparison is like for like with the leaderboard. Days are
 // stamped at local or UTC midnight depending on where they came from, so callers group them
 // by local calendar day rather than comparing the stored dates.
 func GetWorkoutDaysForAllUsersBetweenDates(start time.Time, end time.Time) ([]models.UserWorkoutDay, error) {
 	rows := []models.UserWorkoutDay{}
 	query := Instance.Table("exercise_days AS d").
 		Select("d.user_id AS user_id, d.date AS date, COUNT(e.id) AS workouts").
-		Joins("JOIN exercises AS e ON e.exercise_day_id = d.id AND e.enabled = true AND e.is_on = true").
+		Joins("JOIN exercises AS e ON e.exercise_day_id = d.id AND e.enabled = true AND e.is_on = true AND e.counts_toward_goal = ?", true).
 		Joins("JOIN users AS u ON u.id = d.user_id AND u.enabled = true AND u.deleted_at IS NULL").
 		Where("d.enabled = true").
 		Group("d.id, d.user_id, d.date").

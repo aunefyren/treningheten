@@ -106,20 +106,20 @@ func buildWrapped(year int, now time.Time, in wrappedInputs) models.WrappedYear 
 		FunFacts:       []models.WrappedFunFact{},
 	}
 
-	sessions := []models.StatisticsSessionRow{}
+	yearSessions := []models.StatisticsSessionRow{}
 	for _, session := range in.sessions {
 		if inDays(session.Date, start, end) {
-			sessions = append(sessions, session)
+			yearSessions = append(yearSessions, session)
 		}
 	}
-	if len(sessions) == 0 {
+	if len(yearSessions) == 0 {
 		wrapped.Empty = true
 		return wrapped
 	}
-	activities := []models.StatisticsActivityRow{}
+	yearActivities := []models.StatisticsActivityRow{}
 	for _, row := range in.activities {
 		if inDays(row.Date, start, end) {
-			activities = append(activities, row)
+			yearActivities = append(yearActivities, row)
 		}
 	}
 	actionNames := map[uuid.UUID]string{}
@@ -129,9 +129,17 @@ func buildWrapped(year int, now time.Time, in wrappedInputs) models.WrappedYear 
 		}
 	}
 
-	wrapped.Totals = wrappedTotals(in.sessions, in.activities, start, end)
+	// The story is told from the workouts the user counts toward their goal; the rest are
+	// "on the side" (docs/wrapped.md#what-counts). Records, effort, seasons, achievements
+	// and the soundtrack still read every workout.
+	counted := wrappedSplitCounted(in)
+	countedYear, sideYear := splitSessionsByCounted(yearSessions)
+	countedYearActivities, sideYearActivities := counted.splitActivities(yearActivities)
+
+	wrapped.Totals = wrappedTotals(counted.sessions, counted.activities, start, end)
 	wrapped.DataQuality.HasDurations = wrapped.Totals.DurationSeconds != nil
 	wrapped.DataQuality.HasDistance = len(wrapped.Totals.Distances) > 0
+	wrapped.Side = wrappedSide(sideYear, sideYearActivities)
 
 	// Compare with the same span of last year: the whole year, or up to today's date while
 	// this year is still running.
@@ -139,27 +147,27 @@ func buildWrapped(year int, now time.Time, in wrappedInputs) models.WrappedYear 
 	if wrapped.SoFar {
 		previousEnd = today.AddDate(-1, 0, 0)
 	}
-	if previous := wrappedTotals(in.sessions, in.activities, start.AddDate(-1, 0, 0), previousEnd); previous.Workouts >= wrappedComparisonMinWorkouts {
+	if previous := wrappedTotals(counted.sessions, counted.activities, start.AddDate(-1, 0, 0), previousEnd); previous.Workouts >= wrappedComparisonMinWorkouts {
 		if wrapped.Totals.DurationSeconds == nil {
 			previous.DurationSeconds = nil
 		}
 		wrapped.Previous = &previous
 	}
 
-	wrapped.Calendar = wrappedCalendar(year, sessions)
+	wrapped.Calendar = wrappedCalendar(year, countedYear, sideYear)
 
 	hadEarlierWorkouts := false
-	for _, session := range in.sessions {
+	for _, session := range counted.sessions {
 		if localDay(session.Date).Before(start) {
 			hadEarlierWorkouts = true
 			break
 		}
 	}
-	wrapped.Mix = wrappedMix(activities, in.activities, start, end, hadEarlierWorkouts)
-	wrapped.Distance = wrappedDistance(activities)
+	wrapped.Mix = wrappedMix(countedYearActivities, counted.activities, start, end, hadEarlierWorkouts)
+	wrapped.Distance = wrappedDistance(countedYearActivities)
 
 	sets := []models.StatisticsSetRow{}
-	for _, set := range in.sets {
+	for _, set := range counted.sets {
 		if set.Type == "lifting" && inDays(set.Date, start, end) {
 			sets = append(sets, set)
 		}
@@ -169,17 +177,132 @@ func buildWrapped(year int, now time.Time, in wrappedInputs) models.WrappedYear 
 
 	wrapped.Records = wrappedRecords(collectRecordSeries(in.activities, in.sets, in.efforts), in.activities, start, end)
 
-	wrapped.Effort, wrapped.DataQuality.HasHeartrate = wrappedEffort(activities)
+	wrapped.Effort, wrapped.DataQuality.HasHeartrate = wrappedEffort(yearActivities)
 	wrapped.Seasons = wrappedSeasons(in.seasons, start, end, today)
 	wrapped.Achievements = wrappedAchievements(in.delegations, in.achievements, start, end)
 
 	wrapped.Soundtrack = computeActionMediaStatistics(in.playback)
 	wrapped.DataQuality.HasMedia = wrapped.Soundtrack != nil
 
-	wrapped.FunFacts = wrappedFunFacts(year, sessions)
+	wrapped.FunFacts = wrappedFunFacts(year, countedYear)
 	wrapped.Group = wrappedGroup(in.userID, in.workoutDays, in.lookupUser)
 
 	return wrapped
+}
+
+// wrappedCounted holds the user's rows (all time) from workouts that count toward the goal.
+// sideExercises names the workouts that don't, so the year's rows can be split the same way.
+type wrappedCounted struct {
+	sessions      []models.StatisticsSessionRow
+	activities    []models.StatisticsActivityRow
+	sets          []models.StatisticsSetRow
+	sideExercises map[uuid.UUID]bool
+}
+
+// wrappedSplitCounted drops the sessions, activities and sets of workouts that don't count
+// toward the goal. Only a known non-counting workout is dropped: a row whose workout isn't
+// among the sessions counts, as unknown types do at import. Sets carry no workout ID, so they
+// follow their activity.
+func wrappedSplitCounted(in wrappedInputs) wrappedCounted {
+	counted := wrappedCounted{
+		sessions:      []models.StatisticsSessionRow{},
+		activities:    []models.StatisticsActivityRow{},
+		sets:          []models.StatisticsSetRow{},
+		sideExercises: map[uuid.UUID]bool{},
+	}
+	for _, session := range in.sessions {
+		if session.CountsTowardGoal {
+			counted.sessions = append(counted.sessions, session)
+		} else {
+			counted.sideExercises[session.ExerciseID] = true
+		}
+	}
+	sideOperations := map[uuid.UUID]bool{}
+	for _, row := range in.activities {
+		if counted.sideExercises[row.ExerciseID] {
+			sideOperations[row.OperationID] = true
+		} else {
+			counted.activities = append(counted.activities, row)
+		}
+	}
+	for _, set := range in.sets {
+		if !sideOperations[set.OperationID] {
+			counted.sets = append(counted.sets, set)
+		}
+	}
+	return counted
+}
+
+// splitActivities splits activity rows into those of goal-counting workouts and the rest.
+func (counted wrappedCounted) splitActivities(rows []models.StatisticsActivityRow) ([]models.StatisticsActivityRow, []models.StatisticsActivityRow) {
+	in, out := []models.StatisticsActivityRow{}, []models.StatisticsActivityRow{}
+	for _, row := range rows {
+		if counted.sideExercises[row.ExerciseID] {
+			out = append(out, row)
+		} else {
+			in = append(in, row)
+		}
+	}
+	return in, out
+}
+
+// splitSessionsByCounted splits sessions into goal-counting ones and the rest.
+func splitSessionsByCounted(sessions []models.StatisticsSessionRow) ([]models.StatisticsSessionRow, []models.StatisticsSessionRow) {
+	in, out := []models.StatisticsSessionRow{}, []models.StatisticsSessionRow{}
+	for _, session := range sessions {
+		if session.CountsTowardGoal {
+			in = append(in, session)
+		} else {
+			out = append(out, session)
+		}
+	}
+	return in, out
+}
+
+// wrappedSide sums the year's workouts that don't count toward the goal: one line on the
+// numbers slide, so they aren't lost. Nil when there are none.
+func wrappedSide(sessions []models.StatisticsSessionRow, activities []models.StatisticsActivityRow) *models.WrappedSide {
+	if len(sessions) == 0 {
+		return nil
+	}
+	side := &models.WrappedSide{Workouts: len(sessions)}
+	var seconds int64
+	timed := 0
+	for _, session := range sessions {
+		seconds += session.DurationSeconds
+		if session.DurationSeconds > 0 {
+			timed++
+		}
+	}
+	if float64(timed)/float64(len(sessions)) >= wrappedMinDurationShare {
+		side.DurationSeconds = &seconds
+	}
+
+	types := map[uuid.UUID]*models.WrappedSideType{}
+	for _, row := range activities {
+		if row.ActionID == nil {
+			continue
+		}
+		item := types[*row.ActionID]
+		if item == nil {
+			item = &models.WrappedSideType{ActionID: *row.ActionID, Name: row.ActionName}
+			types[*row.ActionID] = item
+		}
+		item.Activities++
+		item.DurationSeconds += activityDurationSeconds(row)
+	}
+	for _, item := range types {
+		top := side.Top
+		if top == nil || item.DurationSeconds > top.DurationSeconds ||
+			(item.DurationSeconds == top.DurationSeconds && (item.Activities > top.Activities ||
+				(item.Activities == top.Activities && item.Name < top.Name))) {
+			side.Top = item
+		}
+	}
+	if len(types) > 0 {
+		side.OtherTypes = len(types) - 1
+	}
+	return side
 }
 
 // wrappedAvailableYears lists the years with workouts, newest first.
@@ -214,11 +337,12 @@ func wrappedTotals(sessions []models.StatisticsSessionRow, activities []models.S
 	return totals
 }
 
-// wrappedCalendar lays the year's workouts out by day and finds the standout month, weekday
-// and the longest runs of active days and weeks (goal-counting workouts, as for streaks).
-func wrappedCalendar(year int, sessions []models.StatisticsSessionRow) *models.WrappedCalendar {
+// wrappedCalendar lays the year's goal-counting workouts out by day and finds the standout
+// month, weekday and the longest runs of active days and weeks. The other workouts are only
+// counted per day (SideDays), so the page can draw those days apart.
+func wrappedCalendar(year int, sessions []models.StatisticsSessionRow, side []models.StatisticsSessionRow) *models.WrappedCalendar {
 	_, end := wrappedYearBounds(year)
-	calendar := &models.WrappedCalendar{Days: make([]int, end.YearDay())}
+	calendar := &models.WrappedCalendar{Days: make([]int, end.YearDay()), SideDays: make([]int, end.YearDay())}
 	months := [13]int{}
 	weekdays := [7]int{}
 	activeDays := map[time.Time]bool{}
@@ -228,10 +352,11 @@ func wrappedCalendar(year int, sessions []models.StatisticsSessionRow) *models.W
 		calendar.Days[day.YearDay()-1]++
 		months[day.Month()]++
 		weekdays[day.Weekday()]++
-		if session.CountsTowardGoal {
-			activeDays[day] = true
-			activeWeeks[localWeekStart(day)] = true
-		}
+		activeDays[day] = true
+		activeWeeks[localWeekStart(day)] = true
+	}
+	for _, session := range side {
+		calendar.SideDays[localDay(session.Date).YearDay()-1]++
 	}
 	for month := 1; month <= 12; month++ {
 		if months[month] > calendar.BusiestMonthCount {
@@ -670,7 +795,9 @@ func wrappedFunFacts(year int, sessions []models.StatisticsSessionRow) []models.
 			busiest = week
 		}
 	}
-	add(models.WrappedFunFact{Key: "busiest_week", Value: float64(weeks[busiest]), Date: &busiest})
+	if len(weeks) > 0 {
+		add(models.WrappedFunFact{Key: "busiest_week", Value: float64(weeks[busiest]), Date: &busiest})
+	}
 
 	return facts
 }

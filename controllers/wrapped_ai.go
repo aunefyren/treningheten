@@ -62,7 +62,9 @@ func buildWrappedAIPayload(w models.WrappedYear, firstName string) wrappedAIPayl
 	var facts []string
 	add := func(format string, args ...any) { facts = append(facts, fmt.Sprintf(format, args...)) }
 
-	add("You logged %s on %s.", pluralize(w.Totals.Workouts, "workout", "workouts"), pluralize(w.Totals.ActiveDays, "different day", "different days"))
+	if w.Totals.Workouts > 0 {
+		add("You logged %s on %s.", pluralize(w.Totals.Workouts, "workout", "workouts"), pluralize(w.Totals.ActiveDays, "different day", "different days"))
+	}
 	if w.Totals.DurationSeconds != nil {
 		add("That added up to %s of training.", formatAIDuration(*w.Totals.DurationSeconds))
 	}
@@ -97,7 +99,7 @@ func buildWrappedAIPayload(w models.WrappedYear, firstName string) wrappedAIPayl
 			add("Your best new records: %s.", strings.Join(best, "; "))
 		}
 	}
-	if c := w.Calendar; c != nil {
+	if c := w.Calendar; c != nil && c.BusiestMonth > 0 {
 		add("Your busiest month was %s, with %d workouts.", time.Month(c.BusiestMonth), c.BusiestMonthCount)
 		add("You trained most on %ss.", time.Weekday(c.FavouriteWeekday))
 		add("You worked out %d days in a row at most, and in %d weeks in a row.", c.LongestDayStreak, c.LongestWeekStreak)
@@ -187,12 +189,39 @@ func buildWrappedAIPayload(w models.WrappedYear, firstName string) wrappedAIPayl
 	if g := w.Group; g != nil && g.Twin != nil {
 		add("Your training twin is %s, who worked out on %d of the same days as you.", g.Twin.User.FirstName, g.Twin.SharedDays)
 	}
+	// Last, so it has the lowest priority, and worded so the model can't fold it into the
+	// training totals above.
+	if side := wrappedAISideFact(w.Side); side != "" {
+		facts = append(facts, side)
+	}
 
 	period := fmt.Sprintf("the whole of %d (the year is over)", w.Year)
 	if w.SoFar {
 		period = fmt.Sprintf("%d so far (the year isn't over yet)", w.Year)
 	}
 	return wrappedAIPayload{UserFirstName: firstName, Year: w.Year, Period: period, Facts: facts}
+}
+
+// wrappedAISideFact describes the workouts that don't count toward the goal, or "" without any.
+func wrappedAISideFact(side *models.WrappedSide) string {
+	if side == nil {
+		return ""
+	}
+	if side.DurationSeconds != nil {
+		amount := formatAIDuration(*side.DurationSeconds)
+		if side.Top != nil && side.OtherTypes == 0 {
+			return fmt.Sprintf("Separately from your training, you also logged %s of %s, which you don't count toward your goal.", amount, side.Top.Name)
+		}
+		if side.Top != nil {
+			return fmt.Sprintf("Separately from your training, you also logged %s of other activity, mostly %s, which you don't count toward your goal.", amount, side.Top.Name)
+		}
+		return fmt.Sprintf("Separately from your training, you also logged %s of other activity, which you don't count toward your goal.", amount)
+	}
+	workouts := pluralize(side.Workouts, "other workout", "other workouts")
+	if side.Top != nil {
+		return fmt.Sprintf("Separately from your training, you also logged %s, mostly %s, which you don't count toward your goal.", workouts, side.Top.Name)
+	}
+	return fmt.Sprintf("Separately from your training, you also logged %s, which you don't count toward your goal.", workouts)
 }
 
 // joinAnd writes "a", "a and b", "a, b and c".

@@ -25,6 +25,7 @@ func TestBuildWrappedAIPayload(t *testing.T) {
 	reps := 10.0
 	share := 40
 	early := wDay(2025, 3, 17)
+	sideDuration := int64(130 * 3600)
 	w := models.WrappedYear{
 		Year:     2025,
 		Totals:   models.WrappedTotals{Workouts: 120, ActiveDays: 100, DurationSeconds: &duration, Distances: []models.UnitAmount{{Unit: "km", Amount: 1005.04}, {Unit: "miles", Amount: 12.5}}},
@@ -56,6 +57,7 @@ func TestBuildWrappedAIPayload(t *testing.T) {
 			{Key: "something_new"},
 		},
 		Group: &models.WrappedGroup{ActiveUsers: 5, Percentile: 75, Twin: &models.WrappedTwin{User: models.PublicUser{FirstName: "Kari"}, SharedDays: 94}},
+		Side:  &models.WrappedSide{Workouts: 85, DurationSeconds: &sideDuration, Top: &models.WrappedSideType{Name: "Walking"}},
 	}
 
 	payload := buildWrappedAIPayload(w, "Ola")
@@ -87,6 +89,7 @@ func TestBuildWrappedAIPayload(t *testing.T) {
 		"Your earliest workout started at 07:08, on 17 March.",
 		"You are a Tuesday person: 40% of your workouts were on a Tuesday.",
 		"Your training twin is Kari, who worked out on 94 of the same days as you.",
+		"Separately from your training, you also logged 130 h of Walking, which you don't count toward your goal.",
 	}
 	if strings.Join(payload.Facts, "\n") != strings.Join(want, "\n") {
 		t.Errorf("facts =\n%s\nwant\n%s", strings.Join(payload.Facts, "\n"), strings.Join(want, "\n"))
@@ -118,6 +121,34 @@ func TestBuildWrappedAIPayload(t *testing.T) {
 		if !strings.Contains(strings.Join(wheel.Facts, "\n"), fact) {
 			t.Errorf("seasons facts = %v, want %q", wheel.Facts, fact)
 		}
+	}
+}
+
+// The workouts that don't count toward the goal are told apart from the training, in every shape
+// the side section comes in; a year with only those has no training totals to tell.
+func TestWrappedAISideFact(t *testing.T) {
+	hours := int64(130 * 3600)
+	walking := &models.WrappedSideType{Name: "Walking"}
+	cases := []struct {
+		side *models.WrappedSide
+		want string
+	}{
+		{nil, ""},
+		{&models.WrappedSide{Workouts: 85, DurationSeconds: &hours, Top: walking}, "Separately from your training, you also logged 130 h of Walking, which you don't count toward your goal."},
+		{&models.WrappedSide{Workouts: 85, DurationSeconds: &hours, Top: walking, OtherTypes: 2}, "Separately from your training, you also logged 130 h of other activity, mostly Walking, which you don't count toward your goal."},
+		{&models.WrappedSide{Workouts: 85, DurationSeconds: &hours}, "Separately from your training, you also logged 130 h of other activity, which you don't count toward your goal."},
+		{&models.WrappedSide{Workouts: 85, Top: walking}, "Separately from your training, you also logged 85 other workouts, mostly Walking, which you don't count toward your goal."},
+		{&models.WrappedSide{Workouts: 1}, "Separately from your training, you also logged 1 other workout, which you don't count toward your goal."},
+	}
+	for _, c := range cases {
+		if got := wrappedAISideFact(c.side); got != c.want {
+			t.Errorf("side fact = %q, want %q", got, c.want)
+		}
+	}
+
+	onlySide := buildWrappedAIPayload(models.WrappedYear{Year: 2025, Calendar: &models.WrappedCalendar{}, Side: cases[1].side}, "Ola")
+	if len(onlySide.Facts) != 1 || onlySide.Facts[0] != cases[1].want {
+		t.Errorf("facts for a year of only side workouts = %v", onlySide.Facts)
 	}
 }
 

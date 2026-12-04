@@ -173,7 +173,9 @@ first if you want the seasons slide):
 It writes this year up to yesterday, plus last year, straight into the database:
 
 - the admin gets strength sessions, runs with heart rate, elevation and songs, rides in miles,
-  and swims from May, and 40 achievements, many of them repeats;
+  and swims from May, and 40 achievements, many of them repeats. They also get walks that don't
+  count toward the goal, on most Fridays and now and then after training, for the "on the side"
+  line and the silver stars;
 - Kari (`kari@test.local`) ticks days only, often the same days as the admin (the training twin);
 - Ola (`ola@test.local`) ticks the odd Friday.
 
