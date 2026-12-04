@@ -81,13 +81,21 @@ appear depends on the state:
 - **Anything that shouldn't count?** The activity-type exclusions from `/account`, shared
   through `web/js/goal-counting.js`. The step is worded around leaving things out: everything
   counts unless the member removes it.
+  - **Walks start out excluded.** Registering stores a "Walking doesn't count" goal setting
+    (`excludeWalksByDefault` in `controllers/user.go`), so the step opens with Walking as a
+    chip the member can remove. It is an ordinary setting, the same as one made on
+    `/account`. When the Walking activity type can't be found, the default is skipped and
+    logged; registration doesn't fail over it.
 - **Your heart rate.** Birth date, max and resting heart rate, and the zone system with its
   zone preview (`web/js/hr-zones.js`, shared with `/account` → Training). Continue saves only
   when something was filled in or the zone system was changed, so passing through leaves the
   zones automatic. The per-sport maxes stay on `/account`. The step comes with the import
   steps, since imported workouts are where heart-rate data comes from.
 - **Notifications.** The permission request is made inside the button's click, as browsers
-  require. Showing the step marks the front page's push prompt as dismissed on this device,
+  require. Permission belongs to the browser, not the account: a browser that already allowed
+  notifications for another account still offers "Turn on notifications", which subscribes
+  this account (`POST notifications/subscribe` stores a row per account and endpoint). The step
+  only counts as done once this account has subscribed. Showing the step marks the front page's push prompt as dismissed on this device,
   since the question has been asked. When permission was denied, the step explains where to
   allow it.
 

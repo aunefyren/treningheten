@@ -153,6 +153,8 @@ func RegisterUser(context *gin.Context) {
 		return
 	}
 
+	excludeWalksByDefault(user.ID)
+
 	// If user is not verified and SMTP is enabled, send verification e-mail
 	if !user.Verified && files.ConfigFile.SMTPEnabled {
 
@@ -1573,4 +1575,19 @@ func mostCommonAction(uuidArray []uuid.UUID) *uuid.UUID {
 	}
 
 	return &best
+}
+
+// excludeWalksByDefault gives a new account the one exclusion most people want: imported walks
+// don't count toward the weekly goal. It is an ordinary goal setting, shown preselected in
+// onboarding and on /account, and the member can remove it (docs/onboarding.md). A failure
+// only costs the default, so it is logged and registration goes on.
+func excludeWalksByDefault(userID uuid.UUID) {
+	walking, err := database.GetActionByStravaName("Walk")
+	if err != nil || walking == nil {
+		logger.Log.Warn("Failed to find the Walking activity type for a new account's default.")
+		return
+	}
+	if err := database.UpsertActivityGoalSettingInDB(userID, walking.ID, false); err != nil {
+		logger.Log.Warn("Failed to exclude walks for a new account. Error: " + err.Error())
+	}
 }

@@ -736,8 +736,8 @@ previewed that way. Check it in a browser. When icons change, bump `OFFLINE_VERS
 
 `.takeover` (`web/css/takeover.css`, built by `web/js/takeover.js`). This is the full-screen
 frame for the pages that take over the app until something is done: verify, onboarding and
-the debt wheel ([takeover.md](takeover.md)). `/register` uses it too, so signing up and
-setting up are one continuous frame. It has no navbar and no footer. On
+the debt wheel ([takeover.md](takeover.md)). `/register` and `/registergoal` use it too, so
+signing up, setting up and joining a season all happen in the same frame. It has no navbar and no footer. On
 a phone it is full-bleed white. From 40em it is a 30rem phone-shaped white card, centred on
 the `--lightblue` page canvas, with `--radius-lg` and `--shadow-md`.
 

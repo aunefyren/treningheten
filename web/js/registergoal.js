@@ -1,159 +1,105 @@
+// /registergoal?season_id= — joining a season, on the takeover shell (docs/takeover.md) with
+// the same join form as the onboarding season step (web/js/goal-form.js). It isn't a lock:
+// the way out is Close. Joining goes to the front page.
+
+var jwt;
+var user_id = 0;
+
 function load_page(result) {
-
-    if(result !== false) {
-        var login_data = JSON.parse(result);
-        user_id = login_data.data.id
-
-        try {
-            admin = login_data.data.admin
-        } catch {
-            admin = false
-        }
-
-        showAdminMenu(admin)
-
-    } else {
-        var login_data = false;
-        user_id = 0
-        admin = false;
+    if (result === false) {
+        takeoverMessage(`
+            <h1 class="takeover-title">Log in to join</h1>
+            <p class="takeover-text">You need to be logged in to join a season.</p>
+            <a class="btn btn--primary btn--block" href="/login">Log in</a>`);
+        clearResponse();
+        return;
     }
+    user_id = JSON.parse(result).data.id;
+    showLoggedInMenu();
 
-    try {
-        // Get parameters from URL string
-        var url_string = window.location.href
-        var url = new URL(url_string);
-        var seasonID = url.searchParams.get("season_id");
-
-        if(!seasonID) {
-            error("Invalid season chosen...");
-            return
-        }
-    } catch(e) {
-        console.log("Invalid season chosen. Error: " + e);
-        error("Invalid season chosen...");
-        return
+    var seasonID = new URL(window.location.href).searchParams.get("season_id");
+    if (!seasonID) {
+        registerGoalMessage("No season chosen", "The link is missing which season to join. Pick one from the front page.");
+        return;
     }
-
-    var html = `
-        <div class="" id="front-page">
-            <div class="module" id="registergoal" hidden>
-                <div id="goal-form-slot"></div>
-                <button type="submit" data-action="registerGoal" data-season-id="${seasonID}" id="register_goal_button" class="btn btn--primary btn--block u-mt-1"><img src="assets/done.svg" class="color-invert">Join season</button>
-            </div>
-        </div>
-    `;
-
-    document.getElementById('content').innerHTML = html;
-    document.getElementById('card-header').innerHTML = 'Write every detail.';
-    clearResponse();
-
-    if(result !== false) {
-        showLoggedInMenu();
-        getSeason(user_id, seasonID);
-    } else {
-        showLoggedOutMenu();
-        invalid_session();
-    }
+    getSeason(seasonID);
 }
 
-function getSeason(userID, seasonID){
+// registerGoalMessage is a dead end with a way back to the front page.
+function registerGoalMessage(title, text) {
+    clearResponse();
+    takeoverMessage(`
+        <h1 class="takeover-title">${escapeHTML(title)}</h1>
+        <p class="takeover-text">${escapeHTML(text)}</p>
+        <a class="btn btn--primary btn--block" href="/">Go to the front page</a>`);
+}
 
+function getSeason(seasonID) {
     var xhttp = new XMLHttpRequest();
     xhttp.onreadystatechange = function() {
-        if (this.readyState == 4) {
-            
-            try {
-                result = JSON.parse(this.responseText);
-            } catch(e) {
-                console.log(e +' - Response: ' + this.responseText);
-                error("Could not reach API.");
-                return;
-            }
-            
-            if(result.error == "No active or future seasons found.") {
-
-                info(result.error);
-                document.getElementById('front-page-text').innerHTML = 'An administrator must plan a new season.';
-
-            } else if(result.error) {
-
-                error(result.error);
-                error_splash_image();
-
-            } else {
-
-                clearResponse();
-                season = result.season;
-
-                // Check if user has a goal
-                user_found = false;
-                for(var i = 0; i < season.goals.length; i++) {
-                    if(season.goals[i].user.id == userID) {
-                        user_found = true
-                        var goal = season.goals[i].exercise_interval
-                        break
-                    }
-                }
-
-                var date_start = new Date(season.start);
-                var date_end = new Date(season.end);
-                var now = Date.now();
-
-                if(user_found) {
-                    frontPageRedirect();
-                } else if((now > date_start && !season.join_anytime) && now < date_end) {
-                    error("It is too late to join this season.");
-                    return;
-                } else if((now < date_start || season.join_anytime) && now < date_end) {
-                    registerGoalModule(season)
-                } else {
-                    error("Logic error :/");
-                    return;
-                }
-
-            }
-
-        } else {
+        if (this.readyState != 4) {
             info("Loading season...");
+            return;
         }
+        var result;
+        try {
+            result = JSON.parse(this.responseText);
+        } catch (e) {
+            console.log(e + ' - Response: ' + this.responseText);
+            error("Could not reach API.");
+            return;
+        }
+        if (result.error) {
+            registerGoalMessage("Season not found", result.error);
+            return;
+        }
+        clearResponse();
+        placeSeason(result.season);
     };
     xhttp.withCredentials = true;
     xhttp.open("get", api_url + "auth/seasons/" + seasonID);
-    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
     xhttp.setRequestHeader("Authorization", jwt);
     xhttp.send();
-    return false;
-
 }
 
-// registerGoalModule shows the shared join form (web/js/goal-form.js) for the season.
-function registerGoalModule(season_object) {
-    document.getElementById("goal-form-slot").innerHTML = goalFormHTML(season_object, 0);
-    document.getElementById("registergoal").hidden = false;
-}
+function placeSeason(season) {
+    var joined = (season.goals || []).some(function(goal) { return goal.user && goal.user.id == user_id; });
+    if (joined) {
+        frontPageRedirect();
+        return;
+    }
 
-function registerGoal(seasonID) {
-    submitGoal(seasonID).then(function() { frontPageRedirect(); }, function() {});
-}
+    var now = Date.now();
+    var start = new Date(season.start).getTime();
+    var end = new Date(season.end).getTime();
+    if (now >= end) {
+        registerGoalMessage("This season is over", season.name + " has ended.");
+        return;
+    }
+    if (now >= start && !season.join_anytime) {
+        registerGoalMessage("Too late to join", season.name + " has started, and it only takes people who join before the start.");
+        return;
+    }
 
-
-
-// Page bootstrap (formerly an inline <script> in web/html/registergoal.html).
-var groups;
-var jwt;
-
-// bindRegisterGoalActions wires the page's delegated handlers once (strict CSP: no inline handlers).
-function bindRegisterGoalActions() {
-    bindGoalFormActions(document.body);
-    on_action(document.body, {
-        registerGoal: function(element) { registerGoal(element.dataset.seasonId); }
+    takeoverMount({
+        steps: [{
+            key: "season",
+            top: true,
+            nextLabel: "Join season",
+            html: `
+                <h1 class="takeover-title">Join a season</h1>
+                <p class="takeover-text">Everyone in a season sets a weekly goal and tries to keep it every week.</p>
+                ${goalFormHTML(season, 3)}`,
+            next: function() { return submitGoal(season.id); }
+        }],
+        onFinish: function() { frontPageRedirect(); }
     });
 }
 
-document.addEventListener('DOMContentLoaded', function() {
-    bindRegisterGoalActions();
-    info('Loading...');
+document.addEventListener("DOMContentLoaded", function() {
+    bindGoalFormActions(document.getElementById("takeover"));
+    info("Loading...");
     showLoggedOutMenu();
-    jwt = get_cookie('treningheten');
+    jwt = get_cookie("treningheten");
     get_login(jwt);
 });

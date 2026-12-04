@@ -2520,10 +2520,6 @@ label {
 .card .season-leaderboard { border-top: 1px solid var(--grey); }
 .card .leaderboard-week-two { border-bottom: 1px solid var(--grey); }
 
-/* Registergoal: the goal form is a tall .season panel — lift the base max-height cap so it
-   isn't clipped (was an inline max-height:none !important). */
-.card #registergoal .season { max-height: none; }
-
 /* /wheel canvas wrapper — clips + caps the spinner width (was two inline styles). */
 .wheel-canvas-wrap { overflow: hidden; max-width: 35em; }
 /* The wheel inside the takeover frame (docs/takeover.md): canvas and buttons centred under

@@ -76,6 +76,9 @@ allowlist: verifying happens on open routes.
     `/wheel` again, which moves on to the next unspun wheel or home.
   - The wheel page is also where anyone in the season replays a spun wheel. It isn't locked
     then: the way out is Close instead of Log out.
+- **Pages on the shell that aren't locks:** `/register` (the way out is Log in instead) and
+  `/registergoal?season_id=` (one step with the shared join form, Close, and Join season;
+  an unknown, finished or closed season gets a message with a way to the front page).
 - **The front page** no longer swaps its hero for a "spin the wheel" prompt. A user with an
   unspun wheel never gets that far.
 

@@ -308,7 +308,7 @@ function countsStep() {
         top: true,
         html: `
             <h1 class="takeover-title">Anything that shouldn't count?</h1>
-            <p class="takeover-text">Every workout you import counts toward your weekly goal. If some kinds shouldn't, like walks, leave them out here. They still show up in your history.</p>
+            <p class="takeover-text">Every workout you import counts toward your weekly goal, except the kinds you leave out here. Walks are left out to start with; remove them if yours should count. Left-out workouts still show up in your history.</p>
             <div id="goal-counting-body"><p class="takeover-note">Loading activity types…</p></div>`,
         onShow: function() {
             if (loaded) return;
@@ -425,12 +425,16 @@ function pushSupported() {
 }
 
 // notificationsStep is left out where this browser can't do push at all.
+// Whether this account was subscribed on this device during onboarding. Permission is per
+// browser, not per account: a browser that already allowed notifications for someone else
+// still has to subscribe this account, so a granted permission alone isn't "done".
+var pushSubscribed = false;
+
 function notificationsStep() {
     if (!pushSupported()) return null;
     return {
         key: "notifications",
-        done: Notification.permission === "granted",
-        canSkip: Notification.permission === "default",
+        canSkip: true,
         html: `
             <h1 class="takeover-title">Get a nudge</h1>
             <p class="takeover-text">Notifications remind you on Sunday if your week isn't done yet, and tell you about new achievements and news.</p>
@@ -443,7 +447,7 @@ function notificationsStep() {
 }
 
 function pushStateHTML() {
-    if (Notification.permission === "granted") {
+    if (pushSubscribed) {
         return `<p class="onb-connected"><img src="/assets/check.svg" alt="">Notifications are on for this device.</p>`;
     }
     if (Notification.permission === "denied") {
@@ -462,6 +466,8 @@ function enablePush() {
         register_push(jwt, "{{ .vapidPublicKey }}", true, true, true, true).then(function(subscribed) {
             document.getElementById("onb-push").innerHTML = pushStateHTML();
             if (subscribed) {
+                pushSubscribed = true;
+                document.getElementById("onb-push").innerHTML = pushStateHTML();
                 takeoverState.steps[takeoverState.index].done = true;
                 document.getElementById("takeover-skip").hidden = true;
             }

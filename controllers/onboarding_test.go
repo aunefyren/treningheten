@@ -65,7 +65,16 @@ func TestOnboardingFlow(t *testing.T) {
 	// The season step's routes are open while onboarding.
 	h.ok("GET", "/api/auth/seasons/"+invited.ID.String(), token, nil)
 	h.expect(http.StatusCreated, "POST", "/api/auth/goals", token, models.GoalCreationRequest{ExerciseInterval: 3, Competing: true, SeasonID: invited.ID})
-	h.ok("GET", "/api/auth/activity-goal-settings", token, nil)
+	// A new account starts with walks left out of the goal.
+	walksExcluded := false
+	for _, setting := range field(t, h.ok("GET", "/api/auth/activity-goal-settings", token, nil), "activity_goal_settings").([]any) {
+		if field(t, setting, "action_name") == "Walking" && field(t, setting, "counts_toward_goal") == false {
+			walksExcluded = true
+		}
+	}
+	if !walksExcluded {
+		t.Error("a new account should start with Walking excluded from the goal")
+	}
 	h.ok("GET", "/api/auth/hr-zone-systems", token, nil)
 	member, err := database.GetAllUserInformationByEmail("new@onboarding.test")
 	if err != nil {
