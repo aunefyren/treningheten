@@ -46,6 +46,24 @@ func TestIsStravaManagedTag(t *testing.T) {
 	}
 }
 
+// TestWithTag adds a tag once and never modifies the caller's list.
+func TestWithTag(t *testing.T) {
+	original := TagList{TagRace}
+	got := WithTag(original, TagTreadmill)
+	if len(got) != 2 || got[1] != TagTreadmill || len(original) != 1 {
+		t.Errorf("WithTag = %v (original %v), want [race treadmill] and the original unchanged", got, original)
+	}
+	if again := WithTag(got, TagTreadmill); len(again) != 2 {
+		t.Errorf("WithTag added a duplicate: %v", again)
+	}
+	if fromNil := WithTag(nil, TagTreadmill); len(fromNil) != 1 || fromNil[0] != TagTreadmill {
+		t.Errorf("WithTag(nil) = %v", fromNil)
+	}
+	if !IsValidTag(TagTreadmill) || IsStravaManagedTag(TagTreadmill) {
+		t.Error("treadmill must be a valid tag that Strava adds but doesn't manage")
+	}
+}
+
 // TestTagListValueScanRoundTrip covers the JSON column mapping: what Value writes must be
 // what Scan reads back, for both the driver's []byte and string forms.
 func TestTagListValueScanRoundTrip(t *testing.T) {

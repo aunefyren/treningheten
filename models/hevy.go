@@ -5,6 +5,13 @@ import (
 	"time"
 )
 
+// HevyTreadmillTemplateID is Hevy's catalog "Treadmill" exercise. It is retired as an activity
+// type: a treadmill is where you ran, not what you did, so a Hevy treadmill session imports as
+// a Run tagged TagTreadmill (keeping running best efforts, step cadence and Run statistics),
+// the catalog seeder skips the template, and database.Migrate moves activities still on the
+// old Treadmill type over and disables it.
+const HevyTreadmillTemplateID = "243710DE"
+
 // HevyActionType maps a Hevy template "type" onto Treningheten's action type
 // vocabulary (lifting/timing/moving). Lives here (not in controllers) so both the
 // live import path and the catalog seeder produce identical Actions.

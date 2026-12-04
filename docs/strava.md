@@ -215,6 +215,14 @@ safe.
   `GetActionByStravaName` (case-insensitive match on `Action.StravaName`); unknown
   sport types fall back to the generic **`Workout`** action. The operation's `Type`
   comes from the matched action.
+- **A type the user picked is kept.** An activity type changed in Treningheten survives
+  later syncs **until the sport type changes on Strava**, at which point Strava's mapping
+  wins again (`stravaSyncKeepsUserAction`). The sync records the `sport_type` it saw on
+  `Operation.StravaSportType`. A stored type that differs from the mapping is kept while
+  the sport type is unchanged, or when the column is empty: an empty column means a row
+  synced before the column existed, and the sync always wrote the mapped type until then,
+  so a difference there can only be the user's choice. Best efforts computed by the sync
+  follow the type the activity ends up with.
 - The **Operation** (found/created by Strava id + user + exercise) gets `ActionID`,
   `Duration = ElapsedTime`, `Note = activity.Name`, the derived `Tags`
   (see [tags](#activity-tags)), and — when detail was fetched this run —
@@ -237,13 +245,13 @@ safe.
 
 ### Activity tags
 
-Treningheten owns an 8-value tag vocabulary (`models/tag.go`): **Race, Long Run,
-Workout, Commute, For a Cause, Recovery, With Pet, With Kid**. Tags live on the
+Treningheten owns a 9-value tag vocabulary (`models/tag.go`): **Race, Long Run,
+Workout, Commute, Treadmill, For a Cause, Recovery, With Pet, With Kid**. Tags live on the
 `Operation` as a JSON `TagList` column and are surfaced per-activity in the UI (not
 folded into the aggregated session note).
 
 Strava's **public** API only exposes a subset of its in-app tags, so only the first
-four are auto-derived (`controllers/strava.go` `stravaDerivedTags`):
+five are auto-derived (`controllers/strava.go` `stravaDerivedTags`):
 
 | Tag | Strava source |
 |---|---|
@@ -251,16 +259,27 @@ four are auto-derived (`controllers/strava.go` `stravaDerivedTags`):
 | Race | `workout_type` 1 (run) / 11 (ride) |
 | Long Run | `workout_type` 2 |
 | Workout | `workout_type` 3 (run) / 12 (ride) |
+| Treadmill | `trainer == true` on a foot sport (Run, TrailRun, VirtualRun, Walk, Hike) — **added, never removed** |
 
-Both `commute` and `workout_type` ride along in the **list** payload, so deriving
-these tags costs **no extra API call**. The other four tags (For a Cause, Recovery,
+`commute`, `workout_type` and `trainer` all ride along in the **list** payload, so
+deriving these tags costs **no extra API call**.
+
+**Treadmill.** Strava has no treadmill sport type: a Garmin treadmill run arrives as a
+`Run` with `trainer: true`, which Strava labels "Treadmill" on a run and "Indoor trainer" on
+a ride. So only foot sports turn it into the tag, and rides get none for now. A treadmill
+session stays a **Run** plus the tag rather than a separate activity type, so it keeps
+running best efforts, step cadence, pace and the Run statistics (the old Treadmill type is
+retired, see [exercises.md](exercises.md#equipment)). Unlike the four tags above,
+Treadmill is **not Strava-managed** (`StravaManagedTags`): the sync adds it but never
+removes it, so a user can tag a run Strava doesn't flag and it sticks. An indoor-track run
+recorded without GPS may also arrive with `trainer` and get the tag. The other four tags (For a Cause, Recovery,
 With Pet, With Kid) exist only in Strava's *internal* app — the public v3 API returns
 no field for them — so they can only ever be set **manually** in Treningheten
 (operation edit view → tag chips → `PUT /api/auth/operations/:id`).
 
 **Merge on re-sync** (`mergeStravaTags`): each sync recomputes the four
 Strava-managed tags from the activity and **preserves** any user-managed tags already
-present. Strava is the source of truth for its four, so if a user removes e.g.
+present (Treadmill included), adding Treadmill when Strava flags the run. Strava is the source of truth for its four, so if a user removes e.g.
 "Commute" but Strava still reports it, the next sync re-adds it. User-only tags are
 never touched by sync.
 

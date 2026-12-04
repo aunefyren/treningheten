@@ -204,6 +204,19 @@ The old per-activity `Operation.Equipment` field is **legacy**: the builder no l
 sends it, and the update endpoint leaves it untouched when omitted (it used to blank it), so data
 from older sessions is kept and still reaches MCP.
 
+**A treadmill is a tag, not an activity type.** A treadmill session is a **Run** tagged
+**Treadmill**, so it keeps running best efforts, step cadence, pace and the Run statistics. The
+Strava sync adds the tag from `trainer` on a foot sport ([strava.md](strava.md#activity-tags)),
+and a Hevy "Treadmill" exercise imports that way ([hevy.md](hevy.md)). The Hevy catalog's
+Treadmill activity type is retired. At startup `retireTreadmillAction` (`database/treadmill.go`,
+run before the stream backfill so moved runs get running best efforts) does three things:
+- moves every activity on it to Run with the tag added
+- disables the type, so it leaves the pickers but stays in the table
+- tags the old activities whose legacy equipment was `treadmill`
+
+Per-user settings keyed by the old type, such as goal counting turned off for it or a sport max
+heart rate, are left behind with it and not copied to Run.
+
 The URL and the nav item stay **"Exercises"**; the page calls its items **workouts**, and only
 the API payload and the internals talk about sessions (see [vocabulary.md](vocabulary.md)). Styling follows the shared light module/inset system
 (see [styleguide.md](styleguide.md)): the **session card** is the panel's inset tile and the

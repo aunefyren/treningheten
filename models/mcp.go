@@ -87,7 +87,7 @@ type MCPActivity struct {
 	Source           string           `json:"source" jsonschema:"where this activity came from: strava (imported from Strava), hevy (imported from Hevy), or manual (logged in the app)"`
 	Note             string           `json:"note,omitempty" jsonschema:"the user's short manual note on this activity"`
 	Description      string           `json:"description,omitempty" jsonschema:"longer free-text description; for Strava-imported activities this is the athlete's description from Strava, and for Hevy custom exercises it is the user's per-exercise note. Belongs to this activity's action specifically"`
-	Tags             []string         `json:"tags,omitempty" jsonschema:"workout category tags from a fixed vocabulary: race, long-run, workout, commute, for-a-cause, recovery, with-pet, with-kid"`
+	Tags             []string         `json:"tags,omitempty" jsonschema:"workout category tags from a fixed vocabulary: race, long-run, workout, commute, treadmill, for-a-cause, recovery, with-pet, with-kid"`
 	Equipment        string           `json:"equipment,omitempty"`
 	DurationSeconds  *Seconds         `json:"duration_seconds,omitempty"`
 	HasStreams       bool             `json:"has_streams" jsonschema:"true if this activity has Strava sensor streams. For the ANALYSIS layer (per-km/mile splits, heart-rate zones, aerobic decoupling, walk/stop breaks, HR-by-gradient) re-call get_activity with the include parameter — that is far cheaper than get_activity_streams, which is only needed for the raw second-by-second series"`

@@ -71,7 +71,10 @@ func SeedHevyActions() {
 
 	seeded, merged := 0, 0
 	for _, template := range templates {
-		if template.IsCustom || strings.TrimSpace(template.ID) == "" {
+		// The Treadmill template is retired as an activity type (imported as a Run tagged
+		// treadmill, see models.HevyTreadmillTemplateID); its old action is disabled, so it
+		// isn't among the enabled actions above and would otherwise be seeded again.
+		if template.IsCustom || strings.TrimSpace(template.ID) == "" || template.ID == models.HevyTreadmillTemplateID {
 			continue
 		}
 

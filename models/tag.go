@@ -6,15 +6,19 @@ import (
 	"errors"
 )
 
-// Activity tag slugs. Treningheten owns this vocabulary. Strava's public API can
-// only supply the StravaManaged subset (derived from `commute` + `workout_type`);
-// the remaining tags exist only in Strava's internal app and are therefore set
-// manually by the user inside Treningheten.
+// Activity tag slugs. Treningheten owns this vocabulary, and tags come in three kinds:
+//   - Strava-managed (StravaManagedTags): derived from `commute` + `workout_type` and owned
+//     by Strava, so every sync adds or removes them.
+//   - Strava-added (TagTreadmill): the sync adds it from `trainer` on a foot sport but never
+//     removes it, so a user can also set it on a run Strava doesn't flag.
+//   - User-only: the rest exist only in Strava's internal app, so the user sets them inside
+//     Treningheten.
 const (
 	TagRace      = "race"
 	TagLongRun   = "long-run"
 	TagWorkout   = "workout"
 	TagCommute   = "commute"
+	TagTreadmill = "treadmill"
 	TagForACause = "for-a-cause"
 	TagRecovery  = "recovery"
 	TagWithPet   = "with-pet"
@@ -23,13 +27,24 @@ const (
 
 // ValidTags is the full controlled vocabulary, in display order.
 var ValidTags = []string{
-	TagRace, TagLongRun, TagWorkout, TagCommute,
+	TagRace, TagLongRun, TagWorkout, TagCommute, TagTreadmill,
 	TagForACause, TagRecovery, TagWithPet, TagWithKid,
 }
 
 // StravaManagedTags are the tags Strava can derive and therefore owns on each
-// sync. Tags outside this set are user-controlled and preserved across syncs.
+// sync. Tags outside this set are user-controlled and preserved across syncs; TagTreadmill
+// is deliberately outside it (Strava adds it, only the user removes it).
 var StravaManagedTags = []string{TagRace, TagLongRun, TagWorkout, TagCommute}
+
+// WithTag returns tags with tag appended, unless it is already there.
+func WithTag(tags TagList, tag string) TagList {
+	for _, existing := range tags {
+		if existing == tag {
+			return tags
+		}
+	}
+	return append(append(TagList{}, tags...), tag)
+}
 
 // IsValidTag reports whether tag is part of the controlled vocabulary.
 func IsValidTag(tag string) bool {

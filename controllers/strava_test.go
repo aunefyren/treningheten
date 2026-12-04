@@ -24,6 +24,15 @@ func TestStravaDerivedTags(t *testing.T) {
 		{"workout ride", models.StravaGetActivitiesRequestReply{WorkoutType: intPtr(12)}, []string{models.TagWorkout}},
 		{"unknown workout type", models.StravaGetActivitiesRequestReply{WorkoutType: intPtr(99)}, []string{}},
 		{"commute + race", models.StravaGetActivitiesRequestReply{Commute: true, WorkoutType: intPtr(1)}, []string{models.TagCommute, models.TagRace}},
+		// trainer is "Treadmill" on foot, "Indoor trainer" on a bike: only foot sports get the tag.
+		{"treadmill run", models.StravaGetActivitiesRequestReply{SportType: "Run", Trainer: true}, []string{models.TagTreadmill}},
+		{"treadmill walk", models.StravaGetActivitiesRequestReply{SportType: "Walk", Trainer: true}, []string{models.TagTreadmill}},
+		{"treadmill hike", models.StravaGetActivitiesRequestReply{SportType: "Hike", Trainer: true}, []string{models.TagTreadmill}},
+		{"treadmill trail run", models.StravaGetActivitiesRequestReply{SportType: "TrailRun", Trainer: true}, []string{models.TagTreadmill}},
+		{"indoor ride", models.StravaGetActivitiesRequestReply{SportType: "Ride", Trainer: true}, []string{}},
+		{"virtual ride", models.StravaGetActivitiesRequestReply{SportType: "VirtualRide", Trainer: true}, []string{}},
+		{"outdoor run", models.StravaGetActivitiesRequestReply{SportType: "Run"}, []string{}},
+		{"treadmill race", models.StravaGetActivitiesRequestReply{SportType: "Run", Trainer: true, WorkoutType: intPtr(1)}, []string{models.TagTreadmill, models.TagRace}},
 	}
 
 	for _, tt := range tests {
@@ -66,6 +75,20 @@ func TestMergeStravaTags(t *testing.T) {
 			existing: []string{models.TagRace},
 			derived:  []string{models.TagRace},
 			want:     models.TagList{models.TagRace},
+		},
+		{
+			// Strava adds treadmill but never removes it: a hand-set tag on a run Strava
+			// doesn't flag stays.
+			name:     "keeps treadmill when Strava doesn't derive it",
+			existing: []string{models.TagTreadmill, models.TagCommute},
+			derived:  []string{},
+			want:     models.TagList{models.TagTreadmill},
+		},
+		{
+			name:     "doesn't duplicate treadmill when Strava derives it",
+			existing: []string{models.TagTreadmill},
+			derived:  []string{models.TagTreadmill, models.TagRace},
+			want:     models.TagList{models.TagTreadmill, models.TagRace},
 		},
 		{
 			name:     "drops invalid existing tags",

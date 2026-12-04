@@ -20,6 +20,12 @@ var stepCadenceSports = map[string]bool{
 	"Hike":       true,
 }
 
+// isFootSport reports whether a Strava sport type (or Action.StravaName) is done on foot: the
+// sports whose cadence counts steps, and whose trainer flag means a treadmill.
+func isFootSport(sport string) bool {
+	return stepCadenceSports[sport]
+}
+
 // cadenceUnitForSport returns the unit an activity's cadence is presented in, keyed on the
 // action's Strava sport name. Unknown or empty sports keep the recorded rpm.
 func cadenceUnitForSport(stravaName string) string {

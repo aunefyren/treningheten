@@ -1,11 +1,12 @@
-// Activity tag vocabulary (mirrors models/tag.go). Strava auto-fills the first
-// four (commute + workout_type); the rest are user-only because Strava's public
-// API does not expose them.
+// Activity tag vocabulary (mirrors models/tag.go). Strava owns the first four
+// (commute + workout_type) and adds Treadmill (trainer on a foot sport) without ever
+// removing it; the rest are user-only because Strava's public API does not expose them.
 const ACTIVITY_TAGS = [
     { slug: "race", label: "Race" },
     { slug: "long-run", label: "Long Run" },
     { slug: "workout", label: "Workout" },
     { slug: "commute", label: "Commute" },
+    { slug: "treadmill", label: "Treadmill" },
     { slug: "for-a-cause", label: "For a Cause" },
     { slug: "recovery", label: "Recovery" },
     { slug: "with-pet", label: "With Pet" },

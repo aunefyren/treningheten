@@ -238,6 +238,7 @@ func Migrate() {
 	migrateStravaIgnoreWalksToGoalSettings()
 	migrateStravaSkipHevyToSourcePriority()
 	backfillObservedMaxHeartrate()
+	retireTreadmillAction() // before the stream backfill, which recomputes the moved runs
 	backfillStreamDerivedData()
 	mergeDuplicateExerciseDays()
 	capListenedTimeToPlaySpan()
