@@ -160,18 +160,18 @@ func TestBuildAudiobookshelfPlaybackClipsListenedTimeToWindow(t *testing.T) {
 		name          string
 		startedAt     int64
 		updatedAt     int64
-		timeListening float64
-		want          *int64
+		timeListening models.FloatSeconds
+		want          *models.Seconds
 	}{
 		// 40 min listened over a 45-minute span, 30 of them in the run.
-		{"started before the run", ms(-15), ms(30), 2400, int64Ptr(1600)},
+		{"started before the run", ms(-15), ms(30), 2400, models.SecondsPtr(1600)},
 		// 49 min listened over a 60-minute span, 39 of them in the run.
-		{"ran past the end", ms(21), ms(81), 2940, int64Ptr(1911)},
-		{"fully inside is unchanged", ms(10), ms(40), 1500, int64Ptr(1500)},
+		{"ran past the end", ms(21), ms(81), 2940, models.SecondsPtr(1911)},
+		{"fully inside is unchanged", ms(10), ms(40), 1500, models.SecondsPtr(1500)},
 		// More listened than wall-clock time can't be true of the window: cap at overlap.
-		{"capped at the overlap", ms(10), ms(20), 900, int64Ptr(600)},
+		{"capped at the overlap", ms(10), ms(20), 900, models.SecondsPtr(600)},
 		// No UpdatedAt: the span is the listened time itself, so the result is the overlap.
-		{"unknown end reduces to the overlap", ms(50), 0, 1200, int64Ptr(600)},
+		{"unknown end reduces to the overlap", ms(50), 0, 1200, models.SecondsPtr(600)},
 		// Within the grace after the end but nothing listened in the run: no row at all,
 		// rather than an "already playing" row with no minutes.
 		{"only in the grace is dropped", end.Add(2 * time.Minute).UnixMilli(), end.Add(20 * time.Minute).UnixMilli(), 1080, nil},
@@ -233,7 +233,7 @@ func TestABSListenedSeconds(t *testing.T) {
 	tests := []struct {
 		name    string
 		session models.AudiobookshelfListenSession
-		want    int64
+		want    models.Seconds
 	}{
 		{"listened time as sent", models.AudiobookshelfListenSession{TimeListening: 600.4, StartTime: 0, CurrentTime: 900}, 600},
 		{"null listened falls back to the position delta", models.AudiobookshelfListenSession{StartTime: 1332, CurrentTime: 2604}, 1272},
@@ -262,7 +262,7 @@ func TestABSCoverageEnd(t *testing.T) {
 	tests := []struct {
 		name     string
 		session  models.AudiobookshelfListenSession
-		listened int64
+		listened models.Seconds
 		next     *models.AudiobookshelfListenSession
 		want     time.Time
 	}{

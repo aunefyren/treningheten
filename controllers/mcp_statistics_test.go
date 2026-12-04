@@ -99,7 +99,7 @@ func TestAssembleUserStatisticsMCP(t *testing.T) {
 		{"all-time activities leave the hidden marathon out", stats.AllTime.Activities, 4},
 		{"past month workouts", stats.PastMonth.Workouts, 4},
 		{"past month km, miles converted", stats.PastMonth.DistanceKm, round2(10 + 10*1.609344)},
-		{"past year time, the 200-day-old run included", stats.PastYear.TimeSeconds, int64(1500 + 3000 + 1800)},
+		{"past year time, the 200-day-old run included", stats.PastYear.TimeSeconds, models.Seconds(1500 + 3000 + 1800)},
 		{"no overview without a period", stats.Overview == nil, true},
 		{"a best week streak", stats.Streaks.Personal.WeekBest >= 1, true},
 	}

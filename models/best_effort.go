@@ -25,7 +25,7 @@ type BestEffort struct {
 	UserID         uuid.UUID `json:"user_id" gorm:"type:varchar(100); not null; index"`
 	OperationID    uuid.UUID `json:"operation_id" gorm:"type:varchar(100); not null; index"`
 	DistanceM      int       `json:"distance_m" gorm:"not null"`
-	ElapsedSeconds int       `json:"elapsed_seconds" gorm:"not null"`
+	ElapsedSeconds Seconds   `json:"elapsed_seconds" gorm:"not null"`
 	StartPoint     int       `json:"start_point" gorm:"not null"`
 	EndPoint       int       `json:"end_point" gorm:"not null"`
 }
@@ -95,7 +95,7 @@ func BestEffortLabel(stravaName string, distanceM int) string {
 // BestEffortResult is one computed effort, before it is stored.
 type BestEffortResult struct {
 	DistanceM      int
-	ElapsedSeconds int
+	ElapsedSeconds Seconds
 	StartPoint     int
 	EndPoint       int
 }
@@ -189,7 +189,7 @@ func fastestWindow(cum []float64, times []int, distance float64, maxSpeed float6
 	if bestSeconds == math.MaxFloat64 {
 		return BestEffortResult{}, false
 	}
-	best.ElapsedSeconds = int(math.Round(bestSeconds))
+	best.ElapsedSeconds = Seconds(math.Round(bestSeconds))
 	return best, true
 }
 

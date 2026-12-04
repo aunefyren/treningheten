@@ -69,23 +69,23 @@ func classifyPlexSection(agent, title string) string {
 // date-only midnight stamp (manual past-day logs write midnight, which is not a real
 // start of day). We can't place a soundtrack within a day we don't have a time for,
 // and a wrong soundtrack is worse than none, so the caller stamps the guard and
-// stores nothing. Durations are a raw seconds count (repo convention).
-func resolveSessionWindow(exercise models.Exercise, fallbackSeconds int64) (start time.Time, end time.Time, ok bool) {
+// stores nothing.
+func resolveSessionWindow(exercise models.Exercise, fallbackSeconds models.Seconds) (start time.Time, end time.Time, ok bool) {
 	if exercise.Time == nil || isDateOnly(*exercise.Time) {
 		return time.Time{}, time.Time{}, false
 	}
 	start = *exercise.Time
 
-	seconds := int64(0)
-	if exercise.Duration != nil && int64(*exercise.Duration) > 0 {
-		seconds = int64(*exercise.Duration)
+	seconds := models.Seconds(0)
+	if exercise.Duration != nil && *exercise.Duration > 0 {
+		seconds = *exercise.Duration
 	} else if fallbackSeconds > 0 {
 		seconds = fallbackSeconds
 	}
 
 	window := defaultActivityWindow
 	if seconds > 0 {
-		window = time.Duration(seconds) * time.Second
+		window = seconds.Duration()
 	}
 
 	return start, start.Add(window), true
@@ -109,22 +109,22 @@ func isDateOnly(t time.Time) bool {
 // session itself has no Duration: first the sum of the operations' own durations
 // (Strava carries these), else the sum of every set's logged Time (manual/Hevy).
 // Returns 0 when nothing is logged, leaving the caller on the default window.
-func sessionFallbackSeconds(exercise models.Exercise) int64 {
+func sessionFallbackSeconds(exercise models.Exercise) models.Seconds {
 	exerciseObject, err := ConvertExerciseToExerciseObject(exercise)
 	if err != nil {
 		logger.Log.Warn("Failed to resolve session duration fallback. Error: " + err.Error())
 		return 0
 	}
 
-	var opSeconds int64
-	var setSeconds int64
+	var opSeconds models.Seconds
+	var setSeconds models.Seconds
 	for _, operation := range exerciseObject.Operations {
 		if operation.Duration != nil {
-			opSeconds += int64(*operation.Duration)
+			opSeconds += *operation.Duration
 		}
 		for _, set := range operation.OperationSets {
 			if set.Time != nil {
-				setSeconds += int64(*set.Time)
+				setSeconds += *set.Time
 			}
 		}
 	}
@@ -160,9 +160,9 @@ func buildPlexPlaybackForWindow(items []models.PlexHistoryMetadata, sections map
 			continue
 		}
 
-		var lengthSeconds int64
+		var lengthSeconds models.Seconds
 		if item.Duration > 0 {
-			lengthSeconds = item.Duration / 1000
+			lengthSeconds = item.Duration.ToSeconds()
 		}
 
 		// viewedAt is logged when the track finished, so the play began a track earlier.

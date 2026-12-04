@@ -42,6 +42,9 @@ the rules every change follows; plans and open work live in GitHub issues, not h
 - [activity-feed.md](activity-feed.md) — the front-page **Activity feed** module: who you see
   (everyone you have ever shared a season with — co-membership instead of friend requests),
   the `ShareActivities` consent, and the peer query.
+- [partners.md](partners.md) — **Trained with**: tagging season-mates on a workout, joint
+  feed entries when two people tag each other, suggestions from overlapping time and GPS
+  start, and the push to the tagged person.
 - [wheel-customization.md](wheel-customization.md) — per-user wheel appearance (color,
   border, emoji): storage, account-page picker, validation, and the
   distinct/stable color assignment.

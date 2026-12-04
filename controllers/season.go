@@ -1301,7 +1301,9 @@ func APIGetCurrentSeasonActivities(context *gin.Context) {
 		}
 	}
 
-	allActivities, err := buildActivitiesFromExerciseDays(filteredExerciseDays)
+	// The viewer only decides which partner names show; an unreadable token names none.
+	viewerID, _ := middlewares.GetAuthUsername(context.GetHeader("Authorization"))
+	allActivities, err := buildActivitiesFromExerciseDays(filteredExerciseDays, viewerID)
 	if err != nil {
 		logger.Log.Info("Failed to build activities. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

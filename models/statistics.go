@@ -18,7 +18,7 @@ type StatisticsSessionRow struct {
 	Date             time.Time  `json:"date"`
 	Time             *time.Time `json:"time"`
 	CountsTowardGoal bool       `json:"counts_toward_goal"`
-	DurationSeconds  int64      `json:"duration_seconds"`
+	DurationSeconds  Seconds    `json:"duration_seconds"`
 }
 
 // StatisticsActivityRow is one activity with its sets rolled up and its stream rollups.
@@ -35,12 +35,12 @@ type StatisticsActivityRow struct {
 	DistanceUnit      string     `json:"distance_unit"`
 	WeightUnit        string     `json:"weight_unit"`
 	Distance          float64    `json:"distance"`
-	SetSeconds        int64      `json:"set_seconds"`
-	MovingSeconds     int64      `json:"moving_seconds"`
+	SetSeconds        Seconds    `json:"set_seconds"`
+	MovingSeconds     Seconds    `json:"moving_seconds"`
 	Repetitions       float64    `json:"repetitions"`
 	TopWeight         float64    `json:"top_weight"`
 	SetCount          int        `json:"set_count"`
-	OperationDuration *int64     `json:"operation_duration"`
+	OperationDuration *Seconds   `json:"operation_duration"`
 	AvgHeartrate      *int       `json:"avg_heartrate"`
 	MaxHeartrate      *int       `json:"max_heartrate"`
 	AvgCadence        *int       `json:"avg_cadence"`
@@ -68,7 +68,7 @@ type BestEffortRow struct {
 	ActionID       uuid.UUID  `json:"action_id"`
 	StravaName     string     `json:"strava_name"`
 	DistanceM      int        `json:"distance_m"`
-	ElapsedSeconds int        `json:"elapsed_seconds"`
+	ElapsedSeconds Seconds    `json:"elapsed_seconds"`
 	Date           time.Time  `json:"date"`
 	Time           *time.Time `json:"time"`
 }
@@ -130,7 +130,7 @@ type RecentPersonalRecord struct {
 // StatisticsTotals sums a period.
 type StatisticsTotals struct {
 	Workouts        int          `json:"workouts"`
-	DurationSeconds int64        `json:"duration_seconds"`
+	DurationSeconds Seconds      `json:"duration_seconds"`
 	ActiveDays      int          `json:"active_days"`
 	Distances       []UnitAmount `json:"distances"`
 }
@@ -139,7 +139,7 @@ type StatisticsTotals struct {
 type StatisticsBucket struct {
 	Start           time.Time    `json:"start"`
 	Workouts        int          `json:"workouts"`
-	DurationSeconds int64        `json:"duration_seconds"`
+	DurationSeconds Seconds      `json:"duration_seconds"`
 	Distances       []UnitAmount `json:"distances"`
 }
 
@@ -148,7 +148,7 @@ type StatisticsMixItem struct {
 	ActionID        uuid.UUID `json:"action_id"`
 	Name            string    `json:"name"`
 	Activities      int       `json:"activities"`
-	DurationSeconds int64     `json:"duration_seconds"`
+	DurationSeconds Seconds   `json:"duration_seconds"`
 }
 
 // StatisticsStreaks are the personal streaks (see docs/streaks.md).
@@ -187,8 +187,8 @@ type StatisticsBest struct {
 
 type ActionStatisticsTotals struct {
 	Distances       []UnitAmount `json:"distances"`
-	DurationSeconds int64        `json:"duration_seconds"`
-	MovingSeconds   int64        `json:"moving_seconds"`
+	DurationSeconds Seconds      `json:"duration_seconds"`
+	MovingSeconds   Seconds      `json:"moving_seconds"`
 	Repetitions     float64      `json:"repetitions"`
 	Volume          []UnitAmount `json:"volume" jsonschema:"weight × reps over every set, per weight unit"`
 }
@@ -197,7 +197,7 @@ type ActionStatisticsTotals struct {
 // period has that measure.
 type ActionStatisticsAverages struct {
 	Distance        *UnitAmount `json:"distance"`
-	DurationSeconds *int64      `json:"duration_seconds"`
+	DurationSeconds *Seconds    `json:"duration_seconds"`
 	Repetitions     *float64    `json:"repetitions"`
 	Volume          *UnitAmount `json:"volume"`
 }
@@ -227,8 +227,8 @@ type ActionTrendPoint struct {
 	OperationID        uuid.UUID `json:"operation_id"`
 	Distance           float64   `json:"distance"`
 	DistanceUnit       string    `json:"distance_unit"`
-	DurationSeconds    int64     `json:"duration_seconds"`
-	MovingSeconds      int64     `json:"moving_seconds"`
+	DurationSeconds    Seconds   `json:"duration_seconds"`
+	MovingSeconds      Seconds   `json:"moving_seconds"`
 	AvgHeartrate       *int      `json:"avg_heartrate"`
 	Repetitions        float64   `json:"repetitions"`
 	TopWeight          float64   `json:"top_weight"`

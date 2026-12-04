@@ -270,7 +270,7 @@ func formatAIDate(date time.Time) string {
 }
 
 // formatAIDuration writes seconds as "2 h 5 min" or "45 min".
-func formatAIDuration(seconds int64) string {
+func formatAIDuration(seconds models.Seconds) string {
 	minutes := (seconds + 30) / 60
 	if minutes < 60 {
 		return fmt.Sprintf("%d min", minutes)
@@ -299,7 +299,7 @@ func formatAIRecordValue(key string, kind string, entry models.PersonalRecordEnt
 		}
 		return fmt.Sprintf("%d:%02d", seconds/60, seconds%60)
 	case "duration":
-		return formatAIDuration(int64(entry.Value))
+		return formatAIDuration(models.Seconds(entry.Value))
 	case "elevation":
 		return formatAINumber(entry.Value) + " m"
 	case "reps":
@@ -341,7 +341,7 @@ func formatAIFunFact(fact models.WrappedFunFact) string {
 		}
 		return text + "."
 	case "longest_workout":
-		return "Your longest workout lasted " + formatAIDuration(int64(fact.Value)) + on + "."
+		return "Your longest workout lasted " + formatAIDuration(models.Seconds(fact.Value)) + on + "."
 	case "busiest_week":
 		return fmt.Sprintf("Your busiest week had %d workouts.", int(fact.Value))
 	}

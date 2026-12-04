@@ -1100,6 +1100,10 @@ func APIPartialUpdateUser(context *gin.Context) {
 		userObject.HevyPublic = userUpdateRequest.HevyPublic
 	}
 
+	if userUpdateRequest.HevyImportPrivate != nil {
+		userObject.HevyImportPrivate = userUpdateRequest.HevyImportPrivate
+	}
+
 	// Wheel appearance. An empty value clears the field (reverts to auto-assignment).
 	if userUpdateRequest.WheelColor != nil {
 		color := *userUpdateRequest.WheelColor
@@ -1227,7 +1231,9 @@ func APIGetUserActivities(context *gin.Context) {
 	// The profile feed shares its shape and its visibility rules (switched-off, disabled and
 	// private sessions excluded; Strava links per the owner's StravaPublic setting) with the
 	// front-page and season feeds, so it flattens through the same builder.
-	allActivities, err := buildActivitiesFromExerciseDays(exerciseDays)
+	// The viewer only decides which partner names show; an unreadable token names none.
+	viewerID, _ := middlewares.GetAuthUsername(context.GetHeader("Authorization"))
+	allActivities, err := buildActivitiesFromExerciseDays(exerciseDays, viewerID)
 	if err != nil {
 		logger.Log.Info("Failed to build activities. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -1364,7 +1370,7 @@ func APIGetUserStatistics(context *gin.Context) {
 				logger.Log.Tracef("exercise operation with no object processing")
 
 				actionDistance := 0.0
-				actionTime := int64(0)
+				actionTime := models.Seconds(0)
 				actionRepetitions := 0.0
 				actionWeight := 0.0
 
@@ -1501,7 +1507,7 @@ func publishWindow(window models.UserStatisticsCompilation) *models.UserStatisti
 
 	operations := float64(window.Sums.Operations)
 	distance := window.Sums.Distance / operations
-	seconds := int64(float64(window.Sums.Time) / operations)
+	seconds := models.Seconds(float64(window.Sums.Time) / operations)
 	weight := window.Sums.Weight / operations
 
 	window.Averages.Distance = &distance

@@ -317,9 +317,9 @@ func buildSpotifyPlaybackForWindow(items []models.SpotifyPlayHistory, start, end
 			}
 		}
 
-		var lengthSeconds int64
+		var lengthSeconds models.Seconds
 		if item.Track.DurationMs > 0 {
-			lengthSeconds = item.Track.DurationMs / 1000
+			lengthSeconds = item.Track.DurationMs.ToSeconds()
 		}
 
 		// played_at is logged when the track stopped, so the play began a track earlier.

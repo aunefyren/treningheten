@@ -50,7 +50,7 @@ func createTodaySession(t *testing.T, h *apiHarness, token string) string {
 	dayID := idOf(t, day, "exercise")
 
 	created := h.expect(http.StatusCreated, "POST", "/api/auth/exercises", token, models.ExerciseCreationRequest{
-		ExerciseDayID: uuid.MustParse(dayID), Note: "session note", IsOn: true, Duration: int64Ptr(3600),
+		ExerciseDayID: uuid.MustParse(dayID), Note: "session note", IsOn: true, Duration: models.SecondsPtr(3600),
 	})
 	return idOf(t, created, "exercise")
 }
@@ -70,7 +70,7 @@ func TestWorkoutLoggingFlow(t *testing.T) {
 
 	// Session update: time, goal flag and privacy.
 	h.ok("PUT", "/api/auth/exercises/"+sessionID, token, models.ExerciseUpdateRequest{
-		Note: "updated", IsOn: true, Duration: int64Ptr(1800), Time: time.Now().Format(time.RFC3339),
+		Note: "updated", IsOn: true, Duration: models.SecondsPtr(1800), Time: time.Now().Format(time.RFC3339),
 		CountsTowardGoal: boolPtr(true), Private: boolPtr(false),
 	})
 	if code := h.do("PUT", "/api/auth/exercises/"+sessionID, strangerToken, models.ExerciseUpdateRequest{Note: "hijack"}).Code; code < 400 {
@@ -104,14 +104,14 @@ func TestWorkoutLoggingFlow(t *testing.T) {
 	})
 	setID := idOf(t, set, "operation_set")
 	h.expect(http.StatusCreated, "POST", "/api/auth/operation-sets", token, models.OperationSetCreationRequest{
-		OperationID: uuid.MustParse(operationID), Repetitions: float64Ptr(8), Weight: float64Ptr(70), Time: int64Ptr(90),
+		OperationID: uuid.MustParse(operationID), Repetitions: float64Ptr(8), Weight: float64Ptr(70), Time: models.SecondsPtr(90),
 	})
 	if code := h.do("POST", "/api/auth/operation-sets", strangerToken, models.OperationSetCreationRequest{OperationID: uuid.MustParse(operationID)}).Code; code < 400 {
 		t.Errorf("stranger adding a set: status = %d, want an error", code)
 	}
 
 	updatedSet := h.ok("PUT", "/api/auth/operation-sets/"+setID, token, models.OperationSetUpdateRequest{
-		Repetitions: float64Ptr(12), Weight: float64Ptr(62.5), Distance: float64Ptr(0), MovingTime: int64Ptr(30),
+		Repetitions: float64Ptr(12), Weight: float64Ptr(62.5), Distance: float64Ptr(0), MovingTime: models.SecondsPtr(30),
 		Floors: float64Ptr(42), Steps: float64Ptr(900),
 	})
 	if floors, steps := field(t, updatedSet, "operation_set", "floors"), field(t, updatedSet, "operation_set", "steps"); floors != 42.0 || steps != 900.0 {
@@ -213,7 +213,7 @@ func TestMovingActivityAndGear(t *testing.T) {
 	})
 	operationID := idOf(t, operation, "operation")
 	h.expect(http.StatusCreated, "POST", "/api/auth/operation-sets", token, models.OperationSetCreationRequest{
-		OperationID: uuid.MustParse(operationID), Distance: float64Ptr(10.5), Time: int64Ptr(3000),
+		OperationID: uuid.MustParse(operationID), Distance: float64Ptr(10.5), Time: models.SecondsPtr(3000),
 	})
 
 	// Gear CRUD with validation.

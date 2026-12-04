@@ -10,8 +10,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-func f64Ptr(v float64) *float64 { return &v }
-func durPtr(v int64) *int64     { return &v }
+func f64Ptr(v float64) *float64               { return &v }
+func durPtr(v models.Seconds) *models.Seconds { return &v }
 
 // insertRow writes a single row without touching its associations, so seeding the tree by
 // scalar foreign keys never upserts a blank parent.
@@ -65,7 +65,7 @@ func makeOperation(t *testing.T, exerciseID uuid.UUID, actionID *uuid.UUID) mode
 	return op
 }
 
-func makeSet(t *testing.T, operationID uuid.UUID, distance, weight, reps *float64, dur *int64) {
+func makeSet(t *testing.T, operationID uuid.UUID, distance, weight, reps *float64, dur *models.Seconds) {
 	t.Helper()
 	set := models.OperationSet{OperationID: operationID, Enabled: true, Distance: distance, Weight: weight, Repetitions: reps, Time: dur}
 	set.ID = uuid.New()
@@ -404,7 +404,7 @@ func TestSessionFeedStreamRollups(t *testing.T) {
 	}
 
 	// A distance set carrying both elapsed (Time) and moving time.
-	set := models.OperationSet{OperationID: op.ID, Enabled: true, Distance: f64Ptr(10), Time: durPtr(3600), MovingTime: durPtr(3000)}
+	set := models.OperationSet{OperationID: op.ID, Enabled: true, Distance: f64Ptr(10), Time: models.SecondsPtr(3600), MovingTime: models.SecondsPtr(3000)}
 	set.ID = uuid.New()
 	insertRow(t, &set)
 

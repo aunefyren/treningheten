@@ -356,17 +356,18 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 		exercise.Enabled = true
 		exercise.IsOn = true
 		exercise.CountsTowardGoal = true
+		// Hevy has no per-workout visibility, so the user's import default decides.
+		exercise.Private = user.HevyImportPrivate != nil && *user.HevyImportPrivate
 	}
 	// Stored in UTC, like Strava's StartDate: SQLite compares datetimes as text, so a zoned
 	// value would fall outside the UTC bounds the duplicate-window queries use.
 	startTime := workout.StartTime.UTC()
 	exercise.Time = &startTime
 
-	// Session note from the workout title; duration from start/end span (stored as a
-	// raw seconds count, per the duration convention).
+	// Session note from the workout title; duration from the start/end span.
 	exercise.Note = strings.TrimSpace(workout.Title)
 	if workout.EndTime.After(workout.StartTime) {
-		duration := int64(workout.EndTime.Sub(workout.StartTime).Seconds())
+		duration := models.SecondsFrom(workout.EndTime.Sub(workout.StartTime))
 		exercise.Duration = &duration
 	}
 
@@ -444,8 +445,7 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 				operationSet.Distance = &km
 			}
 			if set.DurationSeconds != nil {
-				// Stored as a raw seconds count, per the duration convention.
-				duration := int64(*set.DurationSeconds)
+				duration := set.DurationSeconds.ToSeconds()
 				operationSet.Time = &duration
 			}
 			switch stairMetric {

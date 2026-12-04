@@ -830,6 +830,12 @@ function gcdOfTwoNumbers(x, y) {
     return x;
 }
 
+// joinNames lists names as prose: "A", "A and B", "A, B and C". It doesn't escape them.
+function joinNames(names) {
+    if (names.length <= 1) return names.join("");
+    return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+}
+
 function GetDateString(dateTime, giveWeekday) {
 
     try {

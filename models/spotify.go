@@ -32,7 +32,7 @@ type SpotifyTrack struct {
 	// where ID is only meaningful against the Spotify API.
 	URI        string          `json:"uri"`
 	Name       string          `json:"name"`
-	DurationMs int64           `json:"duration_ms"`
+	DurationMs Milliseconds    `json:"duration_ms"`
 	Artists    []SpotifyArtist `json:"artists"`
 	Album      SpotifyAlbum    `json:"album"`
 }

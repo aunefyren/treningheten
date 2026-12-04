@@ -142,7 +142,7 @@ func buildActionStatistics(action models.Action, activities []models.StatisticsA
 
 	workouts := map[uuid.UUID]bool{}
 	distanceCounts := map[string]int{}
-	var durationSum, durationCount int64
+	var durationSum, durationCount models.Seconds
 	var repsSum float64
 	var repsCount int
 	var heartrate, cadence, watts weightedAverage
@@ -218,9 +218,9 @@ func buildActionStatistics(action models.Action, activities []models.StatisticsA
 		if row.MovingSeconds > 0 {
 			weight = row.MovingSeconds
 		}
-		heartrate.add(row.AvgHeartrate, weight)
-		cadence.add(row.AvgCadence, weight)
-		watts.add(row.AvgWatts, weight)
+		heartrate.add(row.AvgHeartrate, int64(weight))
+		cadence.add(row.AvgCadence, int64(weight))
+		watts.add(row.AvgWatts, int64(weight))
 		if row.MaxHeartrate != nil && (maxHeartrate == nil || *row.MaxHeartrate > *maxHeartrate) {
 			peak := *row.MaxHeartrate
 			maxHeartrate = &peak

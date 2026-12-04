@@ -12,13 +12,6 @@ import (
 // f64 returns a pointer to a float64 literal for building test set data.
 func f64(v float64) *float64 { return &v }
 
-// secondsDuration wraps a raw seconds count in a time.Duration, matching how the
-// app stores durations as a raw seconds count in an int64 (not nanoseconds).
-func secondsDuration(seconds int64) *int64 {
-	d := seconds
-	return &d
-}
-
 // workoutDay builds an ExerciseDayObject with a single enabled, on exercise that
 // carries the given operations, for use in latest-workout tests.
 func workoutDay(date time.Time, note string, ops []models.OperationObject) models.ExerciseDayObject {
@@ -38,7 +31,7 @@ func TestBuildLatestWorkoutRollsUpRecentDay(t *testing.T) {
 	run := models.OperationObject{
 		Action:       &models.Action{Name: "Running"},
 		DistanceUnit: "km",
-		Duration:     secondsDuration(1800), // 30 minutes
+		Duration:     models.SecondsPtr(1800), // 30 minutes
 		OperationSets: []models.OperationSetObject{
 			{Distance: f64(5.0)},
 		},

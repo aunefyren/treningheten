@@ -45,7 +45,7 @@ type mediaPlayEvent struct {
 	// podcast, or a scrobbled track that finished early in the run) match on interval
 	// overlap. Zero = unknown, and the match falls back to start-only.
 	coverageEnd    time.Time
-	trackLengthSec int64 // 0 = unknown
+	trackLengthSec models.Seconds // 0 = unknown
 	// trackLengthIsListened distinguishes what trackLengthSec means, which decides how
 	// two merged plays combine it: time actually *listened* (Audiobookshelf) adds up,
 	// whereas the item's own length (a Plex/Spotify track) does not.
@@ -54,16 +54,16 @@ type mediaPlayEvent struct {
 	// when the provider reports them (Audiobookshelf). A record that starts where the
 	// previous one stopped is a resumed listen.
 	hasPosition   bool
-	positionStart float64
-	positionEnd   float64
+	positionStart models.FloatSeconds
+	positionEnd   models.FloatSeconds
 	// listenedInWindowSec is the listened time inside the activity window, computed per
 	// record before merging (playbackForWindow) so each record's own span is used for
 	// clipping, and summed when records merge.
-	listenedInWindowSec int64
+	listenedInWindowSec models.Seconds
 	// titleWeightSec is the length of the record that supplied the title. A merge takes
 	// the title of its longest record: some clients log seconds-long blips named after
 	// the show rather than the episode.
-	titleWeightSec int64
+	titleWeightSec models.Seconds
 }
 
 // mediaMergeIdentity is the key overlapping plays are grouped by: the most specific
@@ -142,7 +142,7 @@ func continuesListen(previous, next mediaPlayEvent) bool {
 		return false
 	}
 	return next.startedAt.Sub(previousEnd) <= mediaResumeMaxPause &&
-		math.Abs(next.positionStart-previous.positionEnd) <= mediaResumePositionSlack
+		math.Abs(float64(next.positionStart-previous.positionEnd)) <= mediaResumePositionSlack
 }
 
 // eventCoverageEnd is an event's best-known end: the provider's own end when it has one,
@@ -152,7 +152,7 @@ func eventCoverageEnd(event mediaPlayEvent) time.Time {
 		return event.coverageEnd
 	}
 	if event.trackLengthSec > 0 {
-		return event.startedAt.Add(time.Duration(event.trackLengthSec) * time.Second)
+		return event.startedAt.Add(event.trackLengthSec.Duration())
 	}
 	return event.startedAt
 }
@@ -209,7 +209,7 @@ func mergeEvents(into, next mediaPlayEvent, nextEnd time.Time) mediaPlayEvent {
 // Spotify played_at) — into its play span: it started one track length earlier. With
 // the length unknown the finish time is all there is, so it stands in as the start and
 // coverageEnd stays zero (the start-only match).
-func scrobbleSpan(finishedAt time.Time, lengthSec int64) (startedAt, coverageEnd time.Time) {
+func scrobbleSpan(finishedAt time.Time, lengthSec models.Seconds) (startedAt, coverageEnd time.Time) {
 	if lengthSec <= 0 {
 		return finishedAt, time.Time{}
 	}
@@ -225,7 +225,7 @@ func scrobbleSpan(finishedAt time.Time, lengthSec int64) (startedAt, coverageEnd
 // sessions can report more listened time than wall-clock span, and nobody listens
 // longer than the window they were in. With no known end the span is the listened time
 // itself, so this reduces to the overlap.
-func listenedWithinWindow(event mediaPlayEvent, start, end time.Time) int64 {
+func listenedWithinWindow(event mediaPlayEvent, start, end time.Time) models.Seconds {
 	if event.trackLengthSec <= 0 {
 		return 0
 	}
@@ -240,8 +240,8 @@ func listenedWithinWindow(event mediaPlayEvent, start, end time.Time) int64 {
 		return 0
 	}
 
-	listened := int64(math.Round(float64(event.trackLengthSec) * overlap.Seconds() / span.Seconds()))
-	if capSec := int64(overlap.Seconds()); listened > capSec {
+	listened := models.Seconds(math.Round(float64(event.trackLengthSec) * overlap.Seconds() / span.Seconds()))
+	if capSec := models.SecondsFrom(overlap); listened > capSec {
 		listened = capSec
 	}
 	return listened
@@ -366,7 +366,7 @@ func playbackForWindow(events []mediaPlayEvent, start, end time.Time) []models.M
 			// The records' in-window shares, capped at the merged span's overlap: merged
 			// duplicate records can claim more listening than the time they cover.
 			length = event.listenedInWindowSec
-			overlap := int64(windowOverlap(event.startedAt, eventCoverageEnd(event), start, end).Seconds())
+			overlap := models.SecondsFrom(windowOverlap(event.startedAt, eventCoverageEnd(event), start, end))
 			if length > overlap {
 				length = overlap
 			}
@@ -382,7 +382,7 @@ func playbackForWindow(events []mediaPlayEvent, start, end time.Time) []models.M
 		if !event.coverageEnd.IsZero() {
 			ended = event.coverageEnd
 		} else if event.trackLengthSec > 0 {
-			ended = event.startedAt.Add(time.Duration(event.trackLengthSec) * time.Second)
+			ended = event.startedAt.Add(event.trackLengthSec.Duration())
 		}
 		if !ended.IsZero() {
 			if !event.startedAt.After(end) && ended.After(end) {

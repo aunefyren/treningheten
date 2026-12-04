@@ -41,7 +41,7 @@ func steady(speed float64, seconds int) []float64 {
 func effortsByDistance(results []BestEffortResult) map[int]int {
 	byDistance := map[int]int{}
 	for _, result := range results {
-		byDistance[result.DistanceM] = result.ElapsedSeconds
+		byDistance[result.DistanceM] = int(result.ElapsedSeconds)
 	}
 	return byDistance
 }

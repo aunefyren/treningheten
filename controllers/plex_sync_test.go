@@ -197,7 +197,7 @@ func TestBuildPlexPlaybackTreatsViewedAtAsFinish(t *testing.T) {
 	cases := []struct {
 		name          string
 		viewedAt      int64
-		durationMs    int64
+		durationMs    models.Milliseconds
 		wantMatched   bool
 		wantStart     time.Time
 		wantEnd       *time.Time
@@ -261,7 +261,7 @@ func TestBuildPlexPlaybackMergesOverlappingScrobbles(t *testing.T) {
 
 func TestResolveSessionWindow(t *testing.T) {
 	startTime := time.Date(2026, 6, 27, 8, 0, 0, 0, time.UTC)
-	duration := int64(3600) // raw seconds count (repo convention)
+	duration := models.Seconds(3600) // raw seconds count (repo convention)
 
 	// Explicit session Duration wins.
 	ex := models.Exercise{Time: &startTime, Duration: &duration}

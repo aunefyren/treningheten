@@ -392,6 +392,26 @@ func GetUsersByIDs(userIDs []uuid.UUID) ([]models.PublicUser, error) {
 	return publicUsers, nil
 }
 
+// GetEnabledUsersByIDs is GetUsersByIDs without disabled accounts: for choosing among live
+// users (tagging a partner), not rendering history.
+func GetEnabledUsersByIDs(userIDs []uuid.UUID) ([]models.PublicUser, error) {
+	if len(userIDs) == 0 {
+		return []models.PublicUser{}, nil
+	}
+
+	var users []models.User
+	record := Instance.Where("users.id IN ?", userIDs).Where("users.enabled = ?", true).Find(&users)
+	if record.Error != nil {
+		return []models.PublicUser{}, record.Error
+	}
+
+	publicUsers := make([]models.PublicUser, 0, len(users))
+	for _, user := range users {
+		publicUsers = append(publicUsers, CensorUserObject(user))
+	}
+	return publicUsers, nil
+}
+
 func GetUserInformationByEmail(email string) (models.PublicUser, error) {
 	var user models.User
 	userrecord := Instance.Where("users.enabled = ?", true).Where("users.email = ?", email).Find(&user)

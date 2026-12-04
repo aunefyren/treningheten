@@ -178,6 +178,9 @@ function notificationTag(jsonData) {
     if (category === "debt" && jsonData.additional_data) {
         return "debt-" + jsonData.additional_data;
     }
+    if (category === "partner" && jsonData.additional_data) {
+        return "partner-" + jsonData.additional_data;
+    }
     return category;
 }
 
@@ -224,6 +227,16 @@ self.addEventListener('push', function(event) {
         } else if(jsonData.category == "debt") {
             url = "/wheel?debt_id=" + jsonData.additional_data
             action = "Spin"
+        } else if(jsonData.category == "partner") {
+            // Someone tagged you on their workout. additional_data, when set, is the workout's
+            // id: the front page opens on its prompt (docs/partners.md). Only a UUID is put in
+            // the URL.
+            url = "/"
+            action = "See it"
+            if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jsonData.additional_data || "")) {
+                url += "?partner_tag=" + jsonData.additional_data
+                action = "Answer"
+            }
         } else if(jsonData.category == "wrapped") {
             // The year in review; the page picks the year (docs/wrapped.md).
             url = "/wrapped"

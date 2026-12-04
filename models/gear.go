@@ -37,7 +37,7 @@ func (Gear) TableName() string {
 // wears court and gym shoes, which log hours but next to no distance.
 type GearUsage struct {
 	Distance        float64
-	DurationSeconds int64
+	DurationSeconds Seconds
 }
 
 // GearObject is the enriched read shape: identity plus the computed usage (total
@@ -55,7 +55,7 @@ type GearObject struct {
 	IsPrimary       bool      `json:"is_primary"`
 	StravaGearID    *string   `json:"strava_gear_id"`
 	Distance        float64   `json:"distance"`
-	DurationSeconds int64     `json:"duration_seconds"`
+	DurationSeconds Seconds   `json:"duration_seconds"`
 }
 
 type GearCreationRequest struct {

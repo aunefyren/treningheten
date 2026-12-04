@@ -26,7 +26,7 @@ type seedActivity struct {
 	kind         string // operation type: moving, timing or lifting
 	distance     float64
 	distanceUnit string
-	seconds      int64
+	seconds      models.Seconds
 	weightUnit   string
 	sets         []seedSet
 	avgHR        *int

@@ -1067,11 +1067,11 @@ func computeActionMediaStatistics(playback []models.MediaPlaybackObject) *models
 	podcastEpisodes := map[string]bool{}
 
 	for _, row := range playback {
-		span := int64(0)
+		span := models.Seconds(0)
 		if row.TrackLength != nil && *row.TrackLength > 0 {
 			span = *row.TrackLength
 		} else if row.EndedAt != nil {
-			if seconds := int64(row.EndedAt.Sub(row.StartedAt).Seconds()); seconds > 0 {
+			if seconds := models.SecondsFrom(row.EndedAt.Sub(row.StartedAt)); seconds > 0 {
 				span = seconds
 			}
 		}

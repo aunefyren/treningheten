@@ -113,7 +113,7 @@ func TestBuildSpotifyPlaybackTreatsPlayedAtAsFinish(t *testing.T) {
 	cases := []struct {
 		name          string
 		playedAt      time.Time
-		durationMs    int64
+		durationMs    models.Milliseconds
 		wantMatched   bool
 		wantStart     time.Time
 		wantStartedBe bool

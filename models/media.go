@@ -96,7 +96,7 @@ type MediaPlayback struct {
 	// seconds count as int64), display-only. For a scrobbled track (Plex/Spotify) it is
 	// the item's full length; for a listened-time item (Audiobookshelf) it is the time
 	// listened *within this session's window*, not the whole listen.
-	TrackLength *int64 `json:"track_length" gorm:"default: null"`
+	TrackLength *Seconds `json:"track_length" gorm:"default: null"`
 }
 
 // MediaSyncForUsersRequest is the admin bulk media re-sync payload. Both filters are
@@ -142,5 +142,5 @@ type MediaPlaybackObject struct {
 	StartedAt         time.Time  `json:"started_at"`
 	EndedAt           *time.Time `json:"ended_at"`
 	StartedBefore     bool       `json:"started_before"`
-	TrackLength       *int64     `json:"track_length"`
+	TrackLength       *Seconds   `json:"track_length"`
 }

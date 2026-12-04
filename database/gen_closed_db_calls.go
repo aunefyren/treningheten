@@ -31,7 +31,8 @@ func zero(expr ast.Expr) string {
 		return t.Name + "{}"
 	case *ast.SelectorExpr:
 		name := fmt.Sprintf("%s.%s", t.X.(*ast.Ident).Name, t.Sel.Name)
-		if name == "time.Duration" {
+		switch name {
+		case "time.Duration", "models.Seconds", "models.FloatSeconds", "models.Milliseconds":
 			return "0"
 		}
 		return name + "{}"

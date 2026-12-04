@@ -247,14 +247,14 @@ func moreFaultScenarios() []faultScenario {
 			withMedia(t)
 			abs := fakeAudiobookshelf(t, todayAt(10))
 			h.ok("POST", "/api/auth/media/audiobookshelf/connect", w.memberToken, models.AudiobookshelfConnectRequest{ServerURL: abs.URL, Token: "abs-token"})
-			h.ok("PUT", "/api/auth/exercises/"+w.sessionID, w.memberToken, models.ExerciseUpdateRequest{Note: "m", IsOn: true, Duration: int64Ptr(2400), Time: todayAt(10).Format(time.RFC3339)})
+			h.ok("PUT", "/api/auth/exercises/"+w.sessionID, w.memberToken, models.ExerciseUpdateRequest{Note: "m", IsOn: true, Duration: models.SecondsPtr(2400), Time: todayAt(10).Format(time.RFC3339)})
 			return faultRequest{"POST", "/api/auth/exercises/" + w.sessionID + "/media-sync", w.memberToken, nil, nil}
 		}),
 		callScenario("media reconcile", func(t *testing.T, h *apiHarness, w faultWorld) func() error {
 			withMedia(t)
 			abs := fakeAudiobookshelf(t, todayAt(10))
 			h.ok("POST", "/api/auth/media/audiobookshelf/connect", w.memberToken, models.AudiobookshelfConnectRequest{ServerURL: abs.URL, Token: "abs-token"})
-			h.ok("PUT", "/api/auth/exercises/"+w.sessionID, w.memberToken, models.ExerciseUpdateRequest{Note: "m", IsOn: true, Duration: int64Ptr(2400), Time: todayAt(10).Format(time.RFC3339)})
+			h.ok("PUT", "/api/auth/exercises/"+w.sessionID, w.memberToken, models.ExerciseUpdateRequest{Note: "m", IsOn: true, Duration: models.SecondsPtr(2400), Time: todayAt(10).Format(time.RFC3339)})
 			return func() error { MediaReconcileForAllUsers(); return nil }
 		}),
 		scenario("media connections", http.StatusOK, func(t *testing.T, h *apiHarness, w faultWorld) faultRequest {

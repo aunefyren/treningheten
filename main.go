@@ -327,6 +327,13 @@ func initRouter(configFile models.ConfigStruct) *gin.Engine {
 			auth.PUT("/gear/:gear_id", controllers.APIUpdateGear)
 			auth.DELETE("/gear/:gear_id", controllers.APIDeleteGear)
 			auth.PUT("/exercises/:exercise_id/gear", controllers.APISetGearForExercise)
+			auth.PUT("/exercises/:exercise_id/partners", controllers.APISetExercisePartners)
+			auth.DELETE("/exercises/:exercise_id/partners/me", controllers.APIRemoveSelfFromExercisePartners)
+			auth.GET("/exercises/:exercise_id/partner-options", controllers.APIGetExercisePartnerOptions)
+			auth.GET("/partner-tags/open", controllers.APIGetOpenPartnerTags)
+			auth.POST("/partner-tags/:exercise_id/tag-back", controllers.APITagBackPartner)
+			auth.POST("/partner-tags/:exercise_id/copy", controllers.APICopyPartnerWorkout)
+			auth.POST("/partner-tags/:exercise_id/dismiss", controllers.APIDismissPartnerTag)
 
 			auth.GET("/weights", controllers.APIGetWeightsForUser)
 			auth.GET("/weights/:weight_id", controllers.APIGetWeightForUser)

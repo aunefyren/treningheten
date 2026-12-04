@@ -123,7 +123,7 @@ Strava and media features read.
   sessions with activities, and imports (Strava/Hevy) last.
   `ExerciseDaySummary` is the slim list view.
 - **Exercise** (`models/exercise.go`) — **one session** within a day (several per day
-  allowed). `Duration` is `*time.Duration` holding **seconds**.
+  allowed). `Duration` is `*models.Seconds` (whole seconds).
   `MediaRetrievedAt`/`MediaSettled` guard the soundtrack pull (see [media.md](media.md)).
   The soundtrack and Strava streams attach here, at the session grain. A session carries
   **four independent booleans** — don't conflate them:
@@ -149,7 +149,10 @@ Strava and media features read.
     session still tallies toward the goal, the season streak and the leaderboard — it hides
     *what* you did, not *that* you trained. Strava mirrors its own privacy setting onto it
     on every sync (see [strava.md](strava.md)); manual and Hevy sessions use the builder
-    toggle.
+    toggle. A new Hevy import starts private when the user turned on
+    `User.HevyImportPrivate` (Hevy itself has no per-workout visibility; see
+    [hevy.md](hevy.md)). There is no bulk privacy (hide a week, hide everything by default):
+    decided against in #32.
 
     On the **profile statistics** (`GET /api/auth/users/:user_id/statistics`) the same
     reasoning splits one level finer. A private session keeps counting toward the session
@@ -168,6 +171,10 @@ Strava and media features read.
     thinner than the floor, and is omitted entirely when neither window clears it. The
     all-time window gates the whole block — if it is below the floor there is no breakdown at
     all, and the profile page says so rather than showing a gap.
+- **ExercisePartner** (`models/exercise_partner.go`) — a "trained with" tag: a season peer
+  the session's owner tagged (`ExerciseID`, `UserID`, `TaggedByID`, `Enabled`). Read as
+  `ExerciseObject.Partners`. `DismissedAt` hides the tagged user's front-page prompt for it.
+  See [partners.md](partners.md).
 - **Operation** (`models/operation.go`) — **one activity type** inside a session (a run,
   a lift). Points at an `Action` and optionally a `Gear`. Carries per-operation
   `WeightUnit`/`DistanceUnit` (free-form — never blindly sum across them), `Tags`

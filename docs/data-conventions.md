@@ -29,32 +29,57 @@ handlers, the MCP data layer, jobs) should consume `…Object` structs rather th
 re-walking raw GORM models — otherwise the enrichment/fallback logic gets duplicated
 and drifts.
 
-## Durations are a raw **seconds** count (`int64`), not nanoseconds
+## Durations carry their unit in their type
 
-A handful of fields hold a workout/set duration as a plain integer count of
-**seconds**:
+Every duration in Treningheten is a whole number of **seconds**, typed
+**`models.Seconds`** (`models/duration.go`): `type Seconds int64`. The type is a plain
+number in the database (`BIGINT`) and in JSON, so it needs no Scanner/Valuer, no
+migration and no API change. What it adds is the compiler: a `time.Duration`, a
+milliseconds count or a bare `int64` can't be assigned to a duration field without a
+visible conversion.
 
-- `Exercise.Duration`, `Operation.Duration`
-- `OperationSet.Time`, `OperationSet.MovingTime`
-- the derived statistics totals: `StatisticsSumCompilation.Time` /
-  `StatisticsAverageCompilation.Time`, the `UserStatistics*Compilation.Time` fields,
-  and the `ActionMediaStatistics` times (`ListeningTime`, `SpokenTime`, …)
+**Where it is used:**
+- persisted: `Exercise.Duration`, `Operation.Duration`, `OperationSet.Time` /
+  `MovingTime`, `MediaPlayback.TrackLength`, `BestEffort.ElapsedSeconds` (nullable ones
+  are `*models.Seconds`);
+- the request and `*Object` structs that carry them;
+- every computed total: statistics rows and totals, `UserStatistics*Compilation.Time`,
+  `ActionMediaStatistics` times, feed items, gear usage, Wrapped, stream-summary
+  durations, and the MCP `*_seconds` fields.
 
-They are typed **`*int64`** (nullable on persisted rows) or **`int64`** (the computed
-stats) — *not* `time.Duration`. The DB column is a `BIGINT` holding the seconds value
-directly, and the JSON is a plain integer of seconds (the frontend formats it with
-`secondsToDurationString`). Strava/Hevy import store seconds straight in
-(`int64(activity.ElapsedTime)`); reads and the MCP layer consume the integer as-is.
+**Provider payloads keep the unit the provider sends**, in a type that names it:
 
-**Rule:** treat these as a seconds count. When you derive one from a real elapsed
-time, convert explicitly — `int64(end.Sub(start).Seconds())` — and never assign a
-`time.Duration` to these fields.
+| Provider field | Type | Unit |
+|---|---|---|
+| Strava `moving_time`, `elapsed_time` | `Seconds` | s |
+| Hevy set `duration_seconds` | `*FloatSeconds` | s, fractional |
+| Audiobookshelf `duration`, `timeListening`, `startTime`, `currentTime` | `FloatSeconds` | s, fractional |
+| Plex history `duration` | `Milliseconds` | ms |
+| Spotify `duration_ms` | `Milliseconds` | ms |
 
-> These were historically typed `*time.Duration` while holding a seconds count — a lie
-> the compiler couldn't catch. The MCP layer once read one with `.Seconds()`, dividing
-> the seconds value by 1e9 and returning `0` for every Strava time. The fields were
-> retyped to `int64`; **no data or schema migration was needed** — the stored values
-> were already seconds and GORM maps both `time.Duration` and `int64` to `BIGINT`.
+Audiobookshelf `startedAt`/`updatedAt` are epoch timestamps in ms, not durations, and
+stay `int64`.
+
+**Conversions** (all truncate toward zero, as the old `int64(...)` casts did):
+- `models.SecondsFrom(d time.Duration)` — from a real elapsed time
+  (`SecondsFrom(end.Sub(start))`);
+- `s.Duration()` — to a `time.Duration`, on all three types;
+- `FloatSeconds.ToSeconds()`, `Milliseconds.ToSeconds()` — at the import boundary;
+- `models.SecondsPtr(n)` — for the nullable fields.
+
+**Left as `int`:** bulk stream sample data (the Strava `time` stream, `StreamTimes`,
+`MCPStreamSeries.TSeconds` and its window bounds, `StreamBreak.FromSeconds`/`ToSeconds`).
+These are per-sample offsets fed through the stream math; a duration derived from them
+is converted once, where it leaves that math (`models.Seconds(times[to]-times[from])`).
+
+**Rule:** never call `.Seconds()` on a `models.Seconds` (it has none) or cast a
+`time.Duration` with `models.Seconds(d)` (that is nanoseconds). Use `SecondsFrom`.
+Comparisons through `any` (e.g. table tests with `got, want any`) need a
+`models.Seconds` want value, not `int64`.
+
+> History: these fields were once `*time.Duration` holding a seconds count. The MCP layer
+> read one with `.Seconds()` and returned `0` for every Strava time. They were retyped to
+> `int64`, then to `models.Seconds` (issue #48). Neither step changed the stored data.
 
 ## Units: distance and weight are per-operation, free-form
 

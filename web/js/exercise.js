@@ -567,6 +567,7 @@ function renderWorkoutSummary(exercise, count) {
                     <div class="wv-session-meta">
                         <span class="wv-session-date">${dateLine}</span>
                         <span class="wv-session-summary">${escapeHTML(summaryLine)}${noCountBadge}${privateBadge}</span>
+                        ${partnersSummaryHTML(exercise)}
                     </div>
                     <div class="wv-session-total">
                         <span class="wv-total-value">${totalDuration}</span>
@@ -2037,7 +2038,14 @@ function switchToFullEditor(exerciseID) {
     const exercise = exerciseCache[exerciseID];
     if (!exercise) return;
     document.getElementById('exercise-' + exerciseID).innerHTML = generateExerciseHTML(exercise, exercise._count, true);
+    afterEditorRender(exerciseID);
+}
+
+// afterEditorRender finishes an editor that was just put on the page: the back button, and
+// the "Trained with" options, which load after the editor itself.
+function afterEditorRender(exerciseID) {
     injectBackButton(exerciseID);
+    loadPartnerOptions(exerciseID);
 }
 
 // Re-render the read-only summary from the (cache-synced) exercise.
@@ -2133,6 +2141,7 @@ function renderWorkoutEditor(exercise, count) {
                         <input class="clickable" type="checkbox" id="exercise-private-input-${exercise.id}" ${exercise.private ? 'checked' : ''} ${privateAttrs}>
                     </label>
                 </div>
+                ${generatePartnersFieldHTML(exercise)}
                 <textarea class="we-note" id="exercise-note-${exercise.id}" rows="2" placeholder="Workout note" ${onChange}>${escapeHTML(exercise.note || '')}</textarea>
                 ${stravaLinks}
                 <div class="we-exercises" id="operationsWrapper-${exercise.id}">
@@ -2518,7 +2527,7 @@ function rerenderExerciseEditor(exerciseID) {
     const exercise = exerciseCache[exerciseID];
     if (!exercise) return;
     document.getElementById('exercise-' + exerciseID).innerHTML = generateExerciseHTML(exercise, exercise._count, true);
-    injectBackButton(exerciseID);
+    afterEditorRender(exerciseID);
     placeDayGear();
 }
 
@@ -2815,7 +2824,7 @@ function placeExercise(exercise, count, forceFullEditor = false) {
     }
     document.getElementById('exercise-' + exercise.id).innerHTML = generateExerciseHTML(exercise, count, forceFullEditor)
     if (forceFullEditor) {
-        injectBackButton(exercise.id);
+        afterEditorRender(exercise.id);
     }
     placeDayEmpty();
     placeCombineButton();
@@ -2927,7 +2936,7 @@ function placeNewExercise(exercise) {
         </div>
     `;
     element.insertAdjacentHTML("beforeend", exerciseHTML)
-    injectBackButton(exercise.id);
+    afterEditorRender(exercise.id);
     placeDayEmpty();
     getExerciseDayWeek(exerciseDayID);
 }
@@ -3205,6 +3214,132 @@ function refreshGearSelectors() {
         sel.innerHTML = gearOptionsHTML(current);
         sel.value = current;
     });
+}
+
+// ── Trained with (docs/partners.md) ──────────────────────────────────────────
+// The tagged partners come with the exercise; the season-mates who can be tagged and the
+// suggestions (overlapping workouts) load once per editor into partnerOptionsCache.
+var partnerOptionsCache = {};
+
+function generatePartnersFieldHTML(exercise) {
+    return `<div class="we-partners" id="exercise-partners-${exercise.id}">${partnersFieldInnerHTML(exercise)}</div>`;
+}
+
+// partnersSummaryHTML is the summary card's read-only "Trained with" line.
+function partnersSummaryHTML(exercise) {
+    const partners = exercise.partners || [];
+    if (partners.length === 0) return "";
+    return `<span class="wv-session-partners">Trained with ${joinNames(partners.map(partnerName))}</span>`;
+}
+
+function partnerName(user) {
+    return escapeHTML(user.first_name + " " + user.last_name);
+}
+
+function partnersFieldInnerHTML(exercise) {
+    const partners = exercise.partners || [];
+    const options = partnerOptionsCache[exercise.id];
+    const tagged = new Set(partners.map(p => p.id));
+
+    // Each chip is a button that says what it does: × untags, + tags a suggestion.
+    var chips = partners.map(user =>
+        `<button type="button" class="tag-chip tag-chip-selected we-partner-chip" data-action="togglePartner" data-exercise-id="${exercise.id}" data-user-id="${user.id}" aria-label="Remove ${partnerName(user)}">${partnerName(user)}<img class="we-partner-icon" src="/assets/x.svg" alt=""></button>`
+    ).join("");
+
+    var addHTML = "";
+    if (options) {
+        const suggested = new Set();
+        options.suggestions.forEach(suggestion => {
+            if (tagged.has(suggestion.user.id)) return;
+            suggested.add(suggestion.user.id);
+            const reason = suggestion.reason === "same time and place" ? "same time and place" : "same time";
+            chips += `<button type="button" class="tag-chip we-partner-chip we-partner-suggestion" data-action="togglePartner" data-exercise-id="${exercise.id}" data-user-id="${suggestion.user.id}" aria-label="Add ${partnerName(suggestion.user)}, who logged a workout at the ${reason}">${partnerName(suggestion.user)}? <span class="we-partner-reason">${reason}</span><img class="we-partner-icon" src="/assets/plus.svg" alt=""></button>`;
+        });
+
+        const others = options.peers.filter(user => !tagged.has(user.id) && !suggested.has(user.id));
+        if (others.length > 0) {
+            addHTML = `
+                <select class="we-input we-partner-add" aria-label="Add someone you trained with" data-action="addPartner" data-exercise-id="${exercise.id}">
+                    <option value="">Add someone…</option>
+                    ${others.map(user => `<option value="${user.id}">${partnerName(user)}</option>`).join("")}
+                </select>`;
+        } else if (options.peers.length === 0) {
+            addHTML = `<span class="we-partner-empty">Join a season to tag the people you train with.</span>`;
+        }
+    }
+
+    return `
+        <span class="we-field-label">Trained with</span>
+        <div class="we-partner-row">
+            ${chips ? `<div class="tag-selector we-partner-chips">${chips}</div>` : ""}
+            ${addHTML}
+        </div>
+    `;
+}
+
+function refreshPartnersField(exerciseID) {
+    const exercise = exerciseCache[exerciseID];
+    const field = document.getElementById('exercise-partners-' + exerciseID);
+    if (exercise && field) {
+        field.innerHTML = partnersFieldInnerHTML(exercise);
+    }
+}
+
+function loadPartnerOptions(exerciseID) {
+    const exercise = exerciseCache[exerciseID];
+    if (!exercise || exercise.is_on === false || partnerOptionsCache[exerciseID]) {
+        return;
+    }
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState == 4) {
+            try {
+                var result = JSON.parse(this.responseText);
+            } catch(e) {
+                return; // The field keeps working with the tagged partners alone.
+            }
+            if (!result.error && result.options) {
+                partnerOptionsCache[exerciseID] = result.options;
+                refreshPartnersField(exerciseID);
+            }
+        }
+    };
+    xhttp.withCredentials = true;
+    xhttp.open("get", api_url + "auth/exercises/" + exerciseID + "/partner-options");
+    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send();
+}
+
+// togglePartner tags or untags one person and saves the whole list.
+function togglePartner(exerciseID, userID) {
+    const exercise = exerciseCache[exerciseID];
+    if (!exercise) return;
+    const current = (exercise.partners || []).map(p => p.id);
+    const next = current.includes(userID) ? current.filter(id => id !== userID) : current.concat([userID]);
+
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState == 4) {
+            try {
+                var result = JSON.parse(this.responseText);
+            } catch(e) {
+                error("Could not reach API.");
+                return;
+            }
+            if (result.error) {
+                error(result.error);
+            } else {
+                exercise.partners = result.partners || [];
+                refreshPartnersField(exerciseID);
+            }
+        }
+    };
+    xhttp.withCredentials = true;
+    xhttp.open("put", api_url + "auth/exercises/" + exerciseID + "/partners");
+    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhttp.setRequestHeader("Authorization", jwt);
+    xhttp.send(JSON.stringify({ "user_ids": next }));
 }
 
 function setExerciseGear(exerciseID, gearID) {
@@ -3501,14 +3636,16 @@ function bindExerciseActions() {
         selectActionForOperation: function(element) {
             selectActionForOperation(element.dataset.operationId, element.dataset.actionName);
         },
-        createAction: function(element) { createAction(element.dataset.operationId); }
+        createAction: function(element) { createAction(element.dataset.operationId); },
+        togglePartner: function(element) { togglePartner(element.dataset.exerciseId, element.dataset.userId); }
     });
     on_action(body, {
         dayNote: function(element) { updateExerciseDay(element.dataset.exerciseDayId); },
         updateExercise: function(element) { exerciseArgs(element, true); },
         updateOperation: function(element) { updateOperation(element.dataset.operationId); },
         updateOperationSet: function(element) { updateOperationSet(element.dataset.setId, element.dataset.setCounter); },
-        setExerciseGear: function(element) { setExerciseGear(element.dataset.exerciseId, element.value); }
+        setExerciseGear: function(element) { setExerciseGear(element.dataset.exerciseId, element.value); },
+        addPartner: function(element) { if (element.value) { togglePartner(element.dataset.exerciseId, element.value); } }
     }, 'change');
     on_action(body, {
         dayNote: function() { clearDayNoteStatus(); }

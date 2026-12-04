@@ -72,10 +72,10 @@ type ExerciseDayUpdateRequest struct {
 
 type Exercise struct {
 	GormModel
-	Note     string `json:"note"`
-	Duration *int64 `json:"duration"`
-	Enabled  bool   `json:"enabled" gorm:"not null; default: true"`
-	IsOn     bool   `json:"is_on" gorm:"not null; default: true"`
+	Note     string   `json:"note"`
+	Duration *Seconds `json:"duration"`
+	Enabled  bool     `json:"enabled" gorm:"not null; default: true"`
+	IsOn     bool     `json:"is_on" gorm:"not null; default: true"`
 	// CountsTowardGoal decides whether this session tallies toward the weekly goal,
 	// season streak and personal streak. Distinct from IsOn (a reversible builder
 	// soft-delete): a session can be fully "on" and visible in the activity feed yet
@@ -109,10 +109,10 @@ type Exercise struct {
 }
 
 type ExerciseUpdateRequest struct {
-	Note     string `json:"note" sanitize:"trim"`
-	IsOn     bool   `json:"is_on"`
-	Duration *int64 `json:"duration"`
-	Time     string `json:"time" sanitize:"trim"`
+	Note     string   `json:"note" sanitize:"trim"`
+	IsOn     bool     `json:"is_on"`
+	Duration *Seconds `json:"duration"`
+	Time     string   `json:"time" sanitize:"trim"`
 	// CountsTowardGoal is a pointer so an omitted field leaves the stored value
 	// untouched — existing update callers that don't send it must not zero it.
 	CountsTowardGoal *bool `json:"counts_toward_goal"`
@@ -124,22 +124,24 @@ type ExerciseCreationRequest struct {
 	ExerciseDayID uuid.UUID `json:"exercise_day_id"`
 	Note          string    `json:"note" sanitize:"trim"`
 	IsOn          bool      `json:"is_on"`
-	Duration      *int64    `json:"duration"`
+	Duration      *Seconds  `json:"duration"`
 }
 
 type ExerciseObject struct {
 	GormModel
-	Note             string            `json:"note"`
-	Duration         *int64            `json:"duration"`
-	Enabled          bool              `json:"enabled"`
-	IsOn             bool              `json:"is_on"`
-	CountsTowardGoal bool              `json:"counts_toward_goal"`
-	Private          bool              `json:"private"`
-	ExerciseDay      uuid.UUID         `json:"exercise_day"`
-	Operations       []OperationObject `json:"operations"`
-	StravaID         []string          `json:"strava_id"`
-	HevyWorkoutID    *string           `json:"hevy_workout_id"`
-	Time             time.Time         `json:"time"`
+	Note             string   `json:"note"`
+	Duration         *Seconds `json:"duration"`
+	Enabled          bool     `json:"enabled"`
+	IsOn             bool     `json:"is_on"`
+	CountsTowardGoal bool     `json:"counts_toward_goal"`
+	Private          bool     `json:"private"`
+	// Partners are the users the owner tagged as having trained along (docs/partners.md).
+	Partners      []PublicUser      `json:"partners"`
+	ExerciseDay   uuid.UUID         `json:"exercise_day"`
+	Operations    []OperationObject `json:"operations"`
+	StravaID      []string          `json:"strava_id"`
+	HevyWorkoutID *string           `json:"hevy_workout_id"`
+	Time          time.Time         `json:"time"`
 	// MediaPlayback is the listening timeline overlaid on this session, enriched
 	// only when the media feature is enabled (see docs/media.md).
 	MediaPlayback    []MediaPlaybackObject `json:"media_playback"`
@@ -195,4 +197,11 @@ type Activity struct {
 	Actions       []Action   `json:"actions"`
 	// Headline is the session's description, shared with the session view (see SessionHeadline).
 	Headline SessionHeadline `json:"headline"`
+	// Participants are the other people whose own sessions merged into this entry: a joint
+	// workout, where each tagged the other. Empty for a solo entry. See docs/partners.md.
+	Participants []PublicUser `json:"participants"`
+	// Partners are the people tagged on the entry who didn't merge in, limited to the
+	// viewer's own season peers; HiddenPartners counts the rest.
+	Partners       []PublicUser `json:"partners"`
+	HiddenPartners int          `json:"hidden_partners"`
 }

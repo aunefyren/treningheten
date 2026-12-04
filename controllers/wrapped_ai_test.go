@@ -19,13 +19,13 @@ func resetWrappedAICache() {
 }
 
 func TestBuildWrappedAIPayload(t *testing.T) {
-	duration := int64(7 * 3600)
-	previousDuration := int64(5 * 3600)
+	duration := models.Seconds(7 * 3600)
+	previousDuration := models.Seconds(5 * 3600)
 	elevation := 1234.56
 	reps := 10.0
 	share := 40
 	early := wDay(2025, 3, 17)
-	sideDuration := int64(130 * 3600)
+	sideDuration := models.Seconds(130 * 3600)
 	w := models.WrappedYear{
 		Year:     2025,
 		Totals:   models.WrappedTotals{Workouts: 120, ActiveDays: 100, DurationSeconds: &duration, Distances: []models.UnitAmount{{Unit: "km", Amount: 1005.04}, {Unit: "miles", Amount: 12.5}}},
@@ -127,7 +127,7 @@ func TestBuildWrappedAIPayload(t *testing.T) {
 // The workouts that don't count toward the goal are told apart from the training, in every shape
 // the side section comes in; a year with only those has no training totals to tell.
 func TestWrappedAISideFact(t *testing.T) {
-	hours := int64(130 * 3600)
+	hours := models.Seconds(130 * 3600)
 	walking := &models.WrappedSideType{Name: "Walking"}
 	cases := []struct {
 		side *models.WrappedSide
@@ -153,7 +153,7 @@ func TestWrappedAISideFact(t *testing.T) {
 }
 
 func TestWrappedAIFormatters(t *testing.T) {
-	for seconds, want := range map[int64]string{0: "0 min", 59: "1 min", 2700: "45 min", 3600: "1 h", 3900: "1 h 5 min"} {
+	for seconds, want := range map[models.Seconds]string{0: "0 min", 59: "1 min", 2700: "45 min", 3600: "1 h", 3900: "1 h 5 min"} {
 		if got := formatAIDuration(seconds); got != want {
 			t.Errorf("formatAIDuration(%d) = %q, want %q", seconds, got, want)
 		}

@@ -42,7 +42,7 @@ func buildFaultWorld(t *testing.T, h *apiHarness) faultWorld {
 	day := h.ok("GET", "/api/auth/exercise-days/week?today=true", w.memberToken, nil)
 	w.dayID = idOf(t, day, "exercise")
 	session := h.expect(http.StatusCreated, "POST", "/api/auth/exercises", w.memberToken, models.ExerciseCreationRequest{
-		ExerciseDayID: uuid.MustParse(w.dayID), Note: "fault session", IsOn: true, Duration: int64Ptr(1800),
+		ExerciseDayID: uuid.MustParse(w.dayID), Note: "fault session", IsOn: true, Duration: models.SecondsPtr(1800),
 	})
 	w.sessionID = idOf(t, session, "exercise")
 
@@ -55,7 +55,7 @@ func buildFaultWorld(t *testing.T, h *apiHarness) faultWorld {
 	})
 	w.operationID = idOf(t, operation, "operation")
 	set := h.expect(http.StatusCreated, "POST", "/api/auth/operation-sets", w.memberToken, models.OperationSetCreationRequest{
-		OperationID: uuid.MustParse(w.operationID), Distance: float64Ptr(5), Time: int64Ptr(1500),
+		OperationID: uuid.MustParse(w.operationID), Distance: float64Ptr(5), Time: models.SecondsPtr(1500),
 	})
 	w.setID = idOf(t, set, "operation_set")
 
@@ -181,7 +181,7 @@ func faultScenarios() []faultScenario {
 		scenario("operation sets", 200, get("/api/auth/operation-sets?operation_id={operation}", true)),
 		scenario("all operation sets", 200, get("/api/auth/operation-sets", true)),
 		scenario("create set", 201, send("POST", "/api/auth/operation-sets", true, map[string]any{"operation_id": "{operation}", "distance": 3, "time": 900})),
-		scenario("update set", 200, send("PUT", "/api/auth/operation-sets/{set}", true, models.OperationSetUpdateRequest{Distance: float64Ptr(6), MovingTime: int64Ptr(1600)})),
+		scenario("update set", 200, send("PUT", "/api/auth/operation-sets/{set}", true, models.OperationSetUpdateRequest{Distance: float64Ptr(6), MovingTime: models.SecondsPtr(1600)})),
 		scenario("delete set", 200, send("DELETE", "/api/auth/operation-sets/{set}", true, nil)),
 		scenario("actions", 200, get("/api/auth/actions?experienced=true", true)),
 		scenario("create action", 201, send("POST", "/api/auth/actions", true, models.ActionCreationRequest{Name: "Fault move", Type: "timing"})),

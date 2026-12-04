@@ -73,7 +73,7 @@ func TestBuildActivitiesFromExerciseDays(t *testing.T) {
 		t.Fatalf("failed to load exercise days: %v", err)
 	}
 
-	activities, err := buildActivitiesFromExerciseDays(days)
+	activities, err := buildActivitiesFromExerciseDays(days, uuid.Nil)
 	if err != nil {
 		t.Fatalf("buildActivitiesFromExerciseDays returned error: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestBuildActivitiesFromExerciseDaysExcludesPrivate(t *testing.T) {
 // mustBuild is a small wrapper so an empty-input assertion stays readable.
 func mustBuild(t *testing.T, days []models.ExerciseDay) []models.Activity {
 	t.Helper()
-	activities, err := buildActivitiesFromExerciseDays(days)
+	activities, err := buildActivitiesFromExerciseDays(days, uuid.Nil)
 	if err != nil {
 		t.Fatalf("buildActivitiesFromExerciseDays returned error: %v", err)
 	}

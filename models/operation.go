@@ -22,7 +22,7 @@ type Operation struct {
 	Note         *string    `json:"note" gorm:"default: null;"`
 	Description  *string    `json:"description" gorm:"size:4294967295;default: null;"`
 	Tags         TagList    `json:"tags" gorm:"size:4294967295;default: null;"`
-	Duration     *int64     `json:"duration"`
+	Duration     *Seconds   `json:"duration"`
 	// Position orders the activities of one session: the list sorts by (Position, CreatedAt),
 	// so rows that predate the column (all 0) keep their creation order. Appends take max+1,
 	// Hevy imports take Hevy's exercise index, and the builder rewrites 0..n-1 on reorder.
@@ -93,7 +93,7 @@ type OperationObject struct {
 	Note          *string              `json:"note"`
 	Description   *string              `json:"description"`
 	Tags          []string             `json:"tags"`
-	Duration      *int64               `json:"duration"`
+	Duration      *Seconds             `json:"duration"`
 	Position      int                  `json:"position"`
 	// StreamSummary is the processed sensor summary (segments, route, HR zones, header
 	// stats) for any activity, populated only where the operation carries Strava
@@ -110,8 +110,8 @@ type OperationSet struct {
 	Repetitions *float64  `json:"repetitions" gorm:"default: null"`
 	Weight      *float64  `json:"weight" gorm:"default: null"`
 	Distance    *float64  `json:"distance" gorm:"default: null"`
-	Time        *int64    `json:"time" gorm:"default: null"`
-	MovingTime  *int64    `json:"moving_time" gorm:"default: null"`
+	Time        *Seconds  `json:"time" gorm:"default: null"`
+	MovingTime  *Seconds  `json:"moving_time" gorm:"default: null"`
 	// Position orders the sets of one activity, like Operation.Position.
 	Position int `json:"position" gorm:"not null; default: 0"`
 	// Floors and Steps are stair-machine counts (Hevy's floors_duration / steps_duration
@@ -131,14 +131,14 @@ type OperationSetCreationRequest struct {
 	Repetitions *float64  `json:"repetitions"`
 	Weight      *float64  `json:"weight"`
 	Distance    *float64  `json:"distance"`
-	Time        *int64    `json:"time"`
+	Time        *Seconds  `json:"time"`
 }
 
 type OperationSetUpdateRequest struct {
 	Repetitions *float64 `json:"repetitions"`
 	Weight      *float64 `json:"weight"`
 	Distance    *float64 `json:"distance"`
-	MovingTime  *int64   `json:"moving_time"`
+	MovingTime  *Seconds `json:"moving_time"`
 	// Floors and Steps are always sent by the builder (hidden inputs included), so a null
 	// clears them like the other measurements.
 	Floors *float64 `json:"floors"`
@@ -152,8 +152,8 @@ type OperationSetObject struct {
 	Repetitions           *float64           `json:"repetitions"`
 	Weight                *float64           `json:"weight"`
 	Distance              *float64           `json:"distance"`
-	Time                  *int64             `json:"time"`
-	MovingTime            *int64             `json:"moving_time"`
+	Time                  *Seconds           `json:"time"`
+	MovingTime            *Seconds           `json:"moving_time"`
 	Position              int                `json:"position"`
 	Floors                *float64           `json:"floors"`
 	Steps                 *float64           `json:"steps"`
@@ -212,8 +212,8 @@ type ActionCreationRequest struct {
 type ActionMediaStatistics struct {
 	Songs         int             `json:"songs"`
 	UniqueArtists int             `json:"unique_artists"`
-	ListeningTime int64           `json:"listening_time"`
-	SpokenTime    int64           `json:"spoken_time"`
+	ListeningTime Seconds         `json:"listening_time"`
+	SpokenTime    Seconds         `json:"spoken_time"`
 	TopTrack      *MediaCountItem `json:"top_track"`
 	TopArtist     *MediaCountItem `json:"top_artist"`
 	// Spoken-audio detail, split so podcasts and audiobooks each get their own figures
@@ -221,8 +221,8 @@ type ActionMediaStatistics struct {
 	// distinct episodes and Audiobooks counts distinct books; TopPodcast is grouped by
 	// show (its Count is that show's episode count) and TopAudiobook by book (Artist is
 	// the author). Any of these may be nil/zero when no such media was matched.
-	PodcastTime     int64           `json:"podcast_time"`
-	AudiobookTime   int64           `json:"audiobook_time"`
+	PodcastTime     Seconds         `json:"podcast_time"`
+	AudiobookTime   Seconds         `json:"audiobook_time"`
 	PodcastEpisodes int             `json:"podcast_episodes"`
 	Audiobooks      int             `json:"audiobooks"`
 	TopPodcast      *MediaCountItem `json:"top_podcast"`

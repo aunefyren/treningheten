@@ -59,8 +59,8 @@ type StravaGetActivitiesRequestReply struct {
 	// ride: 11=race, 12=workout) used to derive activity tags.
 	WorkoutType        *int        `json:"workout_type"`
 	Distance           float64     `json:"distance"`
-	MovingTime         int         `json:"moving_time"`
-	ElapsedTime        int         `json:"elapsed_time"`
+	MovingTime         Seconds     `json:"moving_time"`
+	ElapsedTime        Seconds     `json:"elapsed_time"`
 	TotalElevationGain float64     `json:"total_elevation_gain"`
 	Type               string      `json:"type"`
 	SportType          string      `json:"sport_type"`

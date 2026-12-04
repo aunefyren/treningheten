@@ -946,6 +946,11 @@ function renderHevySection(userObject) {
                 <label for="hevy_public">Show my Hevy on my profile</label>
             </div>
 
+            <div class="field-check">
+                <input type="checkbox" id="hevy_import_private" name="hevy_import_private" data-action="updateAccountValue" ${userObject.hevy_import_private ? "checked" : ""}>
+                <label for="hevy_import_private">Make new Hevy workouts private</label>
+            </div>
+
             ${goalCountingHintHTML()}
 
             <div class="btn-group">

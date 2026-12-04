@@ -98,6 +98,7 @@ func sessionFeedItemToWorkout(session models.SessionFeedItem) models.MCPWorkoutS
 		HasStreams:       session.HasStrava,
 		Source:           source,
 		CountsTowardGoal: session.CountsTowardGoal,
+		Private:          session.Private,
 		ActivityCount:    session.ActivityCount,
 		Activities:       make([]models.MCPActivitySummary, 0, len(session.Activities)),
 	}
@@ -141,6 +142,7 @@ func feedItemToSummary(item models.ActivityFeedItem) models.MCPActivitySummary {
 		HasStreams:           item.HasStrava,
 		Source:               source,
 		CountsTowardGoal:     item.CountsTowardGoal,
+		Private:              item.Private,
 		SessionID:            item.ExerciseID.String(),
 		SessionActivityCount: item.SessionActivityCount,
 		AvgHeartrateBpm:      item.AvgHeartrate,
@@ -188,6 +190,7 @@ func flattenActivities(dayObjects []models.ExerciseDayObject, actionFilter strin
 			hasSoundtrack := len(exercise.MediaPlayback) > 0
 			for _, op := range exercise.Operations {
 				activity := operationObjectToActivity(op, exercise.Time, exercise.HevyWorkoutID, hasSoundtrack, exercise.CountsTowardGoal)
+				activity.Private = exercise.Private
 
 				if actionFilter != "" && !strings.Contains(strings.ToLower(activity.Action), actionFilter) {
 					continue
@@ -276,11 +279,12 @@ func assembleSingleActivity(userID uuid.UUID, activityID uuid.UUID, include []st
 		return models.MCPActivity{}, err
 	}
 
-	date, hevyWorkoutID, countsTowardGoal := resolveExerciseDate(userID, operation.ExerciseID)
+	session := resolveExerciseContext(userID, operation.ExerciseID)
 	// Unlike the list path, this operation-level path doesn't carry the session's
 	// media, so resolve the flag directly (a no-op query when Media is disabled).
 	hasSoundtrack := exerciseHasSoundtrack(operation.ExerciseID)
-	activity := operationObjectToActivity(opObject, date, hevyWorkoutID, hasSoundtrack, countsTowardGoal)
+	activity := operationObjectToActivity(opObject, session.date, session.hevyWorkoutID, hasSoundtrack, session.countsTowardGoal)
+	activity.Private = session.private
 
 	if includes(include, includeEfforts) {
 		efforts, err := assembleActivityEfforts(userID, activityID, opObject.Action, time.Now())
@@ -313,22 +317,28 @@ const mcpAnalysisHint = "This activity has Strava sensor streams. Re-call get_ac
 	`include:["segments","zones","analysis"] gives per-km/mile splits (pace, HR, cadence, elevation per split), the heart-rate zone breakdown, and derived metrics (aerobic decoupling, pace consistency, walk/stop breaks with count and timing, HR-by-gradient). ` +
 	`Also available: "elevation", "route", "profile". Prefer this over get_activity_streams for splits, zones and drift — streams are only for the raw second-by-second series.`
 
-// resolveExerciseDate mirrors ConvertExerciseToExerciseObject's time fallback:
-// the exercise's own Time, else its day's date, else now. It also returns the
-// exercise's Hevy workout id (provenance) so the activity can report its source,
-// and the session's counts-toward-goal flag.
-func resolveExerciseDate(userID uuid.UUID, exerciseID uuid.UUID) (time.Time, *string, bool) {
+// mcpExerciseContext is what an activity reports about its parent session.
+type mcpExerciseContext struct {
+	date             time.Time
+	hevyWorkoutID    *string // provenance, so the activity can report its source
+	countsTowardGoal bool
+	private          bool
+}
+
+// resolveExerciseContext mirrors ConvertExerciseToExerciseObject's time fallback (the
+// exercise's own Time, else its day's date, else now) and carries the session flags.
+func resolveExerciseContext(userID uuid.UUID, exerciseID uuid.UUID) mcpExerciseContext {
 	exercise, err := database.GetExerciseByIDAndUserID(exerciseID, userID)
 	if err != nil || exercise == nil {
-		return time.Now(), nil, false
+		return mcpExerciseContext{date: time.Now()}
 	}
-	date := time.Now()
+	session := mcpExerciseContext{date: time.Now(), hevyWorkoutID: exercise.HevyWorkoutID, countsTowardGoal: exercise.CountsTowardGoal, private: exercise.Private}
 	if exercise.Time != nil {
-		date = *exercise.Time
+		session.date = *exercise.Time
 	} else if day, err := database.GetExerciseDayByID(exercise.ExerciseDayID); err == nil && day != nil {
-		date = day.Date
+		session.date = day.Date
 	}
-	return date, exercise.HevyWorkoutID, exercise.CountsTowardGoal
+	return session
 }
 
 func mapSets(sets []models.OperationSetObject, weightUnit string, distanceUnit string) []models.MCPActivitySet {
@@ -354,10 +364,9 @@ func mapSets(sets []models.OperationSetObject, weightUnit string, distanceUnit s
 	return result
 }
 
-// copySecondsPtr returns a copy of a nullable seconds value. The duration-ish fields
-// (Operation.Duration, OperationSet.Time/MovingTime) store a raw seconds count in an
-// int64, and the MCP *Seconds fields are seconds too, so this is a straight copy.
-func copySecondsPtr(v *int64) *int64 {
+// copySecondsPtr returns a copy of a nullable seconds value, so the MCP output never
+// aliases a model field.
+func copySecondsPtr(v *models.Seconds) *models.Seconds {
 	if v == nil {
 		return nil
 	}

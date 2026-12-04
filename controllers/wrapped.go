@@ -266,7 +266,7 @@ func wrappedSide(sessions []models.StatisticsSessionRow, activities []models.Sta
 		return nil
 	}
 	side := &models.WrappedSide{Workouts: len(sessions)}
-	var seconds int64
+	var seconds models.Seconds
 	timed := 0
 	for _, session := range sessions {
 		seconds += session.DurationSeconds
@@ -589,7 +589,7 @@ func wrappedEffort(activities []models.StatisticsActivityRow) (*models.WrappedEf
 		}
 		seconds := activityDurationSeconds(row)
 		if row.AvgHeartrate != nil && *row.AvgHeartrate > 0 && seconds > 0 {
-			beats := int64(*row.AvgHeartrate) * seconds / 60
+			beats := int64(*row.AvgHeartrate) * int64(seconds) / 60
 			if effort.Hardest == nil || beats > effort.Hardest.Heartbeats {
 				effort.Hardest = &models.WrappedHardest{ActionName: row.ActionName, Date: localDay(row.Date), ExerciseDayID: row.ExerciseDayID,
 					DurationSeconds: seconds, AvgHeartrate: *row.AvgHeartrate, Heartbeats: beats}

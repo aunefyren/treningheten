@@ -128,7 +128,7 @@ func TestBackfillStreamDerivedData(t *testing.T) {
 		if effort.OperationID != run {
 			t.Errorf("effort on operation %s, want only the run", effort.OperationID)
 		}
-		byDistance[effort.DistanceM] = effort.ElapsedSeconds
+		byDistance[effort.DistanceM] = int(effort.ElapsedSeconds)
 	}
 	wantEfforts := map[int]int{1000: 250, 1609: 402, 5000: 1250}
 	for distance, want := range wantEfforts {
