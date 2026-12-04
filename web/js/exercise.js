@@ -3241,8 +3241,9 @@ function partnersFieldInnerHTML(exercise) {
     const options = partnerOptionsCache[exercise.id];
     const tagged = new Set(partners.map(p => p.id));
 
+    // Each chip is a button that says what it does: × untags, + tags a suggestion.
     var chips = partners.map(user =>
-        `<span class="tag-chip tag-chip-selected clickable" data-action="togglePartner" data-exercise-id="${exercise.id}" data-user-id="${user.id}" title="Remove the tag">${partnerName(user)}</span>`
+        `<button type="button" class="tag-chip tag-chip-selected we-partner-chip" data-action="togglePartner" data-exercise-id="${exercise.id}" data-user-id="${user.id}" aria-label="Remove ${partnerName(user)}">${partnerName(user)}<img class="we-partner-icon" src="/assets/x.svg" alt=""></button>`
     ).join("");
 
     var addHTML = "";
@@ -3252,7 +3253,7 @@ function partnersFieldInnerHTML(exercise) {
             if (tagged.has(suggestion.user.id)) return;
             suggested.add(suggestion.user.id);
             const reason = suggestion.reason === "same time and place" ? "same time and place" : "same time";
-            chips += `<span class="tag-chip clickable we-partner-suggestion" data-action="togglePartner" data-exercise-id="${exercise.id}" data-user-id="${suggestion.user.id}" title="Logged a workout at the ${reason}">${partnerName(suggestion.user)}? <span class="we-partner-reason">${reason}</span></span>`;
+            chips += `<button type="button" class="tag-chip we-partner-chip we-partner-suggestion" data-action="togglePartner" data-exercise-id="${exercise.id}" data-user-id="${suggestion.user.id}" aria-label="Add ${partnerName(suggestion.user)}, who logged a workout at the ${reason}">${partnerName(suggestion.user)}? <span class="we-partner-reason">${reason}</span><img class="we-partner-icon" src="/assets/plus.svg" alt=""></button>`;
         });
 
         const others = options.peers.filter(user => !tagged.has(user.id) && !suggested.has(user.id));

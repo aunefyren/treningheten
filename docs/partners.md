@@ -83,7 +83,8 @@ only the people added by that save (`SetExercisePartners` returns them). See
 ## UI
 
 - **Builder** (`web/js/exercise.js`, "Trained with"): tagged people are selected tag chips
-  (click to untag), suggestions are dimmed chips naming the reason ("Bob? same time and
-  place"), and a select adds any other season-mate. The summary card shows "Trained with …".
+  with a × (click to untag), suggestions are dimmed chips naming the reason with a +
+  ("Bob? same time and place +"), and a select adds any other season-mate. Each chip is a
+  `<button>` with an `aria-label` saying what it does. The summary card shows "Trained with …".
 - **Front page** (`web/js/frontpage.js`, `generateActivityHTML`): the joint sentence, the
   overlapping avatars, and "Remove me" when the viewer is tagged.
