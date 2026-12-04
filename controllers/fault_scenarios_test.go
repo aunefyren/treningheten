@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"github.com/aunefyren/treningheten/auth"
 	"net/http"
 	"strings"
 	"testing"
@@ -33,6 +34,15 @@ func buildFaultWorld(t *testing.T, h *apiHarness) faultWorld {
 	w := faultWorld{}
 	w.admin, w.adminToken = h.user("admin@fault.test", true)
 	w.member, w.memberToken = h.user("member@fault.test", false)
+	// The member owes the world's unchosen debt (below), which locks a web session out of
+	// everything but the wheel (docs/takeover.md). The sweep is about each handler's error
+	// handling, not the lock, so the member calls through a third-party client, which the
+	// lock exempts. The admin keeps a web session, so the lock's own query is still swept.
+	memberClientToken, _, err := auth.GenerateAccessToken(w.member.ID, false, auth.ScopeForUser(false), "fault-sweep-client")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.memberToken = memberClientToken
 
 	w.season = seedOngoingSeason(t, "Fault season", 2, 6)
 	w.adminGoal = seedGoal(t, w.admin.ID, w.season, 1)
