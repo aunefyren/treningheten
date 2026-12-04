@@ -18,6 +18,10 @@ page; see [server-settings.md](server-settings.md).
   `rememberWrappedBannerHidden` in `web/js/functions.js`), so next year's banner shows again.
   Reaching the story's last slide sets the same key for that year: someone who has seen it
   all doesn't need the banner. Only on that device, like Hide.
+  - **Not for new accounts.** An account created in the offered year's December or later
+    doesn't get the banner for that year (`wrappedBannerTooNew`, checked against the
+    `created_at` of `GET /api/auth/users/:user_id`): someone who just registered has next to
+    nothing to look back on. `/wrapped` itself stays open to them, from `/statistics`.
 - **A push from the admin**: "Opens: Wrapped" in `/admin` → Push notification sends people to
   `/wrapped`, for instance to everyone who joined the last two seasons
   ([push-notifications.md](push-notifications.md#sending-to-season-participants)). Opening

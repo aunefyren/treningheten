@@ -19,6 +19,8 @@ Planned in #20.
 4. **Onboarding.** `pending_flow: "onboarding"` sends them to `/onboarding`.
 5. **Done.** The last step calls `POST /api/auth/onboarding/complete`, which sets
    `users.onboarded_at`, and goes to `/`. From then on, a debt is the only takeover left.
+   The front page doesn't offer Wrapped to an account this new
+   ([wrapped.md](wrapped.md#where-it-is-offered)).
 
 Every step can be passed without filling anything in. Finishing never depends on what was
 answered.

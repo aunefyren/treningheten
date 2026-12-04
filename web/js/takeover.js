@@ -169,7 +169,10 @@ function takeoverShow(index, back) {
         element.classList.toggle("is-back", current && !!back);
     });
     document.querySelectorAll(".takeover-check, .takeover-segment").forEach(function(mark, i) {
-        mark.classList.toggle("is-done", i < index || (!!steps[i].done && i !== index));
+        // Position only: the boxes behind the current step are ticked, the ones ahead are
+        // empty, even for a step that is already done (a season joined earlier). A tick
+        // ahead of the current box read as a step skipped by mistake.
+        mark.classList.toggle("is-done", i < index);
         mark.classList.toggle("is-current", i === index);
     });
     var label = document.getElementById("takeover-progress-label");

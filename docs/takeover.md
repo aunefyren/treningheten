@@ -109,6 +109,9 @@ The page then calls:
   onShow(el), next(el)}`.
   - `next()` may return a promise. Continue waits for it, stays on the step when it
     rejects, and marks the step done when it resolves. Skip moves on without calling it.
+  - `done` is the step's own state (onboarding's season step uses it to not join twice).
+    The progress doesn't show it: it ticks the steps behind the current one and leaves the
+    ones ahead empty, so a tick never sits ahead of where you are.
   - Continue on the last step calls `onFinish`.
 - **`takeoverSetExit("logout" | "close" | "login")`** switches the way out at runtime. The
   wheel page uses Log out while it holds the user and Close otherwise. `login` ("Log in

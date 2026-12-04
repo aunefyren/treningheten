@@ -443,9 +443,19 @@ function wrappedBannerYear(now) {
     return 0;
 }
 
+// wrappedBannerTooNew says whether an account is too new for the banner: one created in the
+// offered year's December or later has next to nothing in that year to look back on, so a
+// member who just registered isn't greeted by an empty story.
+function wrappedBannerTooNew(createdAt, year) {
+    var created = new Date(createdAt);
+    if (isNaN(created.getTime())) return false;
+    return created >= new Date(year, 11, 1);
+}
+
 // loadWrappedBanner shows the year-in-review banner from 1 December to 31 January, unless the
 // user hid it or finished that year's story on this device (WRAPPED_BANNER_HIDDEN_KEY, in
-// functions.js), or an admin switched Wrapped off.
+// functions.js), the account is too new for that year (wrappedBannerTooNew), or an admin
+// switched Wrapped off.
 function loadWrappedBanner(now) {
     var banner = document.getElementById('wrapped-banner');
     var year = wrappedBannerYear(now);
@@ -456,9 +466,22 @@ function loadWrappedBanner(now) {
         // localStorage unavailable; show the banner.
     }
     getServerSettings(function(settings) {
-        if (settings.wrapped_enabled) {
+        if (!settings.wrapped_enabled) return;
+        var xhttp = new XMLHttpRequest();
+        xhttp.onreadystatechange = function() {
+            if (this.readyState != 4) return;
+            try {
+                var result = JSON.parse(this.responseText);
+                if (result.error || !result.user || wrappedBannerTooNew(result.user.created_at, year)) return;
+            } catch (e) {
+                return;
+            }
             placeWrappedBanner(banner, now, year);
-        }
+        };
+        xhttp.withCredentials = true;
+        xhttp.open("get", api_url + "auth/users/" + user_id);
+        xhttp.setRequestHeader("Authorization", jwt);
+        xhttp.send();
     });
 }
 
