@@ -681,3 +681,10 @@ func GetAmountOfEnabledUsers() (int, error) {
 
 	return int(userRecords.RowsAffected), nil
 }
+
+// SetUserOnboarded records when the user finished onboarding. Only the first time counts:
+// a repeat call leaves the original moment in place.
+func SetUserOnboarded(userID uuid.UUID, at time.Time) error {
+	record := Instance.Model(&models.User{}).Where("users.id = ?", userID).Where("users.onboarded_at IS NULL").Update("onboarded_at", at)
+	return record.Error
+}

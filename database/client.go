@@ -161,7 +161,14 @@ func CreateTable(dbUsername string, dbPassword string, dbIP string, dbPort int, 
 }
 
 func Migrate() {
+	// Onboarding (#20): users who existed before the onboarded_at column did are onboarded
+	// already. Decided before AutoMigrate adds the column, so it runs exactly once: a user
+	// still in onboarding is never marked done by a restart.
+	backfillOnboarded := Instance.Migrator().HasTable(&models.User{}) && !Instance.Migrator().HasColumn(&models.User{}, "onboarded_at")
 	Instance.AutoMigrate(&models.User{})
+	if backfillOnboarded {
+		backfillOnboardedAt()
+	}
 	Instance.AutoMigrate(&models.Invite{})
 	Instance.AutoMigrate(&models.Season{})
 	Instance.AutoMigrate(&models.Goal{})
@@ -493,4 +500,15 @@ func InitializeSQLiteDB() error {
 		return errors.New("failed to create DB file")
 	}
 	return nil
+}
+
+// backfillOnboardedAt marks every existing user as onboarded at the time they were created.
+// Migrate() calls it only on the boot that adds the onboarded_at column.
+func backfillOnboardedAt() {
+	result := Instance.Unscoped().Model(&models.User{}).Where("users.onboarded_at IS NULL").Update("onboarded_at", gorm.Expr("created_at"))
+	if result.Error != nil {
+		logger.Log.Warn("Failed to mark existing users as onboarded. Error: " + result.Error.Error())
+	} else if result.RowsAffected > 0 {
+		logger.Log.Info("Marked " + strconv.FormatInt(result.RowsAffected, 10) + " existing users as onboarded.")
+	}
 }

@@ -1,3 +1,5 @@
+// register_push subscribes this device and saves the subscription. It returns a promise of
+// true (subscribed) or false (it failed, and said so).
 function register_push(jwtToken, appPubkey, sunday_alert, achievement_alert, news_alert, accountAlert) {
 
     settings = {
@@ -9,7 +11,12 @@ function register_push(jwtToken, appPubkey, sunday_alert, achievement_alert, new
 
     console.log("VAPID public key: " + appPubkey)
 
-    navigator.serviceWorker.ready.then(function(registration) {
+    if (!("serviceWorker" in navigator)) {
+        error("This browser can't receive notifications.");
+        return Promise.resolve(false);
+    }
+
+    return navigator.serviceWorker.ready.then(function(registration) {
 
         return registration.pushManager.getSubscription()
             .then(function(subscription) {
@@ -31,12 +38,17 @@ function register_push(jwtToken, appPubkey, sunday_alert, achievement_alert, new
                   body: JSON.stringify({"subscription": subscription, "settings": settings})
                 });
             })
-            .then(function() {
+            .then(function(response) {
+                if (response && !response.ok) {
+                    throw new Error("the server answered " + response.status);
+                }
                 success("Subscription created.")
+                return true;
             })
             .catch(function(e) {
                 console.log("Failed to register push subscription. Error: " + e);
                 error("Could not enable notifications. Please allow notifications for this site and try again.");
+                return false;
             });
     });
 }
@@ -138,6 +150,12 @@ function update_subscription(vapid_public_key, subscription) {
 }
 
 function CheckForSubscription() {
+
+    // No service workers (an insecure origin, or a browser without them): nothing to check,
+    // and throwing here would stop the rest of the caller's page load.
+    if (!("serviceWorker" in navigator)) {
+        return;
+    }
 
     navigator.serviceWorker.ready.then(function(registration) {
         return registration.pushManager.getSubscription()

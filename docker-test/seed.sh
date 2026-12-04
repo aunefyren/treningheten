@@ -87,6 +87,11 @@ if [ -z "$tt_token" ]; then
     curl -fs -X POST -H "Authorization: Bearer $tt_token" \
         "$TT/api/open/users/verify/$code" >/dev/null || fail "verification failed"
     echo "Treningheten: verified $TT_EMAIL"
+
+    # A new account starts in onboarding (docs/onboarding.md), which locks the rest of the
+    # API; the seeded admin skips straight through it.
+    curl -fs -X POST -H "Authorization: Bearer $tt_token" \
+        "$TT/api/auth/onboarding/complete" >/dev/null || fail "finishing onboarding failed"
 fi
 
 # ---------- Connect Audiobookshelf ----------

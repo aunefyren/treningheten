@@ -73,6 +73,12 @@ function load_page(result) {
                             <div class="invite-list" id="invite-list">
                             </div>
 
+                            <div class="field invite-season-field">
+                                <label class="field-label" for="invite-season">Season to suggest</label>
+                                <select id="invite-season"><option value="">No season</option></select>
+                                <p class="field-hint">The new member is offered this season first while setting up their account.</p>
+                            </div>
+
                             <button type="submit" data-action="generateInvite" id="generate_invite_button" class="btn"><img src="assets/plus.svg" class="color-invert">Generate</button>
 
                         </div>
@@ -637,6 +643,20 @@ function getInvites() {
     adminRequest("get", "admin/invites", null, function(result) {
         placeInvites(result.invites);
     });
+    getInviteSeasons();
+}
+
+// getInviteSeasons fills the "Season to suggest" picker with the seasons that aren't over.
+function getInviteSeasons() {
+    adminRequest("get", "auth/seasons", null, function(result) {
+        var now = Date.now();
+        var options = (result.seasons || []).filter(function(season) {
+            return new Date(season.end).getTime() > now;
+        }).map(function(season) {
+            return `<option value="${season.id}">${escapeHTML(season.name)}</option>`;
+        }).join("");
+        document.getElementById("invite-season").innerHTML = `<option value="">No season</option>` + options;
+    });
 }
 
 function placeInvites(invitesArray) {
@@ -649,6 +669,14 @@ function placeInvites(invitesArray) {
                     Code: ` + escapeHTML(invitesArray[i].code) + `
                 </div>
         `;
+
+        if(invitesArray[i].season) {
+            html += `
+                    <div class="leaderboard-object-user">
+                        Suggests: ` + escapeHTML(invitesArray[i].season.name) + `
+                    </div>
+                `;
+        }
 
         if(invitesArray[i].used) {
             html += `
@@ -693,7 +721,8 @@ function copyInviteLink(button) {
 }
 
 function generateInvite() {
-    return adminRequest("post", "admin/invites", null, function(result) {
+    var seasonID = document.getElementById("invite-season").value;
+    return adminRequest("post", "admin/invites", seasonID ? { season_id: seasonID } : null, function(result) {
         success(result.message);
         placeInvites(result.invites);
     });

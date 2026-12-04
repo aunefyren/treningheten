@@ -18,5 +18,14 @@ field. The code stays editable in case a link was mangled.
   `treningheten_external_url` is configured, the ready-made link too
   (`utilities.InviteLink`).
 
-The bigger onboarding flow (season sign-up, connections and notifications after registering)
-is still open in [#20](https://github.com/aunefyren/treningheten/issues/20).
+## A season to suggest
+
+An invite can suggest a season. On `/admin`, **Season to suggest** lists the seasons that
+aren't over; the pick is sent as `POST /api/admin/invites {"season_id": "…"}` (the body is
+optional, and without it the invite suggests nothing). The season must exist, be enabled and
+not be over, or the request is refused with `400`. The list shows "Suggests: <season>" on
+such invites, and the invite object carries `season: {id, name}`.
+
+The suggestion is used after registering: [onboarding](onboarding.md) preselects that season
+in its season step, as long as the new member can still join it. Registering logs the new
+member in and starts onboarding.

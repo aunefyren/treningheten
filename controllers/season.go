@@ -827,30 +827,12 @@ func APIGetSeasons(context *gin.Context) {
 	// participant count and the caller's own goal, so they return SeasonListItems built
 	// from a single goals query per season — no full per-goal SeasonObject conversion.
 	if okay && potentialBoolean == "true" {
-		items := []models.SeasonListItem{}
-		now := time.Now()
-
-		for _, season := range potentialSeasons {
-			goals, err := database.GetGoalsFromWithinSeason(season.ID)
-			if err != nil {
-				logger.Log.Info("Failed to get goals within season. Error: " + err.Error())
-				context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check for goal within seasons."})
-				context.Abort()
-				return
-			}
-
-			// A season the user already joined is not a "potential" season to join.
-			if findUserGoalID(goals, userID) != nil {
-				continue
-			}
-			if now.After(season.Start) && (season.JoinAnytime == nil || !*season.JoinAnytime) {
-				continue
-			}
-			if now.After(season.End) {
-				continue
-			}
-
-			items = append(items, buildSeasonListItem(season, goals, userID))
+		items, err := joinableSeasons(potentialSeasons, userID)
+		if err != nil {
+			logger.Log.Info("Failed to get goals within season. Error: " + err.Error())
+			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check for goal within seasons."})
+			context.Abort()
+			return
 		}
 
 		context.JSON(http.StatusOK, gin.H{"seasons": items, "message": "Seasons retrieved."})
@@ -903,6 +885,36 @@ func APIGetSeasons(context *gin.Context) {
 
 // findUserGoalID returns the user's goal ID from a season's goals, or nil if the user has
 // no goal in that season.
+// joinableSeasons narrows seasons to the ones the user can still join: not joined yet, not
+// over, and not started unless the season lets people join any time. It backs
+// GET /seasons?potential=true and the onboarding season step.
+func joinableSeasons(seasons []models.Season, userID uuid.UUID) ([]models.SeasonListItem, error) {
+	items := []models.SeasonListItem{}
+	now := time.Now()
+
+	for _, season := range seasons {
+		if now.After(season.End) {
+			continue
+		}
+		if now.After(season.Start) && (season.JoinAnytime == nil || !*season.JoinAnytime) {
+			continue
+		}
+
+		goals, err := database.GetGoalsFromWithinSeason(season.ID)
+		if err != nil {
+			return nil, err
+		}
+		// A season the user already joined is not one to join.
+		if findUserGoalID(goals, userID) != nil {
+			continue
+		}
+
+		items = append(items, buildSeasonListItem(season, goals, userID))
+	}
+
+	return items, nil
+}
+
 func findUserGoalID(goals []models.Goal, userID uuid.UUID) *uuid.UUID {
 	for _, goal := range goals {
 		if goal.UserID == userID {

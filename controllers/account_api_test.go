@@ -106,6 +106,12 @@ func TestRegistrationVerificationAndPasswordReset(t *testing.T) {
 	verificationCode = lastMailMatching(t, server, `this code: <b>([^<]+)</b>`)
 	h.expect(http.StatusBadRequest, "POST", "/api/open/users/verify/WRONG", token, nil)
 	h.ok("POST", "/api/open/users/verify/"+verificationCode, token, nil)
+	// Verified, the new member moves on to onboarding (docs/onboarding.md), which holds
+	// everything else until it is finished.
+	if held := h.expect(http.StatusForbidden, "GET", "/api/auth/news", token, nil); held["pending_flow"] != "onboarding" {
+		t.Errorf("after verifying: %v, want pending_flow onboarding", held)
+	}
+	h.ok("POST", "/api/auth/onboarding/complete", token, nil)
 	h.expect(http.StatusCreated, "GET", "/api/auth/news", token, nil)
 
 	// Wrong password and unknown user both fail the grant without saying which.
@@ -155,6 +161,7 @@ func TestAccountSettings(t *testing.T) {
 	})
 	_, login := passwordLogin(h, "me@settings.test", "Password123")
 	token := login["access_token"].(string)
+	h.ok("POST", "/api/auth/onboarding/complete", token, nil)
 
 	me := h.ok("POST", "/api/auth/tokens/validate", token, nil)
 	_ = me

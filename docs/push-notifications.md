@@ -1,6 +1,8 @@
 # Push notifications
 
-Web push per device: a user subscribes a device from `/account` (or the front-page prompt),
+Web push per device: a user subscribes a device from `/account` (or the front-page prompt, or
+the [onboarding](onboarding.md) notifications step, which also counts as having seen that
+prompt on the device),
 and the server pushes through every subscription that opted into the category
 (`controllers/notification.go`). The service worker (`web/js/service-worker.js`) shows each
 push and opens its page on click.

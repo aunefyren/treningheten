@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aunefyren/treningheten/auth"
 	"github.com/aunefyren/treningheten/database"
@@ -66,6 +67,8 @@ func newAPIHarness(t *testing.T) *apiHarness {
 
 	a := api.Group("/auth").Use(middlewares.Auth(false))
 	a.POST("/tokens/validate", ValidateToken)
+	a.GET("/onboarding", APIGetOnboarding)
+	a.POST("/onboarding/complete", APICompleteOnboarding)
 	a.GET("/seasons", APIGetSeasons)
 	a.GET("/seasons/:season_id", APIGetSeason)
 	a.GET("/seasons/:season_id/weeks", APIGetSeasonWeeks)
@@ -216,7 +219,9 @@ func newAPIHarness(t *testing.T) *apiHarness {
 func (h *apiHarness) user(email string, admin bool) (models.User, string) {
 	h.t.Helper()
 
-	user := models.User{FirstName: "Test", LastName: "User", Email: email, Password: "hashed", Enabled: true, Verified: true, Admin: &admin}
+	// Onboarded, so the onboarding takeover (docs/takeover.md) doesn't hold every route.
+	onboarded := time.Now()
+	user := models.User{FirstName: "Test", LastName: "User", Email: email, Password: "hashed", Enabled: true, Verified: true, Admin: &admin, OnboardedAt: &onboarded}
 	user.ID = uuid.New()
 	created, err := database.RegisterUserInDB(user)
 	if err != nil {

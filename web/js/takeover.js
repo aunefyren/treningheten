@@ -85,7 +85,8 @@ function escapeTakeoverText(text) {
 }
 
 // takeoverSetExit sets the way out: "logout" while a flow holds the user (there is nowhere
-// else to go), "close" back to the front page otherwise.
+// else to go), "login" on a page for people who aren't logged in (registering), "close"
+// back to the front page otherwise.
 function takeoverSetExit(mode) {
     var exit = document.getElementById("takeover-exit");
     if (!exit) return;
@@ -93,6 +94,9 @@ function takeoverSetExit(mode) {
     if (mode === "logout") {
         exit.innerHTML = `<img src="/assets/log-out.svg" alt="">Log out`;
         exit.setAttribute("aria-label", "Log out");
+    } else if (mode === "login") {
+        exit.textContent = "Log in instead";
+        exit.setAttribute("aria-label", "Log in instead");
     } else if (takeoverIsStory()) {
         exit.innerHTML = `<img src="/assets/x.svg" alt="">`;
         exit.setAttribute("aria-label", "Close and go to the front page");
@@ -106,6 +110,8 @@ function takeoverExit() {
     var exit = document.getElementById("takeover-exit");
     if (exit && exit.dataset.exit === "logout") {
         logout();
+    } else if (exit && exit.dataset.exit === "login") {
+        window.location.href = "/login";
     } else {
         window.location.href = "/";
     }
@@ -163,7 +169,10 @@ function takeoverShow(index, back) {
         element.classList.toggle("is-back", current && !!back);
     });
     document.querySelectorAll(".takeover-check, .takeover-segment").forEach(function(mark, i) {
-        mark.classList.toggle("is-done", i < index || (!!steps[i].done && i !== index));
+        // Position only: the boxes behind the current step are ticked, the ones ahead are
+        // empty, even for a step that is already done (a season joined earlier). A tick
+        // ahead of the current box read as a step skipped by mistake.
+        mark.classList.toggle("is-done", i < index);
         mark.classList.toggle("is-current", i === index);
     });
     var label = document.getElementById("takeover-progress-label");

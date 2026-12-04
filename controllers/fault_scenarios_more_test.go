@@ -44,6 +44,11 @@ func registerWithPassword(t *testing.T, h *apiHarness, w faultWorld, email strin
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A new account starts in onboarding (docs/onboarding.md), which would hold the user
+	// away from the routes these scenarios call; finish it, as the harness users are.
+	if err := database.SetUserOnboarded(user.ID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	return user.ID
 }
 

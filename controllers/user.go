@@ -153,6 +153,8 @@ func RegisterUser(context *gin.Context) {
 		return
 	}
 
+	excludeWalksByDefault(user.ID)
+
 	// If user is not verified and SMTP is enabled, send verification e-mail
 	if !user.Verified && files.ConfigFile.SMTPEnabled {
 
@@ -166,8 +168,20 @@ func RegisterUser(context *gin.Context) {
 		}
 	}
 
-	// Return response
-	context.JSON(http.StatusCreated, gin.H{"message": "User created!"})
+	// Log the new user in, so the onboarding flow (docs/onboarding.md) continues without a
+	// second password prompt. With SMTP on the session can only verify until the e-mailed
+	// code is entered, exactly as after a normal login.
+	admin := user.Admin != nil && *user.Admin
+	tokenSet, err := auth.IssueTokenSet(user.ID, admin, auth.ScopeForUser(admin), models.FirstPartyClientID)
+	if err != nil {
+		logger.Log.Error("Failed to issue tokens for the new user. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "User created, but logging in failed. Log in to continue."})
+		context.Abort()
+		return
+	}
+	tokenSet = setRefreshCookie(context, tokenSet)
+
+	context.JSON(http.StatusCreated, gin.H{"message": "User created!", "data": tokenSet})
 
 }
 
@@ -1561,4 +1575,19 @@ func mostCommonAction(uuidArray []uuid.UUID) *uuid.UUID {
 	}
 
 	return &best
+}
+
+// excludeWalksByDefault gives a new account the one exclusion most people want: imported walks
+// don't count toward the weekly goal. It is an ordinary goal setting, shown preselected in
+// onboarding and on /account, and the member can remove it (docs/onboarding.md). A failure
+// only costs the default, so it is logged and registration goes on.
+func excludeWalksByDefault(userID uuid.UUID) {
+	walking, err := database.GetActionByStravaName("Walk")
+	if err != nil || walking == nil {
+		logger.Log.Warn("Failed to find the Walking activity type for a new account's default.")
+		return
+	}
+	if err := database.UpsertActivityGoalSettingInDB(userID, walking.ID, false); err != nil {
+		logger.Log.Warn("Failed to exclude walks for a new account. Error: " + err.Error())
+	}
 }

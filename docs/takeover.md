@@ -1,9 +1,10 @@
 # Takeovers (pending flows)
 
-Some things have to be finished before you can use the app: verifying your e-mail, or spinning
-the wheel for a week you missed. These are **takeovers**: a full-screen page with no navbar,
-and no other page opens until it's done. Onboarding (#20) will be the third. Wrapped looks the
-same, using the same shell, but it isn't a takeover: you can close it. Planned in #97.
+Some things have to be finished before you can use the app: verifying your e-mail, setting
+up a new account, or spinning the wheel for a week you missed. These are **takeovers**: a
+full-screen page with no navbar, and no other page opens until it's done. Wrapped looks the
+same, using the same shell, but it isn't a takeover: you can close it. Planned in #97;
+onboarding in #20 ([onboarding.md](onboarding.md)).
 
 There are two parts. The **lock** is enforced in the backend. The **shell** is the shared
 frontend frame that the takeover pages (and Wrapped) are built in.
@@ -16,6 +17,7 @@ decides which one is reported:
 | Flow | Pending while | Page | Locks |
 | --- | --- | --- | --- |
 | `verify` | SMTP is on and the account isn't verified | `/verify` | every token |
+| `onboarding` | `users.onboarded_at IS NULL`: a new account that hasn't finished [onboarding](onboarding.md) | `/onboarding` (and `/oauth`, for the Strava round trip) | web sessions only |
 | `debt` | the user lost a week and hasn't spun yet: a debt with `loser_id` = them and `winner_id IS NULL` (`database.GetUnchosenDebtForUserByUserID`) | `/wheel` | web sessions only |
 
 While a flow is pending, `middlewares.Auth` answers every `/api/auth/*` and `/api/admin/*`
@@ -37,11 +39,11 @@ allowlist: verifying happens on open routes.
   show the wheel anyway. Verify is the exception: it locks every token type, as it always did
   (`middlewares.Authenticate` too).
 - **The cost.** For a web session, each request adds one indexed query for an unchosen debt.
-  The account checks (enabled, verified) share one read of the user row.
+  The account checks (enabled, verified, onboarded) share one read of the user row.
 - **`POST /api/auth/tokens/validate`** is allowed in every flow and returns `pending_flow`
   (`""` when there is none). Every page calls it on load through `get_login`.
 - **When a flow ends:** it lifts as soon as its condition is gone. Spinning the wheel sets
-  `winner_id`, and the next request goes through.
+  `winner_id`, finishing onboarding sets `onboarded_at`, and the next request goes through.
 
 ### Adding a flow
 
@@ -51,7 +53,9 @@ allowlist: verifying happens on open routes.
    fails on a path that isn't registered. A route the page calls but you forgot to list
    locks the page out of its own data: that shows up as a 403 in the harness screenshot's
    console errors.
-3. Map the flow to its page in `FLOW_PAGES` (`web/js/functions.js`).
+3. Map the flow to its pages in `FLOW_PAGES` (`web/js/functions.js`). The value is a list:
+   the first entry is where the user is sent, and the others are pages the flow passes
+   through and that must not bounce (onboarding's `/oauth`).
 4. Build the page on the shell (below).
 
 ## The frontend
@@ -66,11 +70,15 @@ allowlist: verifying happens on open routes.
 - **The flow pages:**
   - `/verify` asks for the e-mailed code. After verifying, it goes to `/`, and `get_login`
     routes on from there.
+  - `/onboarding` walks a new member through the setup steps ([onboarding.md](onboarding.md)).
   - `/wheel` without `?debt_id=` opens the user's first unspun debt (`GET
     /debts/unchosen`), and goes to `/` when there is none. After the spin, Continue loads
     `/wheel` again, which moves on to the next unspun wheel or home.
   - The wheel page is also where anyone in the season replays a spun wheel. It isn't locked
     then: the way out is Close instead of Log out.
+- **Pages on the shell that aren't locks:** `/register` (the way out is Log in instead) and
+  `/registergoal?season_id=` (one step with the shared join form, Close, and Join season;
+  an unknown, finished or closed season gets a message with a way to the front page).
 - **The front page** no longer swaps its hero for a "spin the wheel" prompt. A user with an
   unspun wheel never gets that far.
 
@@ -83,7 +91,7 @@ A takeover page's HTML keeps the hidden `#nav` (`functions.js` looks up its elem
 has one
 
 ```html
-<main role="main" class="takeover" id="takeover" data-exit="logout|close"
+<main role="main" class="takeover" id="takeover" data-exit="logout|close|login"
       data-label="Verify your account" data-app="{{.appName}}"></main>
 ```
 
@@ -101,9 +109,13 @@ The page then calls:
   onShow(el), next(el)}`.
   - `next()` may return a promise. Continue waits for it, stays on the step when it
     rejects, and marks the step done when it resolves. Skip moves on without calling it.
+  - `done` is the step's own state (onboarding's season step uses it to not join twice).
+    The progress doesn't show it: it ticks the steps behind the current one and leaves the
+    ones ahead empty, so a tick never sits ahead of where you are.
   - Continue on the last step calls `onFinish`.
-- **`takeoverSetExit("logout" | "close")`** switches the way out at runtime. The wheel page
-  uses Log out while it holds the user and Close otherwise.
+- **`takeoverSetExit("logout" | "close" | "login")`** switches the way out at runtime. The
+  wheel page uses Log out while it holds the user and Close otherwise. `login` ("Log in
+  instead") is for pages built on the shell for people who aren't logged in: `/register`.
 
 **Story mode** (`class="takeover takeover--story"`) is how Wrapped tells its year: progress
 hairlines across the top, a ✕, tap zones (the left third goes back, the rest goes forward),

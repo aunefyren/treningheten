@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/aunefyren/treningheten/database"
 	"github.com/aunefyren/treningheten/logger"
@@ -12,9 +13,43 @@ import (
 	"github.com/google/uuid"
 )
 
+// RegisterInvite creates an invite. The optional body names a season the invite suggests
+// joining; it must exist and not be over.
 func RegisterInvite(context *gin.Context) {
 
-	invite, err := database.GenerateRandomInvite()
+	var request models.InviteCreationRequest
+	if context.Request.ContentLength != 0 {
+		if err := bindJSON(context, &request); err != nil {
+			context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to parse request."})
+			context.Abort()
+			return
+		}
+	}
+
+	if request.SeasonID != nil {
+		if *request.SeasonID == uuid.Nil {
+			context.JSON(http.StatusBadRequest, gin.H{"error": "Unknown season."})
+			context.Abort()
+			return
+		}
+		season, err := database.GetSeasonByID(*request.SeasonID)
+		if err != nil {
+			logger.Log.Info("Failed to get season. Error: " + err.Error())
+			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get season."})
+			context.Abort()
+			return
+		} else if season == nil || !season.Enabled {
+			context.JSON(http.StatusBadRequest, gin.H{"error": "Unknown season."})
+			context.Abort()
+			return
+		} else if time.Now().After(season.End) {
+			context.JSON(http.StatusBadRequest, gin.H{"error": "That season is over."})
+			context.Abort()
+			return
+		}
+	}
+
+	invite, err := database.GenerateRandomInviteForSeason(request.SeasonID)
 	if err != nil {
 		logger.Log.Info("Failed to create new invite. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create new invite."})
@@ -142,6 +177,16 @@ func ConvertInviteToInviteObject(invite models.Invite) (models.InviteObject, err
 	inviteObject.Code = invite.Code
 	inviteObject.Used = invite.Used
 	inviteObject.Enabled = &invite.Enabled
+
+	if invite.SeasonID != nil {
+		season, err := database.GetSeasonByID(*invite.SeasonID)
+		if err != nil {
+			return models.InviteObject{}, err
+		}
+		if season != nil {
+			inviteObject.Season = &models.InviteSeason{ID: season.ID, Name: season.Name}
+		}
+	}
 
 	return inviteObject, nil
 

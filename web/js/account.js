@@ -273,7 +273,7 @@ function trainingBodyHTML(goalCountingEnabled) {
     var goalCountingHTML = "";
     if(goalCountingEnabled) {
         goalCountingHTML = `
-            <h3 class="settings-subtitle" id="goal-counting-title">What counts toward your goal</h3>
+            <h3 class="settings-subtitle" id="goal-counting-title">Activities that don't count toward your goal</h3>
             <div id="goal-counting-body">
                 <p class="settings-text">Loading activity types…</p>
             </div>
@@ -516,24 +516,6 @@ function getUserData(userID, stravaOauth, stravaEnabled, hevyEnabled) {
     xhttp.send();
 }
 
-// What "automatic" would resolve to, captured from the loaded user so the anchor status
-// can name the alternative (observed max from activities, else the age-based estimate).
-var hrObservedMax = null;
-var hrAgeEstimate = null;
-
-// ageBasedMaxHR estimates 220 − age from an ISO birth date, or null when unknown. This is
-// only illustrative for the account hint; the actual zones compute age per activity date.
-function ageBasedMaxHR(birthDateISO) {
-    if (!birthDateISO) return null;
-    var b = new Date(birthDateISO);
-    if (isNaN(b.getTime())) return null;
-    var now = new Date();
-    var age = now.getFullYear() - b.getFullYear();
-    if (now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) age--;
-    if (age <= 0 || age > 120) return null;
-    return 220 - age;
-}
-
 // autoMaxHRDescription names the value zones fall back to when no explicit max is set.
 function autoMaxHRDescription() {
     if (hrObservedMax) return "the highest we've seen in your activities, " + hrObservedMax + " bpm";
@@ -569,101 +551,6 @@ function clearMaxHRAnchor() {
     document.getElementById("max_heartrate").value = "";
     updateMaxHRHint();
     updateHRZonePreview();
-}
-
-// Selectable zone systems from the API ({key, label, description, uses_resting, bounds,
-// codes, names}) and the user's stored choice (null = never chosen). The select is only
-// filled once both the systems and the user have loaded, whichever lands last.
-var hrZoneSystems = [];
-var hrZoneSystemStored = null;
-var hrZoneUserLoaded = false;
-
-function loadHRZoneSystems() {
-    var xhttp = new XMLHttpRequest();
-    xhttp.onreadystatechange = function() {
-        if (this.readyState == 4) {
-            var result;
-            try {
-                result = JSON.parse(this.responseText);
-            } catch(e) {
-                console.log(e + ' - Response: ' + this.responseText);
-                return;
-            }
-            if(result.error) {
-                return;
-            }
-            hrZoneSystems = result.hr_zone_systems || [];
-            placeHRZoneSystemOptions();
-        }
-    };
-    xhttp.withCredentials = true;
-    xhttp.open("get", api_url + "auth/hr-zone-systems");
-    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", jwt);
-    xhttp.send();
-}
-
-// placeHRZoneSystemOptions fills the zone-system select and picks the system currently in
-// effect. A user who never chose one gets what the server applies for them: reserve when a
-// resting HR is set, otherwise the first (default) system.
-function placeHRZoneSystemOptions() {
-    var select = document.getElementById("hr_zone_system");
-    if (!select || !hrZoneUserLoaded || hrZoneSystems.length === 0) return;
-
-    select.innerHTML = hrZoneSystems.map(function(system) {
-        return `<option value="${escapeHTML(system.key)}">${escapeHTML(system.label)}</option>`;
-    }).join("");
-
-    var effective = hrZoneSystems[0].key;
-    if (hrZoneSystems.some(function(system) { return system.key === hrZoneSystemStored; })) {
-        effective = hrZoneSystemStored;
-    } else if (document.getElementById("resting_heartrate").value !== "") {
-        effective = "reserve";
-    }
-    select.value = effective;
-    updateHRZonePreview();
-}
-
-// updateHRZonePreview describes the selected system and lists each zone's range for the
-// values currently in the form — bpm when a max is known (entered, observed or age-based),
-// otherwise the system's percentages.
-function updateHRZonePreview() {
-    var select = document.getElementById("hr_zone_system");
-    var preview = document.getElementById("hr_zone_preview");
-    var description = document.getElementById("hr_zone_system_description");
-    if (!select || !preview || !description) return;
-    var system = hrZoneSystems.find(function(candidate) { return candidate.key === select.value; });
-    if (!system) {
-        preview.innerHTML = "";
-        description.innerHTML = "";
-        return;
-    }
-
-    var maxValue = parseInt(document.getElementById("max_heartrate").value, 10);
-    var max = maxValue > 0 ? maxValue : (hrObservedMax || hrAgeEstimate || 0);
-    var restValue = parseInt(document.getElementById("resting_heartrate").value, 10);
-    var rest = restValue > 0 ? restValue : 0;
-
-    var note = "";
-    if (system.uses_resting && !(rest > 0 && (max === 0 || rest < max))) {
-        note = " Enter a resting heart rate below your max to use it.";
-    }
-    description.innerHTML = escapeHTML(system.description + note);
-
-    var useBpm = max > 0 && (!system.uses_resting || (rest > 0 && rest < max));
-    var edges = system.bounds.map(function(fraction) {
-        if (!useBpm) return Math.round(fraction * 100);
-        if (system.uses_resting) return Math.round(rest + fraction * (max - rest));
-        return Math.round(fraction * max);
-    });
-    var unit = useBpm ? "bpm" : (system.uses_resting ? "% of reserve" : "% of max");
-    var floor = useBpm && system.uses_resting ? rest : 0;
-
-    preview.innerHTML = system.codes.map(function(code, i) {
-        var min = i === 0 ? floor : edges[i - 1];
-        var upper = i < edges.length ? edges[i] : 0;
-        return `<span class="hr-zone-preview-row"><i class="wv-zone-dot wv-zone-${i + 1}"></i>${escapeHTML(code)} ${escapeHTML(system.names[i])}<span class="hr-zone-preview-range">${formatZoneRange(min, upper, unit)}</span></span>`;
-    }).join("");
 }
 
 // Per-sport heart rate from the API ({action_id, action_name, max_heartrate,
@@ -1123,146 +1010,7 @@ function connectionStatusTagHTML(connected, health) {
 }
 
 // --- Goal counting ----------------------------------------------------------
-// Everything imported counts toward the goal by default; the user picks the exceptions. The UI
-// is an exclusion multi-select: a search box + dropdown to add an activity type, and the chosen
-// exclusions shown as removable chips. Storage is still per-type (counts_toward_goal=false), so
-// an excluded type is simply a stored `false`.
-
-// Latest activity-type list from the API: {action_id, action_name, counts_toward_goal}.
-var goalCountingSettings = [];
-var goalExcludeOutsideCloseRegistered = false;
-
-// renderGoalCountingSection fetches the per-activity-type preferences and renders the exclusion
-// multi-select into the Training section. Excluded types (counts_toward_goal=false) don't count toward the weekly goal for
-// new Strava/Hevy imports; existing sessions keep whatever they were.
-function renderGoalCountingSection() {
-    var xhttp = new XMLHttpRequest();
-    xhttp.onreadystatechange = function() {
-        if (this.readyState == 4) {
-            var result;
-            try {
-                result = JSON.parse(this.responseText);
-            } catch(e) {
-                console.log(e + ' - Response: ' + this.responseText);
-                return;
-            }
-            if(result.error) {
-                return;
-            }
-            goalCountingSettings = result.activity_goal_settings || [];
-            placeGoalCountingSection();
-        }
-    };
-    xhttp.withCredentials = true;
-    xhttp.open("get", api_url + "auth/activity-goal-settings");
-    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", jwt);
-    xhttp.send();
-}
-
-function placeGoalCountingSection() {
-    var html = `
-        <p class="settings-text">
-            Everything you import counts toward your weekly goal by default. Add any activity types below that should <strong>not</strong> count — they still show up in your history, they just don't move the needle. This only affects future Strava/Hevy imports; change an existing workout on its day page.
-        </p>
-        <div class="goal-exclude">
-            <div class="goal-exclude-input-wrap">
-                <input type="text" id="goal-exclude-search" autocomplete="off" aria-label="Search activity types to exclude" placeholder="Search activity types to exclude…" data-action="goalExcludeSearch">
-                <div id="goal-exclude-dropdown" class="goal-exclude-dropdown" hidden></div>
-            </div>
-            <div id="goal-exclude-chips" class="goal-exclude-chips"></div>
-        </div>
-    `;
-
-    var body = document.getElementById("goal-counting-body");
-    if(!body) return;
-    body.innerHTML = html;
-    renderGoalExcludeChips();
-    renderGoalExcludeOptions("");
-    registerGoalExcludeOutsideClose();
-}
-
-// renderGoalExcludeChips renders the currently-excluded types as removable chips.
-function renderGoalExcludeChips() {
-    var container = document.getElementById("goal-exclude-chips");
-    if(!container) return;
-
-    var excluded = goalCountingSettings.filter(function(setting) { return !setting.counts_toward_goal; });
-    if(excluded.length === 0) {
-        container.innerHTML = '<span class="goal-exclude-none">All activity types count toward your goal.</span>';
-        return;
-    }
-    container.innerHTML = excluded.map(function(setting) {
-        return `<span class="goal-exclude-chip">${escapeHTML(setting.action_name)}<button type="button" title="Count this type again" data-action="includeGoalActivity" data-action-id="${setting.action_id}">×</button></span>`;
-    }).join("");
-}
-
-// renderGoalExcludeOptions fills the dropdown with the not-yet-excluded types matching the search.
-function renderGoalExcludeOptions(filterText) {
-    var dropdown = document.getElementById("goal-exclude-dropdown");
-    if(!dropdown) return;
-
-    var term = (filterText || "").trim().toLowerCase();
-    var available = goalCountingSettings.filter(function(setting) {
-        return setting.counts_toward_goal && (term === "" || setting.action_name.toLowerCase().indexOf(term) !== -1);
-    });
-
-    if(available.length === 0) {
-        dropdown.innerHTML = '<div class="goal-exclude-empty">No matching activity types.</div>';
-        return;
-    }
-    dropdown.innerHTML = available.map(function(setting) {
-        return `<div class="goal-exclude-option clickable" data-action="excludeGoalActivity" data-action-id="${setting.action_id}">${escapeHTML(setting.action_name)}</div>`;
-    }).join("");
-}
-
-function filterGoalExcludeOptions() {
-    var input = document.getElementById("goal-exclude-search");
-    showGoalExcludeDropdown(true);
-    renderGoalExcludeOptions(input ? input.value : "");
-}
-
-function showGoalExcludeDropdown(show) {
-    var dropdown = document.getElementById("goal-exclude-dropdown");
-    if(dropdown) dropdown.hidden = !show;
-}
-
-function excludeGoalActivity(actionID) { updateGoalCounting(actionID, false); }
-function includeGoalActivity(actionID) { updateGoalCounting(actionID, true); }
-
-// updateGoalCounting persists one type's preference and re-renders from the authoritative list
-// the API returns. The search is cleared and the dropdown closed after a change.
-function updateGoalCounting(actionID, countsTowardGoal) {
-    var xhttp = new XMLHttpRequest();
-    xhttp.onreadystatechange = function() {
-        if (this.readyState == 4) {
-            var result;
-            try {
-                result = JSON.parse(this.responseText);
-            } catch(e) {
-                console.log(e + ' - Response: ' + this.responseText);
-                error("Could not reach API.");
-                return;
-            }
-            if(result.error) {
-                error(result.error);
-                renderGoalCountingSection();
-                return;
-            }
-            goalCountingSettings = result.activity_goal_settings || [];
-            var input = document.getElementById("goal-exclude-search");
-            if(input) input.value = "";
-            showGoalExcludeDropdown(false);
-            renderGoalExcludeChips();
-            renderGoalExcludeOptions("");
-        }
-    };
-    xhttp.withCredentials = true;
-    xhttp.open("put", api_url + "auth/activity-goal-settings");
-    xhttp.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
-    xhttp.setRequestHeader("Authorization", jwt);
-    xhttp.send(JSON.stringify({ "action_id": actionID, "counts_toward_goal": countsTowardGoal }));
-}
+// The exclusion picker lives in web/js/goal-counting.js (shared with onboarding).
 
 // openGoalCounting expands the Training section (if collapsed) and scrolls to its goal-counting
 // part — the target of the "manage exclusions" hints in the Strava/Hevy blocks.
@@ -1288,16 +1036,6 @@ function goalCountingHintHTML() {
 
 // registerGoalExcludeOutsideClose closes the dropdown on any click outside the search box (added
 // once for the page — the section re-renders often, but the listener must not stack).
-function registerGoalExcludeOutsideClose() {
-    if(goalExcludeOutsideCloseRegistered) return;
-    goalExcludeOutsideCloseRegistered = true;
-    document.addEventListener('click', function(e) {
-        if(!e.target.closest('.goal-exclude-input-wrap')) {
-            showGoalExcludeDropdown(false);
-        }
-    });
-}
-
 // --- Media / Plex -----------------------------------------------------------
 
 // Tracks the active Plex PIN poll so a second connect attempt cancels the first.
@@ -2407,8 +2145,6 @@ function bindAccountActions() {
         syncHevy: function(element) { syncHevy(element.dataset.userId); },
         disconnectHevy: function(element) { disconnectHevy(element.dataset.userId); },
         moveActivitySourceUp: function(element) { moveActivitySourceUp(Number(element.dataset.index)); },
-        includeGoalActivity: function(element) { includeGoalActivity(element.dataset.actionId); },
-        excludeGoalActivity: function(element) { excludeGoalActivity(element.dataset.actionId); },
         openGoalCounting: function(element, event) { event.preventDefault(); openGoalCounting(); },
         connectPlex: function() { connectPlex(); },
         savePlexServerURL: function() { savePlexServerURL(); },
@@ -2439,12 +2175,7 @@ function bindAccountActions() {
         restingHeartrateInput: function() { updateHRZonePreview(); },
         wheelEmoji: function(element) { previewWheelEmoji(element.value); }
     }, 'input');
-    on_action(body, {
-        goalExcludeSearch: function() { filterGoalExcludeOptions(); }
-    }, 'keyup');
-    on_action(body, {
-        goalExcludeSearch: function() { showGoalExcludeDropdown(true); }
-    }, 'focusin');
+    bindGoalCountingActions(body);
     on_action(body, {
         updateAccount: function(element, event) { event.preventDefault(); updateAccount(element.dataset.userId); },
         saveTrainingProfile: function(element, event) { event.preventDefault(); saveTrainingProfile(); },

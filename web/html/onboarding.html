@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+
+        <!-- Required meta tags -->
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+        <meta name="description" content="{{.appDescription}}">
+        <meta name="treningheten" content="index, follow">
+        <title>Welcome to {{.appName}}</title>
+
+        <!-- Custom CSS -->
+        <link rel="stylesheet" type="text/css" href="/css/tokens.css">
+        <link rel="stylesheet" type="text/css" href="/css/base.css">
+        <link rel="stylesheet" type="text/css" href="/css/components.css">
+        <link rel="stylesheet" type="text/css" href="/css/instrument.css">
+        <link rel="stylesheet" type="text/css" href="/css/utilities.css">
+        <link rel="stylesheet" type="text/css" href="/css/takeover.css">
+        <link rel="manifest" href="/manifest.json" />
+        <script src="/js/takeover.js" type="text/javascript"></script>
+        <script src="/js/goal-form.js" type="text/javascript"></script>
+        <script src="/js/goal-counting.js" type="text/javascript"></script>
+        <script src="/js/hr-zones.js" type="text/javascript"></script>
+        <script src="/js/onboarding.js" type="text/javascript"></script>
+        <script src="/js/functions.js" type="text/javascript"></script>
+        <script src="/js/notifications.js" type="text/javascript"></script>
+
+        <!-- Fonts -->
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+        <!-- All Apple touch icons for iPad, iPhone, iPod -->
+        <link rel="apple-touch-icon" href="/assets/favicons/apple-touch-icon-152x152.png" />
+        <link rel="apple-touch-icon" sizes="57x57" href="/assets/favicons/apple-touch-icon-57x57.png" />
+        <link rel="apple-touch-icon" sizes="60x60" href="/assets/favicons/apple-touch-icon-60x60.png" />
+        <link rel="apple-touch-icon" sizes="72x72" href="/assets/favicons/apple-touch-icon-72x72.png" />
+        <link rel="apple-touch-icon" sizes="76x76" href="/assets/favicons/apple-touch-icon-76x76.png" />
+        <link rel="apple-touch-icon" sizes="114x114" href="/assets/favicons/apple-touch-icon-114x114.png" />
+        <link rel="apple-touch-icon" sizes="120x120" href="/assets/favicons/apple-touch-icon-120x120.png" />
+        <link rel="apple-touch-icon" sizes="144x144" href="/assets/favicons/apple-touch-icon-144x144.png" />
+        <link rel="apple-touch-icon" sizes="152x152" href="/assets/favicons/apple-touch-icon-152x152.png" />
+
+        <!-- Favicon: an SVG that follows the light/dark colour scheme; the .ico is the fallback
+             for browsers without SVG favicons (Safari). sizes="32x32" keeps Chrome on the SVG. -->
+        <link rel="icon" type="image/svg+xml" href="/assets/favicons/favicon.svg" />
+        <link rel="icon" type="image/x-icon" href="/assets/favicons/favicon.ico" sizes="32x32" />
+
+        <!-- Application color for Microsoft Windows app tile and Android status bar -->
+        <meta name="theme-color" content="#0d1b2a" />
+        <meta name="msapplication-TileColor" content="#0d1b2a" />
+
+        <!-- Application name for Microsoft Windows app tile -->
+        <meta name="{{.appName}}" content="{{.appDescription}}" />
+
+        <!-- Application icons for Microsoft Windows app tile -->
+        <meta name="msapplication-TileImage" content="/assets/favicons/ms-tile-144x144.png" />
+        <meta name="msapplication-square70x70logo" content="/assets/favicons/ms-tile-70x70.png" />
+        <meta name="msapplication-square150x150logo" content="/assets/favicons/ms-tile-150x150.png" />
+        <meta name="msapplication-wide310x150logo" content="/assets/favicons/ms-tile-310x150.png" />
+        <meta name="msapplication-square310x310logo" content="/assets/favicons/ms-tile-310x310.png" />
+
+        <meta name="apple-mobile-web-app-capable" content="yes" /> <meta name="mobile-web-app-capable" content="yes" />
+
+    </head>
+    <body class="takeover-body">
+
+        <!-- A takeover page (docs/takeover.md): the navbar stays in the page, since the shared
+             login and menu code expects it, but is not shown. -->
+        <div id="nav" hidden>
+            <nav class="navbar" id="navbar">
+                <div class="nav-brand">
+                    <a class="nav-logo" href="/" aria-label="{{.appName}} home">
+                        <img src="/assets/logo.svg" alt="">
+                    </a>
+                    <a class="nav-title" id="nav-title" href="/"><b>{{.appName}}</b></a>
+                </div>
+
+                <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Menu" aria-controls="navbar" aria-expanded="false">
+                    <span class="nav-toggle-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+                </button>
+
+                <div class="nav-links">
+                    <a class="nav-item disabled" href="/news" id="news">News</a>
+                    <a class="nav-item disabled" href="/seasons" id="seasons">Seasons</a>
+                    <a class="nav-item disabled" href="/exercises" id="exercises-tab">Exercises</a>
+                    <a class="nav-item disabled" href="/statistics" id="statistics-tab">Statistics</a>
+                    <a class="nav-item disabled" href="/achievements" id="achievements-tab">Achievements</a>
+                    <a class="nav-item disabled" href="/account" id="account">Account</a>
+                    <a class="nav-item disabled" href="/admin" id="admin">Admin</a>
+                    <a class="nav-item enabled" href="/login" id="login">Log in</a>
+                    <a class="nav-item enabled" href="/register" id="register">Register</a>
+                    <a class="nav-item disabled" href="#" id="logout">Log out</a>
+                </div>
+            </nav>
+        </div>
+        <!-- /navbar -->
+
+        <!-- The frame is built by takeover.js. -->
+        <main role="main" class="takeover" id="takeover" data-exit="logout" data-label="Set up your account" data-app="{{.appName}}"></main>
+      
+
+        <noscript>
+            <h3>You need JavaScript to use this website.</h3>
+        </noscript>
+
+        <footer class="site-footer">
+            {{.appName}} &middot; {{.appVersion}}
+        </footer>
+
+    </body>
+</html>

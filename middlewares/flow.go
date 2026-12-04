@@ -1,23 +1,26 @@
 package middlewares
 
 import (
+	"errors"
+
 	"github.com/aunefyren/treningheten/database"
 	"github.com/aunefyren/treningheten/models"
-	"github.com/google/uuid"
 )
 
 // Pending flows: a takeover the user must finish before the rest of the app opens up.
 // Only one is reported at a time, in this priority order. See docs/takeover.md.
 const (
-	FlowVerify = "verify"
-	FlowDebt   = "debt"
+	FlowVerify     = "verify"
+	FlowOnboarding = "onboarding"
+	FlowDebt       = "debt"
 )
 
 // pendingFlowErrors is the 403 error text per flow. The verify text is matched by
 // older clients, so it never changes.
 var pendingFlowErrors = map[string]string{
-	FlowVerify: "you must verify your account",
-	FlowDebt:   "you must spin the wheel for your debt",
+	FlowVerify:     "you must verify your account",
+	FlowOnboarding: "you must finish setting up your account",
+	FlowDebt:       "you must spin the wheel for your debt",
 }
 
 // FlowAllowedRoutes lists, per flow, the routes (gin FullPath) a user with that flow
@@ -26,6 +29,21 @@ var pendingFlowErrors = map[string]string{
 // FlowVerify has no entry: verification runs on open routes, and stays locked on every
 // auth route for every token type.
 var FlowAllowedRoutes = map[string][]string{
+	FlowOnboarding: {
+		"/api/auth/tokens/validate",
+		"/api/auth/settings",
+		"/api/auth/onboarding",
+		"/api/auth/onboarding/complete",
+		"/api/auth/users/:user_id",
+		"/api/auth/seasons/:season_id",
+		"/api/auth/goals",
+		"/api/auth/activity-goal-settings",
+		"/api/auth/users/:user_id/strava",
+		"/api/auth/users/:user_id/hevy",
+		"/api/auth/notifications/subscribe",
+		"/api/auth/users/:user_id/training-profile",
+		"/api/auth/hr-zone-systems",
+	},
 	FlowDebt: {
 		"/api/auth/tokens/validate",
 		"/api/auth/settings",
@@ -58,8 +76,11 @@ func takeoverApplies(principal Principal) bool {
 
 // pendingTakeover returns the takeover flow (other than verify) pending for the user, or
 // "". Verify is decided by the caller, which already has the user row.
-func pendingTakeover(userID uuid.UUID) (string, error) {
-	_, debtFound, err := database.GetUnchosenDebtForUserByUserID(userID)
+func pendingTakeover(user *models.User) (string, error) {
+	if user.OnboardedAt == nil {
+		return FlowOnboarding, nil
+	}
+	_, debtFound, err := database.GetUnchosenDebtForUserByUserID(user.ID)
 	if err != nil {
 		return "", err
 	}
@@ -80,5 +101,12 @@ func PendingFlowFor(authHeader string) (string, error) {
 	if !takeoverApplies(principal) {
 		return "", nil
 	}
-	return pendingTakeover(principal.UserID)
+	user, err := database.GetUserByIDIncludingDisabled(principal.UserID)
+	if err != nil {
+		return "", err
+	}
+	if user == nil {
+		return "", errors.New("no such user")
+	}
+	return pendingTakeover(user)
 }

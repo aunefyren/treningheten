@@ -127,12 +127,49 @@ func TestVerifyOutranksTakeovers(t *testing.T) {
 func TestFlowFailsClosedWithoutADatabase(t *testing.T) {
 	withAuthDB(t)
 	user := makeAuthUser(t, "closed@flow.test", authUser{enabled: true, verified: true})
-	if _, err := pendingTakeover(user.ID); err != nil {
+	if _, err := pendingTakeover(&user); err != nil {
 		t.Fatalf("pendingTakeover: %v", err)
 	}
 	sqlDB, _ := database.Instance.DB()
 	_ = sqlDB.Close()
-	if _, err := pendingTakeover(user.ID); err == nil {
+	if _, err := pendingTakeover(&user); err == nil {
 		t.Error("pendingTakeover succeeded without a database")
+	}
+}
+
+// Onboarding outranks a debt (a new member can't have one yet, but the order is the rule),
+// locks web sessions only, and lifts once onboarded_at is set.
+func TestOnboardingTakeover(t *testing.T) {
+	withAuthDB(t)
+	router := flowRouter()
+	router.GET("/api/auth/onboarding", Auth(false), func(context *gin.Context) { context.String(http.StatusOK, "ok") })
+
+	user := makeAuthUser(t, "new@flow.test", authUser{enabled: true, verified: true})
+	database.Instance.Model(&models.User{}).Where("id = ?", user.ID).Update("onboarded_at", nil)
+	seedUnchosenDebt(t, user.ID)
+
+	web := jwtFor(t, user, auth.ScopeForUser(false))
+	webSession, _, _ := auth.GenerateAccessToken(user.ID, false, auth.ScopeForUser(false), models.FirstPartyClientID)
+	pat := patFor(t, user, models.ScopeAPIRead, time.Now().Add(time.Hour), false)
+
+	recorder := send(router, "GET", "/api/auth/seasons", webSession, "")
+	if recorder.Code != http.StatusForbidden || pendingFlowOf(t, recorder.Body.Bytes()) != FlowOnboarding {
+		t.Errorf("web session: %d %s, want 403 pending_flow onboarding", recorder.Code, recorder.Body)
+	}
+	if got := send(router, "GET", "/api/auth/onboarding", webSession, "").Code; got != http.StatusOK {
+		t.Errorf("allowlisted onboarding route: %d, want 200", got)
+	}
+	// jwtFor mints for a third-party client ("test"), which is exempt; so is a PAT.
+	if got := send(router, "GET", "/api/auth/seasons", web, "").Code; got != http.StatusOK {
+		t.Errorf("third-party client: %d, want 200", got)
+	}
+	if got := send(router, "GET", "/api/auth/seasons", pat, "").Code; got != http.StatusOK {
+		t.Errorf("PAT: %d, want 200", got)
+	}
+
+	// Onboarded, the debt is next in line.
+	database.Instance.Model(&models.User{}).Where("id = ?", user.ID).Update("onboarded_at", time.Now())
+	if flow, err := PendingFlowFor("Bearer " + webSession); err != nil || flow != FlowDebt {
+		t.Errorf("after onboarding: %q, %v; want debt", flow, err)
 	}
 }
