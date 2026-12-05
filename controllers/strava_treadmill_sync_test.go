@@ -86,3 +86,63 @@ func TestStravaSyncTreadmillTagAndKeptActivityType(t *testing.T) {
 		t.Errorf("hand-set treadmill tag after resync = %v, want kept", other.Tags)
 	}
 }
+
+// Strava sport-type variants keep their parent type with a tag instead of falling back to
+// Workout; e-bikes get their own type. An activity that landed on Workout before the variants
+// existed is fixed on its next sync.
+func TestStravaSyncSportVariants(t *testing.T) {
+	h := newAPIHarness(t)
+	fake := withStrava(t)
+
+	zwift := stravaActivity(3001, "VirtualRide", todayAt(1), nil, false)
+	zwift.Trainer = true
+	fake.activities = []models.StravaGetActivitiesRequestReply{
+		zwift,
+		stravaActivity(3002, "TrailRun", todayAt(3), nil, false),
+		stravaActivity(3003, "EBikeRide", todayAt(5), nil, false),
+		stravaActivity(3004, "EMountainBikeRide", todayAt(7), nil, false),
+		stravaActivity(3005, "GravelRide", todayAt(9), nil, false),
+	}
+
+	user, token := h.user("variants@strava.test", false)
+	h.ok("POST", "/api/auth/users/"+user.ID.String()+"/strava", token, models.UserStravaCodeUpdateRequest{StravaCode: "one-time-code"})
+
+	cases := []struct {
+		stravaID  string
+		wantSport string // the resolved type's StravaName
+		wantTags  []string
+	}{
+		{"3001", "Ride", []string{models.TagIndoorTrainer, models.TagVirtual}},
+		{"3002", "Run", []string{models.TagTrail}},
+		{"3003", "EBikeRide", []string{}},
+		{"3004", "EBikeRide", []string{models.TagMTB}},
+		{"3005", "Ride", []string{models.TagGravel}},
+	}
+	for _, tc := range cases {
+		op := syncedOperation(t, user.ID, tc.stravaID)
+		if op.Action == nil || op.Action.StravaName != tc.wantSport {
+			t.Errorf("activity %s: type %v, want the %s type", tc.stravaID, op.Action, tc.wantSport)
+		}
+		if len(op.Tags) != len(tc.wantTags) || (len(tc.wantTags) > 0 && !slices.Equal([]string(op.Tags), tc.wantTags)) {
+			t.Errorf("activity %s: tags %v, want %v", tc.stravaID, op.Tags, tc.wantTags)
+		}
+	}
+
+	// A Zwift ride synced before the variants: on Workout, no sport type stored.
+	workout := actionIDByStravaName(t, "Workout")
+	zwiftOp := syncedOperation(t, user.ID, "3001")
+	if err := database.Instance.Model(&models.Operation{}).Where("operations.id = ?", zwiftOp.ID).
+		Updates(map[string]interface{}{"action_id": workout, "type": "moving", "strava_sport_type": ""}).Error; err != nil {
+		t.Fatal(err)
+	}
+	stored, err := database.GetAllUserInformation(user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := StravaSyncWeekForUser(stored, time.Now()); err != nil {
+		t.Fatalf("resync: %v", err)
+	}
+	if op := syncedOperation(t, user.ID, "3001"); op.Action == nil || op.Action.StravaName != "Ride" {
+		t.Errorf("legacy Workout after resync = %v, want Bicycling", op.Action)
+	}
+}

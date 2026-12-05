@@ -26,6 +26,7 @@ func TestIsValidTag(t *testing.T) {
 func TestIsStravaManagedTag(t *testing.T) {
 	managed := map[string]bool{
 		TagRace: true, TagLongRun: true, TagWorkout: true, TagCommute: true,
+		TagVirtual: true, TagTrail: true, TagGravel: true, TagMTB: true,
 	}
 
 	for _, tag := range ValidTags {
@@ -59,8 +60,10 @@ func TestWithTag(t *testing.T) {
 	if fromNil := WithTag(nil, TagTreadmill); len(fromNil) != 1 || fromNil[0] != TagTreadmill {
 		t.Errorf("WithTag(nil) = %v", fromNil)
 	}
-	if !IsValidTag(TagTreadmill) || IsStravaManagedTag(TagTreadmill) {
-		t.Error("treadmill must be a valid tag that Strava adds but doesn't manage")
+	for _, tag := range []string{TagTreadmill, TagIndoorTrainer} {
+		if !IsValidTag(tag) || IsStravaManagedTag(tag) {
+			t.Errorf("%s must be a valid tag that Strava adds but doesn't manage", tag)
+		}
 	}
 }
 

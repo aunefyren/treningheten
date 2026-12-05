@@ -117,6 +117,8 @@ func GetActionTracksForUser(userID uuid.UUID, filter StatisticsFilter) ([][][]fl
 		Joins("JOIN exercise_days AS d ON d.id = e.exercise_day_id AND d.enabled = true").
 		Where("os.enabled = true").
 		Where("os.strava_streams IS NOT NULL").
+		// A virtual ride or run traces a fictional map (Zwift's Watopia), not a real route.
+		Where("o.strava_sport_type NOT IN ?", models.VirtualStravaSports).
 		Where("d.user_id = ?", userID).
 		Order("d.date ASC")
 	if filter.ActionID != nil {

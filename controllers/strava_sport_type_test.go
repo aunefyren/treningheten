@@ -11,7 +11,7 @@ import (
 // TestStravaSyncKeepsUserAction covers the rule that lets an activity type picked in
 // Treningheten survive a Strava sync until the sport type changes on Strava.
 func TestStravaSyncKeepsUserAction(t *testing.T) {
-	run, walk := uuid.New(), uuid.New()
+	run, walk, workout := uuid.New(), uuid.New(), uuid.New()
 	op := func(actionID *uuid.UUID, sportType string) *models.Operation {
 		return &models.Operation{ActionID: actionID, StravaSportType: sportType}
 	}
@@ -28,10 +28,14 @@ func TestStravaSyncKeepsUserAction(t *testing.T) {
 		{"user picked another type", op(&walk, "Run"), "Run", true},
 		{"user picked another type before the column existed", op(&walk, ""), "Run", true},
 		{"sport type changed on Strava", op(&walk, "Run"), "Hike", false},
+		// The Workout fallback is never the user's choice: a VirtualRide that landed there
+		// before the variants gets its mapping on the next sync.
+		{"Workout fallback before the column existed", op(&workout, ""), "VirtualRide", false},
+		{"Workout fallback with the sport type stored", op(&workout, "VirtualRide"), "VirtualRide", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := stravaSyncKeepsUserAction(tt.old, run, tt.sportType); got != tt.want {
+			if got := stravaSyncKeepsUserAction(tt.old, run, &workout, tt.sportType); got != tt.want {
 				t.Errorf("stravaSyncKeepsUserAction = %v, want %v", got, tt.want)
 			}
 		})

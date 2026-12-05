@@ -7,10 +7,12 @@ import (
 )
 
 // Activity tag slugs. Treningheten owns this vocabulary, and tags come in three kinds:
-//   - Strava-managed (StravaManagedTags): derived from `commute` + `workout_type` and owned
-//     by Strava, so every sync adds or removes them.
-//   - Strava-added (TagTreadmill): the sync adds it from `trainer` on a foot sport but never
-//     removes it, so a user can also set it on a run Strava doesn't flag.
+//   - Strava-managed (StravaManagedTags): derived from `commute`, `workout_type` and the
+//     sport-type variants (see StravaSportVariants) and owned by Strava, so every sync adds
+//     or removes them.
+//   - Strava-added (TagTreadmill, TagIndoorTrainer): the sync adds them from `trainer` (on a
+//     foot sport, on a ride) but never removes them, so a user can also set one on an
+//     activity Strava doesn't flag.
 //   - User-only: the rest exist only in Strava's internal app, so the user sets them inside
 //     Treningheten.
 const (
@@ -19,6 +21,14 @@ const (
 	TagWorkout   = "workout"
 	TagCommute   = "commute"
 	TagTreadmill = "treadmill"
+	// TagIndoorTrainer is `trainer` on a ride: a bike on a smart trainer or rollers.
+	TagIndoorTrainer = "indoor-trainer"
+	// The sport-type variants: the activity keeps its parent type (Run, Bicycling) and the
+	// variant becomes a tag (see StravaSportVariants).
+	TagVirtual   = "virtual"
+	TagTrail     = "trail"
+	TagGravel    = "gravel"
+	TagMTB       = "mtb"
 	TagForACause = "for-a-cause"
 	TagRecovery  = "recovery"
 	TagWithPet   = "with-pet"
@@ -27,14 +37,16 @@ const (
 
 // ValidTags is the full controlled vocabulary, in display order.
 var ValidTags = []string{
-	TagRace, TagLongRun, TagWorkout, TagCommute, TagTreadmill,
+	TagRace, TagLongRun, TagWorkout, TagCommute, TagTreadmill, TagIndoorTrainer,
+	TagVirtual, TagTrail, TagGravel, TagMTB,
 	TagForACause, TagRecovery, TagWithPet, TagWithKid,
 }
 
 // StravaManagedTags are the tags Strava can derive and therefore owns on each
 // sync. Tags outside this set are user-controlled and preserved across syncs; TagTreadmill
-// is deliberately outside it (Strava adds it, only the user removes it).
-var StravaManagedTags = []string{TagRace, TagLongRun, TagWorkout, TagCommute}
+// and TagIndoorTrainer are deliberately outside it (Strava adds them, only the user removes
+// them).
+var StravaManagedTags = []string{TagRace, TagLongRun, TagWorkout, TagCommute, TagVirtual, TagTrail, TagGravel, TagMTB}
 
 // WithTag returns tags with tag appended, unless it is already there.
 func WithTag(tags TagList, tag string) TagList {

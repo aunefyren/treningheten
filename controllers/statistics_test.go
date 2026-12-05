@@ -605,6 +605,32 @@ func TestActionStatisticsAPI(t *testing.T) {
 	}
 }
 
+// A virtual ride traces a fictional map, so the heatmap leaves it out even though it is a
+// Bicycling activity with GPS.
+func TestActionHeatmapSkipsVirtualActivities(t *testing.T) {
+	h := newAPIHarness(t)
+	user, token := h.user("heatmap-virtual@stats.test", false)
+	ride := actionIDByStravaName(t, "Ride")
+	track := func() *models.StravaActivityStreams {
+		return &models.StravaActivityStreams{
+			Time:   &models.StravaStream[int]{Data: []int{0, 1, 2}},
+			LatLng: &models.StravaStream[[]float64]{Data: [][]float64{{59.9, 10.7}, {59.91, 10.7}, {59.92, 10.7}}},
+		}
+	}
+	ids := seedWorkout(t, user.ID, daysAgo(1), true,
+		seedActivity{actionID: ride, kind: "moving", distance: 2, seconds: 300, streams: track()},
+		seedActivity{actionID: ride, kind: "moving", distance: 2, seconds: 300, streams: track()})
+	if err := database.Instance.Model(&models.Operation{}).Where("operations.id = ?", ids[1]).Update("strava_sport_type", "VirtualRide").Error; err != nil {
+		t.Fatal(err)
+	}
+
+	start, end := daysAgo(7).Format("2006-01-02"), time.Now().Format("2006-01-02")
+	heatmap := h.ok("GET", "/api/auth/actions/"+ride.String()+"/heatmap?start="+start+"&end="+end, token, nil)
+	if tracks := asList(heatmap["tracks"]); len(tracks) != 1 {
+		t.Errorf("tracks = %d, want only the real ride", len(tracks))
+	}
+}
+
 // Changing an activity's type recomputes its best efforts for the new sport's distances.
 func TestUpdateOperationRefreshesBestEfforts(t *testing.T) {
 	h := newAPIHarness(t)

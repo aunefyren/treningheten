@@ -24,15 +24,23 @@ func TestStravaDerivedTags(t *testing.T) {
 		{"workout ride", models.StravaGetActivitiesRequestReply{WorkoutType: intPtr(12)}, []string{models.TagWorkout}},
 		{"unknown workout type", models.StravaGetActivitiesRequestReply{WorkoutType: intPtr(99)}, []string{}},
 		{"commute + race", models.StravaGetActivitiesRequestReply{Commute: true, WorkoutType: intPtr(1)}, []string{models.TagCommute, models.TagRace}},
-		// trainer is "Treadmill" on foot, "Indoor trainer" on a bike: only foot sports get the tag.
+		// trainer is "Treadmill" on foot and "Indoor trainer" on a bike.
 		{"treadmill run", models.StravaGetActivitiesRequestReply{SportType: "Run", Trainer: true}, []string{models.TagTreadmill}},
 		{"treadmill walk", models.StravaGetActivitiesRequestReply{SportType: "Walk", Trainer: true}, []string{models.TagTreadmill}},
 		{"treadmill hike", models.StravaGetActivitiesRequestReply{SportType: "Hike", Trainer: true}, []string{models.TagTreadmill}},
-		{"treadmill trail run", models.StravaGetActivitiesRequestReply{SportType: "TrailRun", Trainer: true}, []string{models.TagTreadmill}},
-		{"indoor ride", models.StravaGetActivitiesRequestReply{SportType: "Ride", Trainer: true}, []string{}},
-		{"virtual ride", models.StravaGetActivitiesRequestReply{SportType: "VirtualRide", Trainer: true}, []string{}},
+		{"indoor ride", models.StravaGetActivitiesRequestReply{SportType: "Ride", Trainer: true}, []string{models.TagIndoorTrainer}},
+		{"indoor e-bike ride", models.StravaGetActivitiesRequestReply{SportType: "EBikeRide", Trainer: true}, []string{models.TagIndoorTrainer}},
 		{"outdoor run", models.StravaGetActivitiesRequestReply{SportType: "Run"}, []string{}},
+		{"outdoor ride", models.StravaGetActivitiesRequestReply{SportType: "Ride"}, []string{}},
+		{"trainer on a swim", models.StravaGetActivitiesRequestReply{SportType: "Swim", Trainer: true}, []string{}},
 		{"treadmill race", models.StravaGetActivitiesRequestReply{SportType: "Run", Trainer: true, WorkoutType: intPtr(1)}, []string{models.TagTreadmill, models.TagRace}},
+		// Sport-type variants keep their parent type and become a tag.
+		{"virtual ride on a trainer", models.StravaGetActivitiesRequestReply{SportType: "VirtualRide", Trainer: true}, []string{models.TagIndoorTrainer, models.TagVirtual}},
+		{"virtual run on a treadmill", models.StravaGetActivitiesRequestReply{SportType: "VirtualRun", Trainer: true}, []string{models.TagTreadmill, models.TagVirtual}},
+		{"trail run", models.StravaGetActivitiesRequestReply{SportType: "TrailRun"}, []string{models.TagTrail}},
+		{"gravel ride", models.StravaGetActivitiesRequestReply{SportType: "GravelRide"}, []string{models.TagGravel}},
+		{"mountain bike ride", models.StravaGetActivitiesRequestReply{SportType: "MountainBikeRide"}, []string{models.TagMTB}},
+		{"e-mountain bike ride", models.StravaGetActivitiesRequestReply{SportType: "EMountainBikeRide"}, []string{models.TagMTB}},
 	}
 
 	for _, tt := range tests {
@@ -89,6 +97,13 @@ func TestMergeStravaTags(t *testing.T) {
 			existing: []string{models.TagTreadmill},
 			derived:  []string{models.TagTreadmill, models.TagRace},
 			want:     models.TagList{models.TagTreadmill, models.TagRace},
+		},
+		{
+			// The variant tags follow the sport type: changed on Strava, the old one goes.
+			name:     "replaces a variant tag when the sport type changes",
+			existing: []string{models.TagGravel, models.TagIndoorTrainer},
+			derived:  []string{models.TagMTB},
+			want:     models.TagList{models.TagIndoorTrainer, models.TagMTB},
 		},
 		{
 			name:     "drops invalid existing tags",

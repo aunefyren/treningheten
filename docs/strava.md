@@ -211,18 +211,36 @@ safe.
   (`resolveStravaGearForUser`), creating it on first sight with a one-time
   `GET /gear/{id}` detail fetch for its name/brand. An activity with no gear leaves the
   operation's existing gear untouched. See [gear.md](gear.md).
-- **Action mapping:** `activity.SportType` is matched to an `Action` via
-  `GetActionByStravaName` (case-insensitive match on `Action.StravaName`); unknown
-  sport types fall back to the generic **`Workout`** action. The operation's `Type`
-  comes from the matched action.
+- **Action mapping** (`stravaActionForSport`): `activity.SportType` is matched to an
+  `Action` via `GetActionByStravaName` (case-insensitive match on `Action.StravaName`). A
+  sport type without a type of its own that is a **variant** of one maps to its parent,
+  with a tag (`models.StravaSportVariants`):
+
+  | Strava sport type | Activity type | Tag |
+  |---|---|---|
+  | `VirtualRide` | Bicycling | Virtual |
+  | `VirtualRun` | Run | Virtual |
+  | `TrailRun` | Run | Trail |
+  | `GravelRide` | Bicycling | Gravel |
+  | `MountainBikeRide` | Bicycling | MTB |
+  | `EMountainBikeRide` | E-Bike Ride | MTB |
+
+  A Zwift ride or a trail run is still a ride or a run, so it keeps the parent's best
+  efforts, cadence, pace and statistics. `EBikeRide` has its own curated type, **E-Bike
+  Ride**, so assisted speeds and efforts stay out of Bicycling. Anything else falls back to
+  the generic **`Workout`** action. The operation's `Type` comes from the matched action.
 - **A type the user picked is kept.** An activity type changed in Treningheten survives
   later syncs **until the sport type changes on Strava**, at which point Strava's mapping
   wins again (`stravaSyncKeepsUserAction`). The sync records the `sport_type` it saw on
   `Operation.StravaSportType`. A stored type that differs from the mapping is kept while
   the sport type is unchanged, or when the column is empty: an empty column means a row
   synced before the column existed, and the sync always wrote the mapped type until then,
-  so a difference there can only be the user's choice. Best efforts computed by the sync
-  follow the type the activity ends up with.
+  so a difference there can only be the user's choice. The **Workout fallback** is never
+  taken for a choice, so an activity that landed on Workout before its sport type had a
+  mapping (a Zwift ride before the variants) gets its proper type on its next sync. Older
+  activities outside the sync window keep Workout until they are re-synced one by one
+  (`POST /api/auth/operation-sets/:id/strava-sync`), because their sport type was never
+  stored. Best efforts computed by the sync follow the type the activity ends up with.
 - The **Operation** (found/created by Strava id + user + exercise) gets `ActionID`,
   `Duration = ElapsedTime`, `Note = activity.Name`, the derived `Tags`
   (see [tags](#activity-tags)), and — when detail was fetched this run —
@@ -245,43 +263,46 @@ safe.
 
 ### Activity tags
 
-Treningheten owns a 9-value tag vocabulary (`models/tag.go`): **Race, Long Run,
-Workout, Commute, Treadmill, For a Cause, Recovery, With Pet, With Kid**. Tags live on the
-`Operation` as a JSON `TagList` column and are surfaced per-activity in the UI (not
-folded into the aggregated session note).
+Treningheten owns a 14-value tag vocabulary (`models/tag.go`): **Race, Long Run, Workout,
+Commute, Treadmill, Indoor Trainer, Virtual, Trail, Gravel, MTB, For a Cause, Recovery, With
+Pet, With Kid**. Tags live on the `Operation` as a JSON `TagList` column and are surfaced
+per-activity in the UI (not folded into the aggregated session note).
 
-Strava's **public** API only exposes a subset of its in-app tags, so only the first
-five are auto-derived (`controllers/strava.go` `stravaDerivedTags`):
+Strava's **public** API only exposes some of this, so ten tags are derived on sync
+(`controllers/strava.go` `stravaDerivedTags`), in two kinds:
 
-| Tag | Strava source |
-|---|---|
-| Commute | `commute == true` |
-| Race | `workout_type` 1 (run) / 11 (ride) |
-| Long Run | `workout_type` 2 |
-| Workout | `workout_type` 3 (run) / 12 (ride) |
-| Treadmill | `trainer == true` on a foot sport (Run, TrailRun, VirtualRun, Walk, Hike) — **added, never removed** |
+| Tag | Strava source | Kind |
+|---|---|---|
+| Commute | `commute == true` | managed |
+| Race | `workout_type` 1 (run) / 11 (ride) | managed |
+| Long Run | `workout_type` 2 | managed |
+| Workout | `workout_type` 3 (run) / 12 (ride) | managed |
+| Virtual / Trail / Gravel / MTB | the sport-type variants (see [action mapping](#data-conversion)) | managed |
+| Treadmill | `trainer == true` on a foot sport (Run, TrailRun, VirtualRun, Walk, Hike) | added only |
+| Indoor Trainer | `trainer == true` on a ride (Ride, VirtualRide, GravelRide, MountainBikeRide, EBikeRide, EMountainBikeRide) | added only |
 
-`commute`, `workout_type` and `trainer` all ride along in the **list** payload, so
-deriving these tags costs **no extra API call**.
+All of these ride along in the **list** payload, so deriving them costs **no extra API
+call**.
 
-**Treadmill.** Strava has no treadmill sport type: a Garmin treadmill run arrives as a
-`Run` with `trainer: true`, which Strava labels "Treadmill" on a run and "Indoor trainer" on
-a ride. So only foot sports turn it into the tag, and rides get none for now. A treadmill
-session stays a **Run** plus the tag rather than a separate activity type, so it keeps
-running best efforts, step cadence, pace and the Run statistics (the old Treadmill type is
-retired, see [exercises.md](exercises.md#equipment)). Unlike the four tags above,
-Treadmill is **not Strava-managed** (`StravaManagedTags`): the sync adds it but never
-removes it, so a user can tag a run Strava doesn't flag and it sticks. An indoor-track run
-recorded without GPS may also arrive with `trainer` and get the tag. The other four tags (For a Cause, Recovery,
-With Pet, With Kid) exist only in Strava's *internal* app — the public v3 API returns
-no field for them — so they can only ever be set **manually** in Treningheten
-(operation edit view → tag chips → `PUT /api/auth/operations/:id`).
+- **Managed** tags (`StravaManagedTags`) belong to Strava. Each sync recomputes them, so if
+  a user removes "Commute" while Strava still reports it, the next sync adds it back, and a
+  sport type changed on Strava swaps its variant tag.
+- **Added-only** tags come from `trainer`, one flag that Strava labels "Treadmill" on a run
+  and "Indoor trainer" on a ride. The sync adds them but never removes them, so a user can
+  tag an activity Strava doesn't flag and it sticks. An indoor-track run recorded without
+  GPS may also arrive with `trainer` and get the Treadmill tag.
+- **Treadmill is a tag, not a type.** Strava has no treadmill sport type: a Garmin treadmill
+  run arrives as a `Run` with `trainer: true`. It stays a **Run** plus the tag, so it keeps
+  running best efforts, step cadence, pace and the Run statistics. The old Treadmill type is
+  retired; see [exercises.md](exercises.md#equipment).
+- The remaining four (For a Cause, Recovery, With Pet, With Kid) exist only in Strava's
+  *internal* app, and the public v3 API returns no field for them. They can only be set
+  **manually** in Treningheten (operation edit view → tag chips →
+  `PUT /api/auth/operations/:id`).
 
-**Merge on re-sync** (`mergeStravaTags`): each sync recomputes the four
-Strava-managed tags from the activity and **preserves** any user-managed tags already
-present (Treadmill included), adding Treadmill when Strava flags the run. Strava is the source of truth for its four, so if a user removes e.g.
-"Commute" but Strava still reports it, the next sync re-adds it. User-only tags are
-never touched by sync.
+**Merge on re-sync** (`mergeStravaTags`): each sync keeps every valid tag that isn't
+managed (added-only and user-only), drops the managed ones, then adds the freshly derived
+tags without duplicates.
 
 The manual-edit path (`APIUpdateOperation`) validates incoming tags against the
 vocabulary, de-duplicates, and — because `OperationUpdateRequest.Tags` is a pointer —
