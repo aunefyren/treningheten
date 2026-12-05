@@ -157,3 +157,18 @@ func TestTagListJSONShape(t *testing.T) {
 		t.Errorf("marshalled to %s, want a plain array of slugs", encoded)
 	}
 }
+
+// ParseTagFilter accepts a known slug in any case and padding, "" for no filter, and names
+// the vocabulary for anything else.
+func TestParseTagFilter(t *testing.T) {
+	for input, want := range map[string]string{"": "", "  ": "", "treadmill": TagTreadmill, " Treadmill ": TagTreadmill, "LONG-RUN": TagLongRun} {
+		if got, err := ParseTagFilter(input); err != nil || got != want {
+			t.Errorf("ParseTagFilter(%q) = %q, %v; want %q", input, got, err, want)
+		}
+	}
+	for _, input := range []string{"bogus", "long run", "%", `"race"`} {
+		if _, err := ParseTagFilter(input); err == nil {
+			t.Errorf("ParseTagFilter(%q) accepted it", input)
+		}
+	}
+}

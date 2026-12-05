@@ -4,6 +4,8 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 )
 
 // Activity tag slugs. Treningheten owns this vocabulary, and tags come in three kinds:
@@ -118,4 +120,14 @@ func (t *TagList) Scan(value interface{}) error {
 	}
 
 	return json.Unmarshal(b, t)
+}
+
+// ParseTagFilter validates a tag filter from a query string or a tool argument: trimmed and
+// lowercased, "" for no filter, and an error naming the vocabulary for an unknown slug.
+func ParseTagFilter(value string) (string, error) {
+	tag := strings.ToLower(strings.TrimSpace(value))
+	if tag == "" || IsValidTag(tag) {
+		return tag, nil
+	}
+	return "", fmt.Errorf("unknown tag %q; valid tags: %s", value, strings.Join(ValidTags, ", "))
 }

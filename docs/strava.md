@@ -224,11 +224,18 @@ safe.
   | `GravelRide` | Bicycling | Gravel |
   | `MountainBikeRide` | Bicycling | MTB |
   | `EMountainBikeRide` | E-Bike Ride | MTB |
+  | `VirtualRow` | Rowing | Virtual |
 
   A Zwift ride or a trail run is still a ride or a run, so it keeps the parent's best
   efforts, cadence, pace and statistics. `EBikeRide` has its own curated type, **E-Bike
-  Ride**, so assisted speeds and efforts stay out of Bicycling. Anything else falls back to
-  the generic **`Workout`** action. The operation's `Type` comes from the matched action.
+  Ride**, so assisted speeds and efforts stay out of Bicycling. A few sport types have no
+  curated type but a **Hevy catalog** one for the same activity
+  (`models.StravaHevyCatalogSports`, looked up by Hevy template id):
+  `HighIntensityIntervalTraining` → HIIT, `StairStepper` → Stair Machine (Steps),
+  `RockClimbing` → Climbing, `IceSkate` / `InlineSkate` → Skating. The catalog is only seeded
+  with Hevy enabled; without it these fall back too. Anything else falls back to the generic
+  **`Workout`** action. So the order is: `StravaName`, the variant's parent, the Hevy catalog
+  type, Workout. The operation's `Type` comes from the matched action.
 - **A type the user picked is kept.** An activity type changed in Treningheten survives
   later syncs **until the sport type changes on Strava**, at which point Strava's mapping
   wins again (`stravaSyncKeepsUserAction`). The sync records the `sport_type` it saw on

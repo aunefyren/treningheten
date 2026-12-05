@@ -279,9 +279,10 @@ func recordKeyRank(key string) int {
 	return 2_000_000
 }
 
-// loadRecordSeries reads everything the records need for one user, optionally one type.
-func loadRecordSeries(userID uuid.UUID, actionID *uuid.UUID) (map[uuid.UUID]map[string]*recordSeries, []models.StatisticsActivityRow, error) {
-	filter := database.StatisticsFilter{ActionID: actionID}
+// loadRecordSeries reads everything the records need for one user, optionally one type and
+// only activities carrying one tag ("" for all): the records of "Run tagged treadmill".
+func loadRecordSeries(userID uuid.UUID, actionID *uuid.UUID, tag string) (map[uuid.UUID]map[string]*recordSeries, []models.StatisticsActivityRow, error) {
+	filter := database.StatisticsFilter{ActionID: actionID, Tag: tag}
 	activities, err := database.GetStatisticsActivityRows(userID, filter)
 	if err != nil {
 		return nil, nil, err
@@ -290,7 +291,7 @@ func loadRecordSeries(userID uuid.UUID, actionID *uuid.UUID) (map[uuid.UUID]map[
 	if err != nil {
 		return nil, nil, err
 	}
-	efforts, err := database.GetBestEffortRowsForUser(userID)
+	efforts, err := database.GetBestEffortRowsForUserWithTag(userID, tag)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -324,9 +325,10 @@ func (r recordRange) contains(date time.Time) bool {
 // computePersonalRecords returns the user's records grouped by activity type, the most used
 // types first. With a range, each record is the best inside it (its history and previous best
 // too), flagged when it is also the all-time record and otherwise carrying that record in
-// AllTimeBest; types with nothing in the range are left out.
-func computePersonalRecords(userID uuid.UUID, actionID *uuid.UUID, period recordRange, now time.Time) ([]models.PersonalRecordGroup, error) {
-	series, activities, err := loadRecordSeries(userID, actionID)
+// AllTimeBest; types with nothing in the range are left out. A tag ("" for none) limits
+// everything, the all-time comparison included, to activities carrying it.
+func computePersonalRecords(userID uuid.UUID, actionID *uuid.UUID, tag string, period recordRange, now time.Time) ([]models.PersonalRecordGroup, error) {
+	series, activities, err := loadRecordSeries(userID, actionID, tag)
 	if err != nil {
 		return nil, err
 	}
@@ -425,7 +427,14 @@ func APIGetPersonalRecords(context *gin.Context) {
 		}
 	}
 
-	groups, err := computePersonalRecords(userID, actionID, period, time.Now())
+	tag, err := models.ParseTagFilter(context.Query("tag"))
+	if err != nil {
+		context.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		context.Abort()
+		return
+	}
+
+	groups, err := computePersonalRecords(userID, actionID, tag, period, time.Now())
 	if err != nil {
 		logger.Log.Info("Failed to compute personal records. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get personal records."})
@@ -460,7 +469,14 @@ func APIGetPersonalRecordHistory(context *gin.Context) {
 		return
 	}
 
-	series, _, err := loadRecordSeries(userID, &actionID)
+	tag, err := models.ParseTagFilter(context.Query("tag"))
+	if err != nil {
+		context.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		context.Abort()
+		return
+	}
+
+	series, _, err := loadRecordSeries(userID, &actionID, tag)
 	if err != nil {
 		logger.Log.Info("Failed to load record history. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get record history."})

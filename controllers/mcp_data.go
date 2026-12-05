@@ -128,6 +128,7 @@ func feedItemToSummary(item models.ActivityFeedItem) models.MCPActivitySummary {
 
 	summary := models.MCPActivitySummary{
 		ID:                   item.OperationID.String(),
+		Tags:                 item.Tags,
 		Date:                 item.Date,
 		Time:                 item.Time,
 		Action:               item.ActionName,

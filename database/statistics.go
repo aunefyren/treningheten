@@ -10,11 +10,14 @@ import (
 )
 
 // StatisticsFilter narrows the statistics queries. Start and End are inclusive calendar-day
-// bounds on the workout's day (only the date part is used); nil leaves that side open.
+// bounds on the workout's day (only the date part is used); nil leaves that side open. Tag
+// (a validated slug, see models.ParseTagFilter) keeps only activities carrying it; a workout
+// matches when one of its activities does.
 type StatisticsFilter struct {
 	Start    *time.Time
 	End      *time.Time
 	ActionID *uuid.UUID
+	Tag      string
 }
 
 func applyStatisticsDates(query *gorm.DB, filter StatisticsFilter) *gorm.DB {
@@ -46,6 +49,15 @@ func GetStatisticsSessionRows(userID uuid.UUID, filter StatisticsFilter) ([]mode
 	if filter.ActionID != nil {
 		query = query.Where("EXISTS (SELECT 1 FROM operations AS fo WHERE fo.exercise_id = e.id AND fo.enabled = true AND fo.action_id = ?)", *filter.ActionID)
 	}
+	if filter.Tag != "" {
+		// The tagged activity must also be of the filtered type: "Run tagged treadmill".
+		tagged := Instance.Table("operations AS fo").Select("1").
+			Where("fo.exercise_id = e.id AND fo.enabled = true AND fo.tags LIKE ?", tagPattern(filter.Tag))
+		if filter.ActionID != nil {
+			tagged = tagged.Where("fo.action_id = ?", *filter.ActionID)
+		}
+		query = query.Where("EXISTS (?)", tagged)
+	}
 	record := applyStatisticsDates(query, filter).Scan(&rows)
 	return rows, record.Error
 }
@@ -75,6 +87,7 @@ func GetStatisticsActivityRows(userID uuid.UUID, filter StatisticsFilter) ([]mod
 	if filter.ActionID != nil {
 		query = query.Where("o.action_id = ?", *filter.ActionID)
 	}
+	query = whereTag(query, "o.tags", filter.Tag)
 	record := applyStatisticsDates(query, filter).Scan(&rows)
 	return rows, record.Error
 }
@@ -98,6 +111,7 @@ func GetStatisticsSetRows(userID uuid.UUID, filter StatisticsFilter) ([]models.S
 	if filter.ActionID != nil {
 		query = query.Where("o.action_id = ?", *filter.ActionID)
 	}
+	query = whereTag(query, "o.tags", filter.Tag)
 	record := applyStatisticsDates(query, filter).Scan(&rows)
 	return rows, record.Error
 }
@@ -124,6 +138,7 @@ func GetActionTracksForUser(userID uuid.UUID, filter StatisticsFilter) ([][][]fl
 	if filter.ActionID != nil {
 		query = query.Where("o.action_id = ?", *filter.ActionID)
 	}
+	query = whereTag(query, "o.tags", filter.Tag)
 	if record := applyStatisticsDates(query, filter).Scan(&rows); record.Error != nil {
 		return tracks, record.Error
 	}

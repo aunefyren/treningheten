@@ -881,7 +881,9 @@ func workoutActionID(workout *models.Action) *uuid.UUID {
 
 // stravaActionForSport resolves the activity type for a Strava sport type: the type whose
 // StravaName matches, else the parent of a sport-type variant (a virtual ride is a ride, see
-// models.StravaSportVariants), else the generic Workout type.
+// models.StravaSportVariants), else the Hevy catalog type for the same activity
+// (models.StravaHevyCatalogSports; only there when the catalog is seeded), else the generic
+// Workout type.
 func stravaActionForSport(sportType string) (*models.Action, error) {
 	action, err := database.GetActionByStravaName(sportType)
 	if err != nil || action != nil {
@@ -889,6 +891,12 @@ func stravaActionForSport(sportType string) (*models.Action, error) {
 	}
 	if variant, ok := models.StravaSportVariants[sportType]; ok {
 		action, err = database.GetActionByStravaName(variant.Parent)
+		if err != nil || action != nil {
+			return action, err
+		}
+	}
+	if templateID, ok := models.StravaHevyCatalogSports[sportType]; ok {
+		action, err = database.GetActionByHevyTemplateID(templateID)
 		if err != nil || action != nil {
 			return action, err
 		}

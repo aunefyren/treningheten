@@ -42,6 +42,7 @@ var statsState = {
     overview: null,
     actions: [],
     typesActionID: "",
+    typesTag: "",
     typesPeriod: "12w",
     typesStatistics: null,
     typesTrendMetric: "",
@@ -205,6 +206,12 @@ function statisticsPageHTML() {
                             <option value="">Choose an activity type</option>
                         </select>
                     </div>
+                    <div class="field stats-type-field" id="types-tag-field" hidden>
+                        <label for="types-tag" class="field-label">Tag</label>
+                        <select id="types-tag" data-action="chooseStatisticsTag">
+                            <option value="">All</option>
+                        </select>
+                    </div>
                     <div class="user-stat-tabs stats-segments" role="group" aria-label="Period" id="types-periods"></div>
                     <div class="field-row stats-custom" id="types-custom" hidden>
                         <div class="field">
@@ -300,6 +307,7 @@ function readStatisticsURL() {
         statsState.tab = tab;
     }
     statsState.typesActionID = params.get("action") || "";
+    statsState.typesTag = params.get("tag") || "";
     statsState.seasonID = params.get("season") || "";
     statsState.recordsCategory = params.get("category") || "";
     statsState.recordsMuscle = params.get("muscle") || "";
@@ -312,6 +320,7 @@ function writeStatisticsURL() {
     url.searchParams.set("tab", statsState.tab);
     var values = {
         action: statsState.tab === "types" ? statsState.typesActionID : "",
+        tag: statsState.tab === "types" ? statsState.typesTag : "",
         season: statsState.tab === "seasons" ? statsState.seasonID : "",
         category: statsState.tab === "records" ? statsState.recordsCategory : "",
         muscle: statsState.tab === "records" ? statsState.recordsMuscle : "",
@@ -948,7 +957,9 @@ function recordTileHTML(record, actionID, actionName, inPeriod, allTime) {
 function openRecordHistory(actionID, key) {
     var record = recordCache[actionID + ":" + key];
     TRModal.open({ eyebrow: "Record history", title: record ? record.label : "Record", body: `<div class="gear-empty">Loading…</div>` });
-    statsGet("auth/records/history?action_id=" + actionID + "&key=" + encodeURIComponent(key), function(result) {
+    // From the type page with a tag chosen, the history is the tag's too, like its tiles.
+    var tag = statsState.tab === "types" ? typeTagQuery() : "";
+    statsGet("auth/records/history?action_id=" + actionID + "&key=" + encodeURIComponent(key) + tag, function(result) {
         var history = result.history;
         var shape = { key: key, kind: result.kind, sport: record ? record.sport : "" };
         var rows = history.slice().reverse().map(function(entry, index) {
@@ -1001,6 +1012,7 @@ function drawRecordHistory(shape, history) {
 // openStatisticsType jumps to the Activity types tab with one type chosen.
 function openStatisticsType(actionID) {
     statsState.typesActionID = actionID;
+    statsState.typesTag = "";
     var select = document.getElementById("types-action");
     if (statsState.loaded.types && select) {
         select.value = actionID;
@@ -1054,8 +1066,38 @@ function typeOptionGroups(actions) {
 
 function chooseStatisticsType(actionID) {
     statsState.typesActionID = actionID;
+    // A tag belongs to the type it was chosen on: another type may not use it.
+    statsState.typesTag = "";
     writeStatisticsURL();
     loadTypeStatistics();
+}
+
+// chooseStatisticsTag narrows the type page to its activities carrying one tag (Run →
+// Treadmill): totals, trend, heatmap and the period's records alike.
+function chooseStatisticsTag(tag) {
+    statsState.typesTag = tag;
+    writeStatisticsURL();
+    loadTypeStatistics();
+}
+
+// placeTypeTags fills the tag selector with the tags used on this type (available_tags from
+// the API), keeping the current choice, and hides it when the type has none.
+function placeTypeTags(available) {
+    var tags = (available || []).slice();
+    if (statsState.typesTag && tags.indexOf(statsState.typesTag) === -1) {
+        tags.push(statsState.typesTag);
+    }
+    var select = document.getElementById("types-tag");
+    select.innerHTML = `<option value="">All</option>` + tags.map(function(slug) {
+        return `<option value="${escapeStat(slug)}">${escapeStat(tagLabel(slug))}</option>`;
+    }).join("");
+    select.value = statsState.typesTag;
+    document.getElementById("types-tag-field").hidden = tags.length === 0;
+}
+
+// typeTagQuery is the tag filter as an extra query parameter ("" without one).
+function typeTagQuery() {
+    return statsState.typesTag ? "&tag=" + encodeURIComponent(statsState.typesTag) : "";
 }
 
 function chooseTypePeriod(key) {
@@ -1114,11 +1156,12 @@ function loadTypeStatistics() {
     if (!range.start || !range.end) {
         return;
     }
-    document.getElementById("types-workouts-link").href = "/exercises?action=" + actionID;
+    document.getElementById("types-workouts-link").href = "/exercises?action=" + actionID + typeTagQuery();
 
-    var query = "?start=" + range.start + "&end=" + range.end;
+    var query = "?start=" + range.start + "&end=" + range.end + typeTagQuery();
     statsGet("auth/actions/" + actionID + "/statistics" + query, function(result) {
         statsState.typesStatistics = result.statistics;
+        placeTypeTags(result.available_tags);
         placeTypeStatistics(result.statistics);
         if (result.statistics.totals.distances.length) {
             statsGet("auth/actions/" + actionID + "/heatmap" + query, function(heatmap) {
@@ -1127,7 +1170,7 @@ function loadTypeStatistics() {
         }
     });
     // The period's bests: the same records, limited to the chosen days.
-    statsGet("auth/records?action_id=" + actionID + "&start=" + range.start + "&end=" + range.end, function(result) {
+    statsGet("auth/records?action_id=" + actionID + "&start=" + range.start + "&end=" + range.end + typeTagQuery(), function(result) {
         var group = result.records[0];
         var panel = document.getElementById("types-records-panel");
         panel.hidden = !group || !group.records.length;
@@ -2011,6 +2054,7 @@ function bindStatisticsActions() {
     }, 'keydown');
     on_action(body, {
         chooseStatisticsType: function(element) { chooseStatisticsType(element.value); },
+        chooseStatisticsTag: function(element) { chooseStatisticsTag(element.value); },
         loadTypeStatistics: function() { loadTypeStatistics(); },
         chooseSeason: function() { chooseSeason(); }
     }, 'change');

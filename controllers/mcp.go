@@ -36,6 +36,7 @@ type mcpListExercisesArgs struct {
 	From        string `json:"from,omitempty" jsonschema:"only activities on or after this date; accepts YYYY-MM-DD or an RFC3339 timestamp"`
 	To          string `json:"to,omitempty" jsonschema:"only activities on or before this date; accepts YYYY-MM-DD or an RFC3339 timestamp"`
 	HasDistance bool   `json:"has_distance,omitempty" jsonschema:"when true, only activities that recorded a distance (runs, rides, etc.)"`
+	Tag         string `json:"tag,omitempty" jsonschema:"only workouts with an activity carrying this tag (with action, the same activity must match both, e.g. Run + treadmill). One of: race, long-run, workout, commute, treadmill, indoor-trainer, virtual, trail, gravel, mtb, for-a-cause, recovery, with-pet, with-kid"`
 	Sort        string `json:"sort,omitempty" jsonschema:"sort key: date (default), distance, duration, weight or reps"`
 	Order       string `json:"order,omitempty" jsonschema:"sort direction: desc (default, newest/largest first) or asc"`
 	Limit       int    `json:"limit,omitempty" jsonschema:"maximum number of activities to return (default 20, max 100)"`
@@ -56,12 +57,14 @@ type mcpPersonalRecordsArgs struct {
 	Key    string `json:"key,omitempty" jsonschema:"with action: one record's key (e.g. effort_5000, heaviest_set) to also return its full history of improvements"`
 	From   string `json:"from,omitempty" jsonschema:"only the bests set on or after this day, YYYY-MM-DD — e.g. this year's fastest 5 km. Each then says whether it is also the all-time record"`
 	To     string `json:"to,omitempty" jsonschema:"only the bests set on or before this day, YYYY-MM-DD"`
+	Tag    string `json:"tag,omitempty" jsonschema:"only activities carrying this tag, e.g. treadmill for the fastest treadmill 5 km or trail for trail runs; the all-time comparison is then within the tag too. Same vocabulary as list_workouts"`
 }
 
 type mcpActivityTypeStatisticsArgs struct {
 	Action string `json:"action" jsonschema:"the activity type: its name (e.g. Run, Bench Press), a name fragment that matches one type, or its action_id"`
 	From   string `json:"from,omitempty" jsonschema:"first day, YYYY-MM-DD (default 365 days before to)"`
 	To     string `json:"to,omitempty" jsonschema:"last day, YYYY-MM-DD (default today)"`
+	Tag    string `json:"tag,omitempty" jsonschema:"only activities of the type carrying this tag, e.g. treadmill or trail. Same vocabulary as list_workouts"`
 }
 
 type mcpListSeasonsArgs struct {
@@ -218,11 +221,11 @@ func buildMCPServer(userID uuid.UUID) *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "list_workouts",
 		Description: "Search the user's logged workouts and return a slim, ranked list — the way to find relevant training without pulling everything. This is also how to count workouts: total, limit and offset are all measured in workouts. " +
-			"Each result is one workout (a training session) with its id, date, source (strava/hevy/manual), note, metrics summed across the whole session (distance, duration, reps, top weight, set count), has_streams and counts_toward_goal, plus the activities it was made of. " +
+			"Each result is one workout (a training session) with its id, date, source (strava/hevy/manual), note, metrics summed across the whole session (distance, duration, reps, top weight, set count), has_streams and counts_toward_goal, plus the activities it was made of, each with its tags (treadmill, trail, race, …). " +
 			"An activity is one exercise type within the workout (a run, a bench press) and carries its own id and metrics; a workout can hold several, and can hold NONE — the user often logs that they trained without recording what they did, so activity_count 0 is normal, not an error or missing data. " +
-			"Filter by action (exercise type), free-text query (notes + type name), from/to date range and has_distance; sort by date (default), distance, duration, weight or reps in asc/desc order; paginate with limit (default 20, max 100) and offset. The response reports total and has_more. " +
+			"Filter by action (exercise type), tag (e.g. treadmill, virtual, trail), free-text query (notes + type name), from/to date range and has_distance; sort by date (default), distance, duration, weight or reps in asc/desc order; paginate with limit (default 20, max 100) and offset. The response reports total and has_more. " +
 			"Filters select WORKOUTS: a workout matches when any activity in it matches, and the result still lists all of its activities and the whole session's totals. " +
-			"For per-set detail, tags and description, drill into one activity with get_activity by that activity's id; for the soundtrack use get_activity_soundtrack, which takes the workout id.",
+			"For per-set detail and description, drill into one activity with get_activity by that activity's id; for the soundtrack use get_activity_soundtrack, which takes the workout id.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args mcpListExercisesArgs) (*mcp.CallToolResult, mcpWorkoutsOutput, error) {
 		filter, err := activityFeedFilterFromSearchArgs(args)
 		if err != nil {
@@ -253,7 +256,7 @@ func buildMCPServer(userID uuid.UUID) *mcp.Server {
 			"Distance sports: fastest 1 km, 1 mile, 5 km, 10 km, half marathon and marathon on foot, fastest 10/20/40/100 km on a bike (from the GPS stream, stopwatch time), plus longest distance, longest duration and most climbing. Strength: heaviest set, estimated one-rep max (Epley, sets of 1–10 reps), most reps in a set, most volume (weight × reps) in one workout. " +
 			"Pass action to narrow to one type, and key with it (e.g. effort_5000) for the record's full history. Pass from/to for the bests inside a period instead (this season, this year), each flagged all_time_record or carrying the all_time_best to compare with. Records count every logged workout, including ones excluded from the weekly goal; hidden duplicates and deleted workouts are left out.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args mcpPersonalRecordsArgs) (*mcp.CallToolResult, models.MCPPersonalRecords, error) {
-		records, err := assemblePersonalRecords(userID, args.Action, args.Key, args.From, args.To, time.Now())
+		records, err := assemblePersonalRecords(userID, args.Action, args.Key, args.From, args.To, args.Tag, time.Now())
 		if err != nil {
 			return nil, models.MCPPersonalRecords{}, err
 		}
@@ -265,7 +268,7 @@ func buildMCPServer(userID uuid.UUID) *mcp.Server {
 		Description: "Get one activity type's statistics over a date range (default the last 365 days): totals per unit, per-activity averages, the range's bests, sensor averages (heart rate, cadence, power, elevation gain) and a trend with one point per activity (distance, pace and speed, average heart rate, top set, estimated one-rep max). " +
 			"Use the trend to answer whether the user is getting faster, stronger or fitter without fetching workouts one by one. For all-time bests use get_personal_records.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args mcpActivityTypeStatisticsArgs) (*mcp.CallToolResult, models.MCPActivityTypeStatistics, error) {
-		stats, err := assembleActivityTypeStatistics(userID, args.Action, args.From, args.To, time.Now())
+		stats, err := assembleActivityTypeStatistics(userID, args.Action, args.From, args.To, args.Tag, time.Now())
 		if err != nil {
 			return nil, models.MCPActivityTypeStatistics{}, err
 		}
@@ -450,6 +453,12 @@ func activityFeedFilterFromSearchArgs(args mcpListExercisesArgs) (models.Activit
 		Limit:       limitOrDefault(args.Limit),
 		Offset:      args.Offset,
 	}
+
+	tag, err := models.ParseTagFilter(args.Tag)
+	if err != nil {
+		return filter, err
+	}
+	filter.Tag = tag
 
 	if value := strings.TrimSpace(args.From); value != "" {
 		parsed, err := parseActivityFeedTime(value)

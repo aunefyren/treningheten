@@ -965,6 +965,32 @@ Date.prototype.addDays = function(days) {
     return date;
 }
 
+// Activity tag vocabulary (mirrors models/tag.go). Strava owns Race, Long Run, Workout,
+// Commute (commute + workout_type) and Virtual, Trail, Gravel, MTB (the sport-type variants);
+// it adds Treadmill and Indoor Trainer (trainer on foot / on a bike) without ever removing
+// them; the rest are user-only because Strava's public API does not expose them.
+var ACTIVITY_TAGS = [
+    { slug: "race", label: "Race" },
+    { slug: "long-run", label: "Long Run" },
+    { slug: "workout", label: "Workout" },
+    { slug: "commute", label: "Commute" },
+    { slug: "treadmill", label: "Treadmill" },
+    { slug: "indoor-trainer", label: "Indoor Trainer" },
+    { slug: "virtual", label: "Virtual" },
+    { slug: "trail", label: "Trail" },
+    { slug: "gravel", label: "Gravel" },
+    { slug: "mtb", label: "MTB" },
+    { slug: "for-a-cause", label: "For a Cause" },
+    { slug: "recovery", label: "Recovery" },
+    { slug: "with-pet", label: "With Pet" },
+    { slug: "with-kid", label: "With Kid" },
+];
+
+function tagLabel(slug) {
+    const tag = ACTIVITY_TAGS.find(t => t.slug === slug);
+    return tag ? tag.label : slug;
+}
+
 // escapeHTML makes a value safe to interpolate into markup, attributes included (keep them
 // double-quoted). Every user-supplied value goes through it: the server stores input as typed.
 // Some pages still define an identical local copy.

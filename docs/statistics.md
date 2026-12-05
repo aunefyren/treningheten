@@ -70,9 +70,10 @@ is hidden for `all`, where they are the same records). A workout with no activit
 
 ## Personal records
 
-`GET /api/auth/records[?action_id=][&start=][&end=]` → `APIGetPersonalRecords`, and
-`GET /api/auth/records/history?action_id=&key=` → `APIGetPersonalRecordHistory`
-(`controllers/records.go`).
+`GET /api/auth/records[?action_id=][&start=][&end=][&tag=]` → `APIGetPersonalRecords`, and
+`GET /api/auth/records/history?action_id=&key=[&tag=]` → `APIGetPersonalRecordHistory`
+(`controllers/records.go`). A `tag` limits every candidate, the all-time comparison included,
+to activities carrying it: the fastest **treadmill** 5 km. An unknown tag is a `400`.
 
 Records are computed on read. Each one is a series of candidates (one per activity or set);
 `recordProgression` sorts them by date and keeps each one that beat everything before it. The
@@ -178,8 +179,8 @@ replaced the earlier all-NULL rollup backfill, which couldn't pick up a new colu
 
 ## Activity types
 
-`GET /api/auth/actions/:action_id/statistics?start=&end=` → `APIGetActionStatistics`, and
-`GET /api/auth/actions/:action_id/heatmap?start=&end=` → `APIGetActionHeatmap`. Both take whole
+`GET /api/auth/actions/:action_id/statistics?start=&end=[&tag=]` → `APIGetActionStatistics`, and
+`GET /api/auth/actions/:action_id/heatmap?start=&end=[&tag=]` → `APIGetActionHeatmap`. Both take whole
 days (`YYYY-MM-DD`; an RFC 3339 timestamp is still accepted from older clients). The
 statistics endpoint resolves the action with `GetVisibleActionByID`, so another user's
 [private activity type](exercises.md#private-activity-types) is unknown (400). The numbers
@@ -187,6 +188,16 @@ are always the caller's own activities.
 
 The type dropdown groups the types the user has logged with `<optgroup>`s: one per category,
 strength split by muscle group ("Strength: Legs"), alphabetical inside each.
+
+**Tag filter.** Next to the type, a **Tag** selector narrows the page to that type's activities
+carrying one tag (Run → Treadmill, Bicycling → Virtual). It applies to the statistics, the
+heatmap, the period's bests and a record's history opened from them, and is kept in the URL as
+`?tag=`. The statistics response lists the tags used on the type in `available_tags` (any
+period), and the selector is hidden when there are none. Choosing another type clears it. The
+filter lives in `database.StatisticsFilter.Tag`: a workout counts when one of its activities of
+the type carries the tag. The overview, the Records tab and Wrapped stay unfiltered; virtual
+and trail activities count there under their parent type
+([strava.md](strava.md#data-conversion)).
 
 `buildActionStatistics` returns:
 
@@ -210,7 +221,7 @@ period (`/records?action_id=&start=&end=`), every key including best efforts and
 max. A tile that is also the all-time record says so; otherwise it shows the record to compare
 with. With **All time** selected every tile is the all-time record, so the badges and the
 comparison line are left out, and so is the **All-time records** header button (it would lead
-to the same numbers); every other period, Custom included, keeps both. A tile opens the record's all-time history. The page links to `/exercises?action=<id>`. The heatmap
+to the same numbers); every other period, Custom included, keeps both. A tile opens the record's all-time history. The page links to `/exercises?action=<id>` (plus `&tag=` when one is chosen). The heatmap
 endpoint returns only GPS tracks, so the statistics response never carries raw streams; see
 [heatmap.md](heatmap.md).
 

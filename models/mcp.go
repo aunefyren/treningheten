@@ -123,7 +123,7 @@ type MCPBestEffort struct {
 // MCPActivitySummary is the slim, aggregated view of one activity (operation), nested inside
 // the workout it belongs to in the list_workouts search. It mirrors the /exercises timeline's
 // query-time aggregation: per-set distance/time/reps are SUMmed and the heaviest set weight is
-// TopWeight, so it never loads the operation/set/stream tree. For per-set detail, tags,
+// TopWeight, so it never loads the operation/set/stream tree. For per-set detail,
 // description and soundtrack, drill into one activity with get_activity by its id.
 type MCPActivitySummary struct {
 	ID                   string     `json:"id" jsonschema:"stable id for this activity (the operation id); pass to get_activity, get_activity_streams or get_activity_soundtrack"`
@@ -132,6 +132,7 @@ type MCPActivitySummary struct {
 	Action               string     `json:"action" jsonschema:"the exercise type, e.g. Run, Bicycling, Weight Training, or a specific movement like Bench Press"`
 	Type                 string     `json:"type" jsonschema:"moving, timing or lifting"`
 	Note                 string     `json:"note,omitempty" jsonschema:"the user's short manual note on this activity"`
+	Tags                 []string   `json:"tags,omitempty" jsonschema:"the activity's tags, e.g. treadmill (a run on a treadmill), virtual (Zwift), trail, race; filter on one with list_workouts' tag"`
 	Distance             float64    `json:"distance" jsonschema:"total distance summed across the activity's sets, in distance_unit"`
 	DistanceUnit         string     `json:"distance_unit,omitempty"`
 	DurationSeconds      Seconds    `json:"duration_seconds" jsonschema:"total elapsed time summed across the activity's sets, in seconds"`

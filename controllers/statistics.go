@@ -329,7 +329,23 @@ func APIGetActionStatistics(context *gin.Context) {
 		return
 	}
 
-	filter := database.StatisticsFilter{Start: &start, End: &end, ActionID: &actionID}
+	tag, err := models.ParseTagFilter(context.Query("tag"))
+	if err != nil {
+		context.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		context.Abort()
+		return
+	}
+	// The tags offered on the type page: every tag used on this type, whatever the period
+	// or the current tag filter, so switching tags never empties the selector.
+	availableTags, err := database.GetUsedTagsForUser(userID, &actionID)
+	if err != nil {
+		logger.Log.Error("Failed to get used tags for statistics. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get tags."})
+		context.Abort()
+		return
+	}
+
+	filter := database.StatisticsFilter{Start: &start, End: &end, ActionID: &actionID, Tag: tag}
 	activities, err := database.GetStatisticsActivityRows(userID, filter)
 	if err != nil {
 		logger.Log.Error("Failed to get activities for statistics. Error: " + err.Error())
@@ -367,7 +383,7 @@ func APIGetActionStatistics(context *gin.Context) {
 		stats.Media = computeActionMediaStatistics(playback)
 	}
 
-	context.JSON(http.StatusOK, gin.H{"message": "Action statistics retrieved.", "statistics": stats})
+	context.JSON(http.StatusOK, gin.H{"message": "Action statistics retrieved.", "statistics": stats, "available_tags": availableTags})
 }
 
 // APIGetActionHeatmap returns the GPS tracks of one activity type over a period, for the
@@ -395,7 +411,14 @@ func APIGetActionHeatmap(context *gin.Context) {
 		return
 	}
 
-	tracks, err := database.GetActionTracksForUser(userID, database.StatisticsFilter{Start: &start, End: &end, ActionID: &actionID})
+	tag, err := models.ParseTagFilter(context.Query("tag"))
+	if err != nil {
+		context.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		context.Abort()
+		return
+	}
+
+	tracks, err := database.GetActionTracksForUser(userID, database.StatisticsFilter{Start: &start, End: &end, ActionID: &actionID, Tag: tag})
 	if err != nil {
 		logger.Log.Error("Failed to get tracks for heatmap. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get tracks."})
@@ -625,7 +648,7 @@ func APIGetStatisticsOverview(context *gin.Context) {
 		context.Abort()
 		return
 	}
-	groups, err := computePersonalRecords(userID, nil, recordRange{}, now)
+	groups, err := computePersonalRecords(userID, nil, "", recordRange{}, now)
 	if err != nil {
 		logger.Log.Info("Failed to get records for overview. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get personal records."})

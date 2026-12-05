@@ -34,6 +34,7 @@ type seedActivity struct {
 	cadence      *int
 	elevation    *float64
 	streams      *models.StravaActivityStreams
+	tags         models.TagList
 }
 
 // seedWorkout inserts a day, a workout on it and its activities, returning the operation ids.
@@ -70,6 +71,7 @@ func seedWorkout(t *testing.T, userID uuid.UUID, date time.Time, countsTowardGoa
 			Enabled: true, ExerciseID: exercise.ID, ActionID: &actionID, Type: activity.kind,
 			DistanceUnit: unit, WeightUnit: weightUnit,
 			AvgHeartrate: activity.avgHR, MaxHeartrate: activity.maxHR, AvgCadence: activity.cadence, ElevationGainM: activity.elevation,
+			Tags: activity.tags,
 		}
 		op.ID = uuid.New()
 		if err := database.Instance.Omit(clause.Associations).Create(&op).Error; err != nil {

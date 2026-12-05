@@ -41,6 +41,7 @@ const activityFeedSelectColumns = "o.id AS operation_id, " +
 	"MAX(o.temp_c) AS temp_c, " +
 	"MAX(o.elevation_gain_m) AS elevation_gain_m, " +
 	"MAX(o.avg_watts) AS avg_watts, " +
+	"MAX(o.tags) AS tags, " +
 	"e.hevy_workout_id AS hevy_workout_id, " +
 	"e.counts_toward_goal AS counts_toward_goal, " +
 	"e.private AS private"
@@ -91,6 +92,15 @@ func sessionFeedBase(userID uuid.UUID, filter models.ActivityFeedFilter) *gorm.D
 	}
 	if filter.ActionID != nil {
 		query = query.Where("EXISTS (SELECT 1 FROM operations AS fo WHERE fo.exercise_id = e.id AND fo.enabled = true AND fo.action_id = ?)", *filter.ActionID)
+	}
+	if filter.Tag != "" {
+		// With a type filter too, the same activity must match both: "Run tagged treadmill".
+		tagged := Instance.Table("operations AS fo").Select("1").
+			Where("fo.exercise_id = e.id AND fo.enabled = true AND fo.tags LIKE ?", tagPattern(filter.Tag))
+		if filter.ActionID != nil {
+			tagged = tagged.Where("fo.action_id = ?", *filter.ActionID)
+		}
+		query = query.Where("EXISTS (?)", tagged)
 	}
 	if name := strings.TrimSpace(filter.ActionName); name != "" {
 		query = query.Where("EXISTS (SELECT 1 FROM operations AS fo JOIN actions AS fa ON fo.action_id = fa.id WHERE fo.exercise_id = e.id AND fo.enabled = true AND LOWER(fa.name) LIKE ?)", "%"+strings.ToLower(name)+"%")
@@ -219,6 +229,39 @@ func GetSessionFeedForUser(userID uuid.UUID, filter models.ActivityFeedFilter) (
 	}
 
 	return sessions, total, nil
+}
+
+// GetUsedTagsForUser returns the tags on the user's visible activities, optionally of one
+// type, in vocabulary order: what a tag filter can offer without listing tags that would
+// match nothing. Tags are merged in Go because the column is a JSON array string.
+func GetUsedTagsForUser(userID uuid.UUID, actionID *uuid.UUID) ([]string, error) {
+	var lists []models.TagList
+	query := Instance.Table("operations AS o").
+		Joins("JOIN exercises AS e ON o.exercise_id = e.id AND e.enabled = true AND e.is_on = true").
+		Joins("JOIN exercise_days AS d ON e.exercise_day_id = d.id AND d.enabled = true").
+		Where("o.enabled = true").
+		Where("d.user_id = ?", userID).
+		Where("o.tags IS NOT NULL")
+	if actionID != nil {
+		query = query.Where("o.action_id = ?", *actionID)
+	}
+	if record := query.Pluck("o.tags", &lists); record.Error != nil {
+		return nil, record.Error
+	}
+
+	used := map[string]bool{}
+	for _, list := range lists {
+		for _, tag := range list {
+			used[tag] = true
+		}
+	}
+	tags := []string{}
+	for _, tag := range models.ValidTags {
+		if used[tag] {
+			tags = append(tags, tag)
+		}
+	}
+	return tags, nil
 }
 
 // getActivityRowsForExercises loads every enabled activity of the given sessions, keyed by

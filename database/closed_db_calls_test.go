@@ -109,6 +109,7 @@ var closedDBCalls = []struct {
 	{"GetAmountOfEnabledUsers", true, func() error { _, err := GetAmountOfEnabledUsers(); return err }},
 	{"GetAuthorizationCodeByHash", true, func() error { _, err := GetAuthorizationCodeByHash(""); return err }},
 	{"GetBestEffortRowsForUser", true, func() error { _, err := GetBestEffortRowsForUser(uuid.UUID{}); return err }},
+	{"GetBestEffortRowsForUserWithTag", true, func() error { _, err := GetBestEffortRowsForUserWithTag(uuid.UUID{}, ""); return err }},
 	{"GetBestEffortsForOperation", true, func() error { _, err := GetBestEffortsForOperation(uuid.UUID{}, uuid.UUID{}); return err }},
 	{"GetCarryOverUseForGoalWithinWeek", true, func() error { _, err := GetCarryOverUseForGoalWithinWeek(time.Time{}, uuid.UUID{}); return err }},
 	{"GetCarryOverUsesForGoalIDsBetweenDates", true, func() error {
@@ -247,6 +248,7 @@ var closedDBCalls = []struct {
 	{"GetUnviewedWheelviewByUserID", true, func() error { _, _, err := GetUnviewedWheelviewByUserID(uuid.UUID{}); return err }},
 	{"GetUsedInviteByRecipientID", true, func() error { _, err := GetUsedInviteByRecipientID(uuid.UUID{}); return err }},
 	{"GetUsedSickleaveForGoalWithinWeek", true, func() error { _, err := GetUsedSickleaveForGoalWithinWeek(time.Time{}, uuid.UUID{}); return err }},
+	{"GetUsedTagsForUser", true, func() error { _, err := GetUsedTagsForUser(uuid.UUID{}, &uuid.UUID{}); return err }},
 	{"GetUserByIDIncludingDisabled", true, func() error { _, err := GetUserByIDIncludingDisabled(uuid.UUID{}); return err }},
 	{"GetUserEmailByUserID", true, func() error { _, _, err := GetUserEmailByUserID(uuid.UUID{}); return err }},
 	{"GetUserIDsWithMediaConnections", true, func() error { _, err := GetUserIDsWithMediaConnections(); return err }},

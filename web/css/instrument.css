@@ -1505,6 +1505,35 @@
     white-space: nowrap;
 }
 
+/* The activity's tags (Treadmill, Trail, …): small outlined chips, between the name and the
+   metrics in a breakdown row and on their own line under a one-activity card's metrics,
+   quieter than the metrics so the card still reads name → numbers. */
+.feed-row-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.3rem;
+}
+
+.feed-activity-tags {
+    flex: 0 1 auto;
+    display: flex;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.feed-tag {
+    flex: 0 0 auto;
+    padding: 0 0.45em;
+    border: 1px solid var(--inset-border);
+    border-radius: 1em;
+    font-size: 0.7rem;
+    line-height: 1.5;
+    color: var(--lightblue);
+    white-space: nowrap;
+}
+
 /* A long session's fold: "Show N more" reads as the next row of the list — unboxed, in the
    names column, the chevron in the icon column — not a control bolted onto the card. It is a
    real <button> (keyboard, aria-expanded) reset like the settings accordion's tab. */

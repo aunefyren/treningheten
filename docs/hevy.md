@@ -162,6 +162,9 @@ tree, idempotent by `Exercise.HevyWorkoutID`:
   `Operation.Note` (the frontend uses the note as the title fallback).
   Hevy's **Treadmill** exercise is resolved first: it becomes the curated Run with
   `Tags = [treadmill]`, never its own action (see the catalog seed above).
+- The catalog is shared with Strava: a Strava HIIT, stair-stepper, climbing or skating activity
+  lands on the catalog's HIIT, Stair Machine (Steps), Climbing or Skating type
+  ([strava.md](strava.md#data-conversion)).
 - **Older custom imports:** before private actions, a custom exercise with no namesake was
   stored as `ActionID=nil` with its title in `Operation.Note`. `backfillHevyCustomActions`
   (run from `Migrate()`) fixes those once, per user and title (ignoring case):

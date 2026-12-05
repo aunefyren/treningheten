@@ -41,6 +41,7 @@ func TestStravaDerivedTags(t *testing.T) {
 		{"gravel ride", models.StravaGetActivitiesRequestReply{SportType: "GravelRide"}, []string{models.TagGravel}},
 		{"mountain bike ride", models.StravaGetActivitiesRequestReply{SportType: "MountainBikeRide"}, []string{models.TagMTB}},
 		{"e-mountain bike ride", models.StravaGetActivitiesRequestReply{SportType: "EMountainBikeRide"}, []string{models.TagMTB}},
+		{"virtual row", models.StravaGetActivitiesRequestReply{SportType: "VirtualRow"}, []string{models.TagVirtual}},
 	}
 
 	for _, tt := range tests {

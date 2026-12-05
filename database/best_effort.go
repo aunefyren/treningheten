@@ -36,8 +36,14 @@ func ReplaceBestEffortsForOperation(operationID uuid.UUID, userID uuid.UUID, eff
 // day, enabled and switched-on workout (so hidden duplicates and deleted workouts drop out),
 // enabled activity with an activity type.
 func GetBestEffortRowsForUser(userID uuid.UUID) ([]models.BestEffortRow, error) {
+	return GetBestEffortRowsForUserWithTag(userID, "")
+}
+
+// GetBestEffortRowsForUserWithTag is GetBestEffortRowsForUser limited to activities carrying
+// tag (a validated slug; "" for all): the records of "Run tagged treadmill".
+func GetBestEffortRowsForUserWithTag(userID uuid.UUID, tag string) ([]models.BestEffortRow, error) {
 	rows := []models.BestEffortRow{}
-	record := Instance.Table("best_efforts AS be").
+	query := Instance.Table("best_efforts AS be").
 		Select("be.operation_id AS operation_id, d.id AS exercise_day_id, o.action_id AS action_id, a.strava_name AS strava_name, "+
 			"be.distance_m AS distance_m, be.elapsed_seconds AS elapsed_seconds, d.date AS date, e.time AS time").
 		Joins("JOIN operations AS o ON o.id = be.operation_id AND o.enabled = true").
@@ -46,8 +52,8 @@ func GetBestEffortRowsForUser(userID uuid.UUID) ([]models.BestEffortRow, error) 
 		Joins("JOIN exercise_days AS d ON d.id = e.exercise_day_id AND d.enabled = true").
 		Where("d.user_id = ?", userID).
 		Where("be.user_id = ?", userID).
-		Where("be.deleted_at IS NULL").
-		Scan(&rows)
+		Where("be.deleted_at IS NULL")
+	record := whereTag(query, "o.tags", tag).Scan(&rows)
 	return rows, record.Error
 }
 

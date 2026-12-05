@@ -88,8 +88,9 @@ func TestStravaSyncTreadmillTagAndKeptActivityType(t *testing.T) {
 }
 
 // Strava sport-type variants keep their parent type with a tag instead of falling back to
-// Workout; e-bikes get their own type. An activity that landed on Workout before the variants
-// existed is fixed on its next sync.
+// Workout; e-bikes get their own type; sports with a Hevy catalog type land on it when the
+// catalog is there and on Workout when it isn't. An activity that landed on Workout before the
+// variants existed is fixed on its next sync.
 func TestStravaSyncSportVariants(t *testing.T) {
 	h := newAPIHarness(t)
 	fake := withStrava(t)
@@ -102,6 +103,17 @@ func TestStravaSyncSportVariants(t *testing.T) {
 		stravaActivity(3003, "EBikeRide", todayAt(5), nil, false),
 		stravaActivity(3004, "EMountainBikeRide", todayAt(7), nil, false),
 		stravaActivity(3005, "GravelRide", todayAt(9), nil, false),
+		stravaActivity(3006, "VirtualRow", todayAt(10), nil, false),
+		stravaActivity(3007, "HighIntensityIntervalTraining", todayAt(11), nil, false),
+		stravaActivity(3008, "RockClimbing", todayAt(12), nil, false),
+	}
+
+	// The Hevy catalog's HIIT type is seeded; its Climbing type isn't.
+	hiitTemplate := models.StravaHevyCatalogSports["HighIntensityIntervalTraining"]
+	hiit := models.Action{Name: "HIIT", Type: "timing", Enabled: true, HevyTemplateID: &hiitTemplate}
+	hiit.ID = uuid.New()
+	if err := database.Instance.Create(&hiit).Error; err != nil {
+		t.Fatal(err)
 	}
 
 	user, token := h.user("variants@strava.test", false)
@@ -117,6 +129,8 @@ func TestStravaSyncSportVariants(t *testing.T) {
 		{"3003", "EBikeRide", []string{}},
 		{"3004", "EBikeRide", []string{models.TagMTB}},
 		{"3005", "Ride", []string{models.TagGravel}},
+		{"3006", "Rowing", []string{models.TagVirtual}},
+		{"3008", "Workout", []string{}},
 	}
 	for _, tc := range cases {
 		op := syncedOperation(t, user.ID, tc.stravaID)
@@ -126,6 +140,10 @@ func TestStravaSyncSportVariants(t *testing.T) {
 		if len(op.Tags) != len(tc.wantTags) || (len(tc.wantTags) > 0 && !slices.Equal([]string(op.Tags), tc.wantTags)) {
 			t.Errorf("activity %s: tags %v, want %v", tc.stravaID, op.Tags, tc.wantTags)
 		}
+	}
+
+	if op := syncedOperation(t, user.ID, "3007"); op.ActionID == nil || *op.ActionID != hiit.ID {
+		t.Errorf("HIIT activity on %v, want the Hevy catalog's HIIT type", op.Action)
 	}
 
 	// A Zwift ride synced before the variants: on Workout, no sport type stored.

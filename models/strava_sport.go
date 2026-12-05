@@ -19,11 +19,25 @@ var StravaSportVariants = map[string]StravaSportVariant{
 	"GravelRide":        {Parent: "Ride", Tag: TagGravel},
 	"MountainBikeRide":  {Parent: "Ride", Tag: TagMTB},
 	"EMountainBikeRide": {Parent: "EBikeRide", Tag: TagMTB},
+	"VirtualRow":        {Parent: "Rowing", Tag: TagVirtual},
+}
+
+// StravaHevyCatalogSports maps Strava sport types without a curated activity type onto the
+// Hevy catalog type for the same activity (sport type → Hevy template id), so an imported
+// HIIT session or climbing day lands where a Hevy one does instead of on the generic Workout.
+// The catalog is only seeded when Hevy is enabled; without it these fall back to Workout.
+// Catalog rows get no StravaName: these sports have no cadence, pace or best efforts to drive.
+var StravaHevyCatalogSports = map[string]string{
+	"HighIntensityIntervalTraining": "023947AB", // HIIT
+	"StairStepper":                  "4377A52C", // Stair Machine (Steps)
+	"RockClimbing":                  "E23F1F2B", // Climbing
+	"IceSkate":                      "24A809EF", // Skating
+	"InlineSkate":                   "24A809EF", // Skating
 }
 
 // VirtualStravaSports are the sport types recorded in a virtual world (Zwift and the like):
 // their GPS trace is a fictional map, so the heatmap leaves them out.
-var VirtualStravaSports = []string{"VirtualRide", "VirtualRun"}
+var VirtualStravaSports = []string{"VirtualRide", "VirtualRun", "VirtualRow"}
 
 // IsRideSport reports whether a Strava sport type is ridden on a bike: those whose trainer
 // flag means an indoor trainer. The same set tracks the ride best efforts.

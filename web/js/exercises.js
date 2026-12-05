@@ -21,7 +21,8 @@ var feedState = {
     hasMore: false,
     loading: false,
     sessions: [],
-    actions: []
+    actions: [],
+    tag: ""
 };
 
 var feedSearchTimer = null;
@@ -77,6 +78,9 @@ function load_page(result) {
                     <select id="feed-type" class="feed-input" data-action="feedApplyControls">
                         <option value="">All activity types</option>
                     </select>
+                    <select id="feed-tag" class="feed-input" data-action="feedApplyControls" hidden>
+                        <option value="">All tags</option>
+                    </select>
                     <select id="feed-sort" class="feed-input" data-action="feedApplyControls">
                         ${sortOptionsHTML}
                     </select>
@@ -126,23 +130,46 @@ function escapeHTML(value) {
         .replace(/'/g, "&#39;");
 }
 
-// readFeedURL takes the activity type filter from ?action=<id>, so other pages (the
-// /statistics records and activity mix) can link straight to "all your runs".
+// readFeedURL takes the activity type filter from ?action=<id> and the tag filter from
+// ?tag=<slug>, so other pages (the /statistics records and activity mix) can link straight to
+// "all your runs" or "your treadmill runs".
 function readFeedURL() {
-    var action = new URLSearchParams(window.location.search).get("action");
-    feedState.actionID = action || "";
+    var params = new URLSearchParams(window.location.search);
+    feedState.actionID = params.get("action") || "";
+    feedState.tag = params.get("tag") || "";
 }
 
-// writeFeedURL keeps ?action= in step with the type filter, so the filtered list can be
+// writeFeedURL keeps ?action= and ?tag= in step with the filters, so the filtered list can be
 // reloaded, bookmarked or shared.
 function writeFeedURL() {
     var url = new URL(window.location.href);
-    if (feedState.actionID) {
-        url.searchParams.set("action", feedState.actionID);
-    } else {
-        url.searchParams.delete("action");
-    }
+    [["action", feedState.actionID], ["tag", feedState.tag]].forEach(function(pair) {
+        if (pair[1]) {
+            url.searchParams.set(pair[0], pair[1]);
+        } else {
+            url.searchParams.delete(pair[0]);
+        }
+    });
     window.history.replaceState({}, "", url);
+}
+
+// renderTagFilter fills the tag filter with the tags the API says are used on the current
+// type (available_tags), keeping the current choice listed even when it isn't, and hides the
+// filter when there is nothing to choose.
+function renderTagFilter(available) {
+    var select = document.getElementById("feed-tag");
+    if (!select) {
+        return;
+    }
+    var tags = (available || []).slice();
+    if (feedState.tag && tags.indexOf(feedState.tag) === -1) {
+        tags.push(feedState.tag);
+    }
+    select.innerHTML = `<option value="">All tags</option>` + tags.map(function(slug) {
+        return `<option value="${escapeHTML(slug)}">${escapeHTML(tagLabel(slug))}</option>`;
+    }).join("");
+    select.value = feedState.tag;
+    select.hidden = tags.length === 0;
 }
 
 // loadActions fills the type filter with the activity types the user has actually done
@@ -188,6 +215,7 @@ function feedApplyControls() {
     var sortOption = feedSortOptions.find(function(o) { return o.key === sortKey; }) || feedSortOptions[0];
 
     feedState.actionID = document.getElementById("feed-type").value || "";
+    feedState.tag = document.getElementById("feed-tag").value || "";
     feedState.sort = sortOption.sort;
     feedState.order = sortOption.order;
     feedState.q = document.getElementById("feed-q").value.trim();
@@ -226,6 +254,7 @@ function loadFeed(reset) {
     params.push("limit=" + feedState.limit);
     params.push("offset=" + feedState.offset);
     if (feedState.actionID) { params.push("action_id=" + encodeURIComponent(feedState.actionID)); }
+    if (feedState.tag) { params.push("tag=" + encodeURIComponent(feedState.tag)); }
     if (feedState.q) { params.push("q=" + encodeURIComponent(feedState.q)); }
     if (feedState.start) { params.push("start=" + encodeURIComponent(feedState.start)); }
     if (feedState.end) { params.push("end=" + encodeURIComponent(feedState.end)); }
@@ -255,6 +284,7 @@ function loadFeed(reset) {
             feedState.hasMore = !!result.has_more;
             feedState.offset += (result.sessions || []).length;
 
+            renderTagFilter(result.available_tags);
             renderFeed();
         }
     };
@@ -265,16 +295,16 @@ function loadFeed(reset) {
     xhttp.send();
 }
 
-// findMode: a metric sort or an activity-type filter means the user is hunting a specific
-// workout, so we show a flat (optionally ranked) list rather than day groups.
+// findMode: a metric sort, an activity-type filter or a tag filter means the user is hunting
+// a specific workout, so we show a flat (optionally ranked) list rather than day groups.
 function feedIsFindMode() {
-    return feedState.sort !== "date" || !!feedState.actionID;
+    return feedState.sort !== "date" || !!feedState.actionID || !!feedState.tag;
 }
 
 // feedHasFilters reports whether anything is narrowing the feed, so an empty result can tell
 // the difference between "nothing matched" and "nothing logged yet".
 function feedHasFilters() {
-    return !!(feedState.actionID || feedState.q || feedState.start || feedState.end || feedState.hasDistance);
+    return !!(feedState.actionID || feedState.tag || feedState.q || feedState.start || feedState.end || feedState.hasDistance);
 }
 
 function renderFeed() {
@@ -364,6 +394,8 @@ function feedSessionCard(session, opts) {
     var rank = opts.rank ? `<div class="feed-rank">${opts.rank}</div>` : "";
 
     var breakdown = collapsed || activities.length === 0 ? "" : feedActivitiesHTML(session);
+    // A collapsed card is its one activity, so that activity's tags go under its metrics.
+    var tags = collapsed ? feedTagChipsHTML(activities[0].tags) : "";
 
     // The title is the real link (keyboard focus, middle-click, a new tab); a click anywhere
     // else on the card is a shortcut to the same place (feedSessionClick).
@@ -375,6 +407,7 @@ function feedSessionCard(session, opts) {
                 <div class="feed-row-body">
                     <div class="feed-row-title"><a class="feed-title-name feed-session-link" href="/exercises/${session.exercise_day_id}">${escapeHTML(title)}</a>${note}${count}${noCount}${hidden}</div>
                     <div class="feed-row-metrics">${chips || "&nbsp;"}</div>
+                    ${tags ? `<div class="feed-row-tags">${tags}</div>` : ""}
                 </div>
                 ${when ? `<div class="feed-row-when">${when}</div>` : ""}
             </div>${breakdown}
@@ -454,12 +487,16 @@ function feedActivitiesHTML(session) {
         </div>`;
 }
 
-// feedActivityMatchesFilter reports whether an activity is what the current exercise filter or
-// search asked for, mirroring the server's match (action, or the action name / activity note
-// containing the search text).
+// feedActivityMatchesFilter reports whether an activity is what the current exercise filter,
+// tag filter or search asked for, mirroring the server's match (the action and the tag on the
+// same activity, or the action name / activity note containing the search text).
 function feedActivityMatchesFilter(item) {
-    if (feedState.actionID && item.action_id === feedState.actionID) {
-        return true;
+    if (feedState.actionID || feedState.tag) {
+        var actionMatches = !feedState.actionID || item.action_id === feedState.actionID;
+        var tagMatches = !feedState.tag || (item.tags || []).indexOf(feedState.tag) !== -1;
+        if (actionMatches && tagMatches) {
+            return true;
+        }
     }
     var q = (feedState.q || "").toLowerCase();
     if (!q) {
@@ -498,13 +535,24 @@ function feedActivityRow(item) {
         ? `<span class="feed-note" title="${escapeHTML(item.note)}">📝</span>`
         : "";
 
+    var tags = feedTagChipsHTML(item.tags);
+
     return `
         <div class="feed-activity">
             <div class="feed-activity-icon">${feedActionIcon(item)}</div>
             <div class="feed-activity-name">${escapeHTML(item.action_name || "Activity")}${note}</div>
+            ${tags ? `<div class="feed-activity-tags">${tags}</div>` : ""}
             <div class="feed-activity-metrics">${chips}</div>
         </div>
     `;
+}
+
+// feedTagChipsHTML renders an activity's tags (Treadmill, Trail, …) as small outlined chips,
+// or "" without any.
+function feedTagChipsHTML(tags) {
+    return (tags || []).map(function(slug) {
+        return `<span class="feed-tag">${escapeHTML(tagLabel(slug))}</span>`;
+    }).join("");
 }
 
 // feedActionIcon prefers the action's SVG logo, falling back to a type-based glyph.

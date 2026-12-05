@@ -63,7 +63,7 @@ shown. `resetActivityHeatmap` clears the layer group whenever the filter changes
 Only activities with GPS movement carry `latlng` streams; for any other activity type (or
 a period with no GPS data) the section stays hidden.
 
-Virtual rides and runs (`Operation.StravaSportType` `VirtualRide`/`VirtualRun`, see
+Virtual rides, runs and rows (`Operation.StravaSportType` `VirtualRide`/`VirtualRun`/`VirtualRow`, see
 `models.VirtualStravaSports`) are left out: their `latlng` traces a fictional map such as
 Zwift's Watopia, not a real route. They are Bicycling and Run activities since the
 sport-type variants ([strava.md](strava.md)), so they would otherwise land on the cycling

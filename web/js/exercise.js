@@ -1,28 +1,5 @@
-// Activity tag vocabulary (mirrors models/tag.go). Strava owns Race, Long Run, Workout,
-// Commute (commute + workout_type) and Virtual, Trail, Gravel, MTB (the sport-type variants);
-// it adds Treadmill and Indoor Trainer (trainer on foot / on a bike) without ever removing
-// them; the rest are user-only because Strava's public API does not expose them.
-const ACTIVITY_TAGS = [
-    { slug: "race", label: "Race" },
-    { slug: "long-run", label: "Long Run" },
-    { slug: "workout", label: "Workout" },
-    { slug: "commute", label: "Commute" },
-    { slug: "treadmill", label: "Treadmill" },
-    { slug: "indoor-trainer", label: "Indoor Trainer" },
-    { slug: "virtual", label: "Virtual" },
-    { slug: "trail", label: "Trail" },
-    { slug: "gravel", label: "Gravel" },
-    { slug: "mtb", label: "MTB" },
-    { slug: "for-a-cause", label: "For a Cause" },
-    { slug: "recovery", label: "Recovery" },
-    { slug: "with-pet", label: "With Pet" },
-    { slug: "with-kid", label: "With Kid" },
-];
-
-function tagLabel(slug) {
-    const tag = ACTIVITY_TAGS.find(t => t.slug === slug);
-    return tag ? tag.label : slug;
-}
+// The activity tag vocabulary (ACTIVITY_TAGS, tagLabel) lives in functions.js, shared with the
+// /exercises feed and /statistics.
 
 // The user's gear (`gearList`), the render helpers and the CRUD (createGear/updateGearField/
 // deleteGear) are shared with the /gear page — see web/js/gear-shared.js. This file keeps only

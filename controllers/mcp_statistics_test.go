@@ -127,7 +127,7 @@ func TestAssemblePersonalRecordsMCP(t *testing.T) {
 	w := newMCPStatsWorld(t)
 	now := time.Now()
 
-	all, err := assemblePersonalRecords(w.user.ID, "", "", "", "", now)
+	all, err := assemblePersonalRecords(w.user.ID, "", "", "", "", "", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestAssemblePersonalRecordsMCP(t *testing.T) {
 		t.Fatalf("activity types = %d, want 3", len(all.ActivityTypes))
 	}
 
-	runs, err := assemblePersonalRecords(w.user.ID, "run", "effort_1000", "", "", now)
+	runs, err := assemblePersonalRecords(w.user.ID, "run", "effort_1000", "", "", "", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestAssemblePersonalRecordsMCP(t *testing.T) {
 		t.Errorf("longest = %v, want 10 (the hidden marathon is out)", longest.Value)
 	}
 
-	rides, _ := assemblePersonalRecords(w.user.ID, "bicycling", "", "", "", now)
+	rides, _ := assemblePersonalRecords(w.user.ID, "bicycling", "", "", "", "", now)
 	for _, record := range rides.ActivityTypes[0].Records {
 		if record.Key == "effort_10000" && (record.SpeedKmh != 30 || record.PaceMinKm != 0) {
 			t.Errorf("ride 10 km = %+v, want 30 km/h", record)
@@ -172,7 +172,7 @@ func TestAssemblePersonalRecordsMCP(t *testing.T) {
 	}
 
 	// Bests inside a period: this month's 5 km is slower than the old record.
-	month, err := assemblePersonalRecords(w.user.ID, "run", "effort_5000", daysAgo(30).Format("2006-01-02"), "", now)
+	month, err := assemblePersonalRecords(w.user.ID, "run", "effort_5000", daysAgo(30).Format("2006-01-02"), "", "", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,10 +183,10 @@ func TestAssemblePersonalRecordsMCP(t *testing.T) {
 	if len(five.History) != 1 {
 		t.Errorf("history in the period = %v, want just this month's", five.History)
 	}
-	if _, err := assemblePersonalRecords(w.user.ID, "run", "", "soon", "", now); err == nil {
+	if _, err := assemblePersonalRecords(w.user.ID, "run", "", "soon", "", "", now); err == nil {
 		t.Errorf("a bad from was accepted")
 	}
-	if _, err := assemblePersonalRecords(w.user.ID, "run", "", "", "later", now); err == nil {
+	if _, err := assemblePersonalRecords(w.user.ID, "run", "", "", "later", "", now); err == nil {
 		t.Errorf("a bad to was accepted")
 	}
 
@@ -195,7 +195,7 @@ func TestAssemblePersonalRecordsMCP(t *testing.T) {
 		"unknown key":        {"run", "heaviest_set"},
 		"unknown type":       {"Yoga", ""},
 	} {
-		if _, err := assemblePersonalRecords(w.user.ID, args[0], args[1], "", "", now); err == nil {
+		if _, err := assemblePersonalRecords(w.user.ID, args[0], args[1], "", "", "", now); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}
@@ -205,7 +205,7 @@ func TestAssembleActivityTypeStatisticsMCP(t *testing.T) {
 	w := newMCPStatsWorld(t)
 	now := time.Now()
 
-	runs, err := assembleActivityTypeStatistics(w.user.ID, "Run", "", "", now)
+	runs, err := assembleActivityTypeStatistics(w.user.ID, "Run", "", "", "", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,12 +220,12 @@ func TestAssembleActivityTypeStatisticsMCP(t *testing.T) {
 		t.Errorf("longest = %+v", runs.Bests.LongestDistance)
 	}
 
-	narrow, err := assembleActivityTypeStatistics(w.user.ID, w.run.String(), daysAgo(30).Format("2006-01-02"), time.Now().Format("2006-01-02"), now)
+	narrow, err := assembleActivityTypeStatistics(w.user.ID, w.run.String(), daysAgo(30).Format("2006-01-02"), time.Now().Format("2006-01-02"), "", now)
 	if err != nil || narrow.Activities != 1 {
 		t.Errorf("last 30 days = %d activities, err %v; want 1", narrow.Activities, err)
 	}
 
-	bench, err := assembleActivityTypeStatistics(w.user.ID, "bench", "", "", now)
+	bench, err := assembleActivityTypeStatistics(w.user.ID, "bench", "", "", "", now)
 	if err != nil || bench.Bests.HeaviestSet == nil || bench.Bests.HeaviestSet.Value != 90 || bench.Trend[0].EstimatedOneRepMax == 0 {
 		t.Errorf("bench = %+v, err %v", bench, err)
 	}
@@ -233,7 +233,7 @@ func TestAssembleActivityTypeStatisticsMCP(t *testing.T) {
 	previous := mcpTrendLimit
 	mcpTrendLimit = 1
 	t.Cleanup(func() { mcpTrendLimit = previous })
-	capped, _ := assembleActivityTypeStatistics(w.user.ID, "Run", "", "", now)
+	capped, _ := assembleActivityTypeStatistics(w.user.ID, "Run", "", "", "", now)
 	if !capped.TrendTruncated || len(capped.Trend) != 1 || capped.Trend[0].ActivityID != w.recentRun.String() {
 		t.Errorf("capped trend = %+v, want only the newest point", capped.Trend)
 	}
@@ -244,7 +244,7 @@ func TestAssembleActivityTypeStatisticsMCP(t *testing.T) {
 		"bad to":        {"Run", "", "later"},
 		"from after to": {"Run", "2026-02-01", "2026-01-01"},
 	} {
-		if _, err := assembleActivityTypeStatistics(w.user.ID, args[0], args[1], args[2], now); err == nil {
+		if _, err := assembleActivityTypeStatistics(w.user.ID, args[0], args[1], args[2], "", now); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}

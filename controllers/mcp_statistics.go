@@ -136,7 +136,7 @@ func assembleUserStatistics(userID uuid.UUID, period string, now time.Time) (mod
 	}
 
 	if period != "" {
-		groups, err := computePersonalRecords(userID, nil, recordRange{}, now)
+		groups, err := computePersonalRecords(userID, nil, "", recordRange{}, now)
 		if err != nil {
 			return models.MCPStatistics{}, err
 		}
@@ -224,9 +224,13 @@ func effortKeyDistance(key string) int {
 
 // assemblePersonalRecords returns the user's records, optionally for one activity type and for
 // the bests inside a date range; with a key (which needs a type) that record also carries its
-// full all-time history.
-func assemblePersonalRecords(userID uuid.UUID, actionText string, key string, from string, to string, now time.Time) (models.MCPPersonalRecords, error) {
+// full all-time history. A tag limits the records to activities carrying it.
+func assemblePersonalRecords(userID uuid.UUID, actionText string, key string, from string, to string, tagText string, now time.Time) (models.MCPPersonalRecords, error) {
 	key = strings.TrimSpace(key)
+	tag, err := models.ParseTagFilter(tagText)
+	if err != nil {
+		return models.MCPPersonalRecords{}, err
+	}
 	period := recordRange{}
 	if strings.TrimSpace(from) != "" {
 		start, err := parseStatisticsDate(from)
@@ -253,14 +257,14 @@ func assemblePersonalRecords(userID uuid.UUID, actionText string, key string, fr
 		return models.MCPPersonalRecords{}, fmt.Errorf("key needs an action: records are per activity type")
 	}
 
-	groups, err := computePersonalRecords(userID, actionID, period, now)
+	groups, err := computePersonalRecords(userID, actionID, tag, period, now)
 	if err != nil {
 		return models.MCPPersonalRecords{}, err
 	}
 
 	var series map[uuid.UUID]map[string]*recordSeries
 	if key != "" {
-		if series, _, err = loadRecordSeries(userID, actionID); err != nil {
+		if series, _, err = loadRecordSeries(userID, actionID, tag); err != nil {
 			return models.MCPPersonalRecords{}, err
 		}
 		if series[*actionID][key] == nil {
@@ -303,9 +307,14 @@ func mcpBest(best *models.StatisticsBest) *models.MCPRecordEntry {
 
 // assembleActivityTypeStatistics is the Activity types tab of /statistics for one type and
 // range, with pace and speed worked out per trend point (models are poor at that arithmetic).
-func assembleActivityTypeStatistics(userID uuid.UUID, actionText string, from string, to string, now time.Time) (models.MCPActivityTypeStatistics, error) {
+// A tag limits it to activities carrying it ("Run" + "treadmill").
+func assembleActivityTypeStatistics(userID uuid.UUID, actionText string, from string, to string, tagText string, now time.Time) (models.MCPActivityTypeStatistics, error) {
 	if strings.TrimSpace(actionText) == "" {
 		return models.MCPActivityTypeStatistics{}, fmt.Errorf("action is required: an activity type name or id")
+	}
+	tag, err := models.ParseTagFilter(tagText)
+	if err != nil {
+		return models.MCPActivityTypeStatistics{}, err
 	}
 	action, err := resolveMCPActivityType(userID, actionText)
 	if err != nil {
@@ -328,7 +337,7 @@ func assembleActivityTypeStatistics(userID uuid.UUID, actionText string, from st
 		return models.MCPActivityTypeStatistics{}, fmt.Errorf("from is after to")
 	}
 
-	filter := database.StatisticsFilter{Start: &start, End: &end, ActionID: &action.ID}
+	filter := database.StatisticsFilter{Start: &start, End: &end, ActionID: &action.ID, Tag: tag}
 	activities, err := database.GetStatisticsActivityRows(userID, filter)
 	if err != nil {
 		return models.MCPActivityTypeStatistics{}, err
@@ -409,7 +418,7 @@ func assembleActivityEfforts(userID uuid.UUID, operationID uuid.UUID, action *mo
 
 	recordHolders := map[string]uuid.UUID{}
 	if len(efforts) > 0 {
-		groups, err := computePersonalRecords(userID, &action.ID, recordRange{}, now)
+		groups, err := computePersonalRecords(userID, &action.ID, "", recordRange{}, now)
 		if err != nil {
 			return nil, err
 		}
