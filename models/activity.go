@@ -28,6 +28,7 @@ type ActivityFeedItem struct {
 	ActionStravaName    string     `json:"action_strava_name"`     // the action's Strava sport; decides the cadence unit (see controllers/cadence.go)
 	ActionCategory      string     `json:"action_category"`        // the action's category; feeds the session headline (see SessionHeadline)
 	ActionPastTenseVerb string     `json:"action_past_tense_verb"` // the action's feed phrase ("" for none); feeds the session headline
+	Tags                TagList    `json:"tags"`                   // the activity's tags (see tag.go), shown as chips in the feed
 	Note                *string    `json:"note"`
 	DistanceUnit        string     `json:"distance_unit"`
 	WeightUnit          string     `json:"weight_unit"`
@@ -65,6 +66,7 @@ type ActivityFeedFilter struct {
 	End           *time.Time
 	Query         string
 	HasDistance   bool
+	Tag           string // a validated tag slug (models.ParseTagFilter): sessions with an activity carrying it
 	Sort          string
 	Order         string
 	Limit         int

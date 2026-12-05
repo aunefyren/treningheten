@@ -26,6 +26,7 @@ func TestIsValidTag(t *testing.T) {
 func TestIsStravaManagedTag(t *testing.T) {
 	managed := map[string]bool{
 		TagRace: true, TagLongRun: true, TagWorkout: true, TagCommute: true,
+		TagVirtual: true, TagTrail: true, TagGravel: true, TagMTB: true,
 	}
 
 	for _, tag := range ValidTags {
@@ -43,6 +44,26 @@ func TestIsStravaManagedTag(t *testing.T) {
 
 	if IsStravaManagedTag("not-a-tag") {
 		t.Errorf("IsStravaManagedTag accepted an unknown tag")
+	}
+}
+
+// TestWithTag adds a tag once and never modifies the caller's list.
+func TestWithTag(t *testing.T) {
+	original := TagList{TagRace}
+	got := WithTag(original, TagTreadmill)
+	if len(got) != 2 || got[1] != TagTreadmill || len(original) != 1 {
+		t.Errorf("WithTag = %v (original %v), want [race treadmill] and the original unchanged", got, original)
+	}
+	if again := WithTag(got, TagTreadmill); len(again) != 2 {
+		t.Errorf("WithTag added a duplicate: %v", again)
+	}
+	if fromNil := WithTag(nil, TagTreadmill); len(fromNil) != 1 || fromNil[0] != TagTreadmill {
+		t.Errorf("WithTag(nil) = %v", fromNil)
+	}
+	for _, tag := range []string{TagTreadmill, TagIndoorTrainer} {
+		if !IsValidTag(tag) || IsStravaManagedTag(tag) {
+			t.Errorf("%s must be a valid tag that Strava adds but doesn't manage", tag)
+		}
 	}
 }
 
@@ -134,5 +155,20 @@ func TestTagListJSONShape(t *testing.T) {
 	}
 	if string(encoded) != `["with-pet","recovery"]` {
 		t.Errorf("marshalled to %s, want a plain array of slugs", encoded)
+	}
+}
+
+// ParseTagFilter accepts a known slug in any case and padding, "" for no filter, and names
+// the vocabulary for anything else.
+func TestParseTagFilter(t *testing.T) {
+	for input, want := range map[string]string{"": "", "  ": "", "treadmill": TagTreadmill, " Treadmill ": TagTreadmill, "LONG-RUN": TagLongRun} {
+		if got, err := ParseTagFilter(input); err != nil || got != want {
+			t.Errorf("ParseTagFilter(%q) = %q, %v; want %q", input, got, err, want)
+		}
+	}
+	for _, input := range []string{"bogus", "long run", "%", `"race"`} {
+		if _, err := ParseTagFilter(input); err == nil {
+			t.Errorf("ParseTagFilter(%q) accepted it", input)
+		}
 	}
 }

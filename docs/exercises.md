@@ -39,11 +39,20 @@ The client picks the mode; the endpoint is the same:
 
 - **Browse** — no metric sort or type filter active. Session cards are grouped under day
   headers. This is the default landing view, newest first.
-- **Find** — a metric sort or an activity-type filter is active. The list goes flat and
-  ranked, with the sorted metric shown prominently.
+- **Find** — a metric sort, an activity-type filter or a tag filter is active. The list goes
+  flat and ranked, with the sorted metric shown prominently.
 
-The activity-type filter can be set from the URL (`/exercises?action=<id>`) and is written
-back to it, so `/statistics` can link straight to "all your runs" and a filtered list survives
+**Tags.** Each activity shows its tags (Treadmill, Trail, Virtual, …) as small outlined
+chips: under the metrics on a one-activity card, between the name and the metrics in a
+longer workout's breakdown. A **tag filter** sits next to the type filter. It lists
+only the tags in use on the chosen type (`available_tags` in the feed response, from
+`database.GetUsedTagsForUser`), and is hidden when there are none. With a type chosen too, the
+same activity must match both: "Run" + "Treadmill" finds treadmill runs, not a workout with a
+run and a treadmill walk. The label list (`ACTIVITY_TAGS`, `tagLabel`) lives in `functions.js`,
+shared by the day page, this feed and `/statistics`.
+
+The activity-type filter can be set from the URL (`/exercises?action=<id>`, and the tag with
+`&tag=<slug>`) and is written back to it, so `/statistics` can link straight to "all your runs" and a filtered list survives
 a reload. The activity-type filter lists only the types the user has actually logged
 (`GET /api/auth/actions?experienced=true`, the same source as `/statistics`), sorted by name.
 The full catalogue holds hundreds of Hevy exercises the user has never done, and choosing one of
@@ -58,15 +67,18 @@ is still visible without opening it.
 ## Backend
 
 `GET /auth/activities` → `controllers.APIGetActivityFeed`. Query parsing/validation lives in
-`parseActivityFeedFilter` (a bad `action_id` or `exercise_day_id`, date, `sort`, or `order` is a `400`; `limit` is
+`parseActivityFeedFilter` (a bad `action_id` or `exercise_day_id`, date, `sort`, `order` or `tag` is a `400`; `limit` is
 clamped to `[1, 100]`, a bad `offset` falls back to `0`). Dates accept either a full RFC3339
 timestamp or a bare `YYYY-MM-DD` (read as midnight).
 
 Filters: `action_id`, `exercise_day_id` (one day's workouts, which is how the day page reads its
 [workout summaries](#day-page-exercisesid)), `start`/`end` (date range), `q` (case-insensitive substring over the
-operation / session / day notes **and** the action name), `has_distance`. Sort:
+operation / session / day notes **and** the action name), `has_distance`, `tag` (a slug from
+the vocabulary, validated by `models.ParseTagFilter`; matched with `database.whereTag`, a `LIKE`
+on the JSON tag column that runs on all three databases). Sort:
 `date | distance | duration | weight | reps` with `order` = `asc | desc`. Pagination:
-`limit` / `offset`. Response: `{ sessions: [...], total, has_more, message }`.
+`limit` / `offset`. Response: `{ sessions: [...], total, has_more, available_tags, message }`.
+Each activity in a session carries its `tags`.
 
 The aggregation is **query-time** (`database.GetSessionFeedForUser`), in two queries:
 
@@ -203,6 +215,19 @@ sets · …"), and the "Add exercise" form offers it.
 The old per-activity `Operation.Equipment` field is **legacy**: the builder no longer shows or
 sends it, and the update endpoint leaves it untouched when omitted (it used to blank it), so data
 from older sessions is kept and still reaches MCP.
+
+**A treadmill is a tag, not an activity type.** A treadmill session is a **Run** tagged
+**Treadmill**, so it keeps running best efforts, step cadence, pace and the Run statistics. The
+Strava sync adds the tag from `trainer` on a foot sport ([strava.md](strava.md#activity-tags)),
+and a Hevy "Treadmill" exercise imports that way ([hevy.md](hevy.md)). The Hevy catalog's
+Treadmill activity type is retired. At startup `retireTreadmillAction` (`database/treadmill.go`,
+run before the stream backfill so moved runs get running best efforts) does three things:
+- moves every activity on it to Run with the tag added
+- disables the type, so it leaves the pickers but stays in the table
+- tags the old activities whose legacy equipment was `treadmill`
+
+Per-user settings keyed by the old type, such as goal counting turned off for it or a sport max
+heart rate, are left behind with it and not copied to Run.
 
 The URL and the nav item stay **"Exercises"**; the page calls its items **workouts**, and only
 the API payload and the internals talk about sessions (see [vocabulary.md](vocabulary.md)). Styling follows the shared light module/inset system

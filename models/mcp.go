@@ -87,7 +87,7 @@ type MCPActivity struct {
 	Source           string           `json:"source" jsonschema:"where this activity came from: strava (imported from Strava), hevy (imported from Hevy), or manual (logged in the app)"`
 	Note             string           `json:"note,omitempty" jsonschema:"the user's short manual note on this activity"`
 	Description      string           `json:"description,omitempty" jsonschema:"longer free-text description; for Strava-imported activities this is the athlete's description from Strava, and for Hevy custom exercises it is the user's per-exercise note. Belongs to this activity's action specifically"`
-	Tags             []string         `json:"tags,omitempty" jsonschema:"workout category tags from a fixed vocabulary: race, long-run, workout, commute, for-a-cause, recovery, with-pet, with-kid"`
+	Tags             []string         `json:"tags,omitempty" jsonschema:"workout category tags from a fixed vocabulary: race, long-run, workout, commute, treadmill, indoor-trainer, virtual, trail, gravel, mtb, for-a-cause, recovery, with-pet, with-kid"`
 	Equipment        string           `json:"equipment,omitempty"`
 	DurationSeconds  *Seconds         `json:"duration_seconds,omitempty"`
 	HasStreams       bool             `json:"has_streams" jsonschema:"true if this activity has Strava sensor streams. For the ANALYSIS layer (per-km/mile splits, heart-rate zones, aerobic decoupling, walk/stop breaks, HR-by-gradient) re-call get_activity with the include parameter — that is far cheaper than get_activity_streams, which is only needed for the raw second-by-second series"`
@@ -123,7 +123,7 @@ type MCPBestEffort struct {
 // MCPActivitySummary is the slim, aggregated view of one activity (operation), nested inside
 // the workout it belongs to in the list_workouts search. It mirrors the /exercises timeline's
 // query-time aggregation: per-set distance/time/reps are SUMmed and the heaviest set weight is
-// TopWeight, so it never loads the operation/set/stream tree. For per-set detail, tags,
+// TopWeight, so it never loads the operation/set/stream tree. For per-set detail,
 // description and soundtrack, drill into one activity with get_activity by its id.
 type MCPActivitySummary struct {
 	ID                   string     `json:"id" jsonschema:"stable id for this activity (the operation id); pass to get_activity, get_activity_streams or get_activity_soundtrack"`
@@ -132,6 +132,7 @@ type MCPActivitySummary struct {
 	Action               string     `json:"action" jsonschema:"the exercise type, e.g. Run, Bicycling, Weight Training, or a specific movement like Bench Press"`
 	Type                 string     `json:"type" jsonschema:"moving, timing or lifting"`
 	Note                 string     `json:"note,omitempty" jsonschema:"the user's short manual note on this activity"`
+	Tags                 []string   `json:"tags,omitempty" jsonschema:"the activity's tags, e.g. treadmill (a run on a treadmill), virtual (Zwift), trail, race; filter on one with list_workouts' tag"`
 	Distance             float64    `json:"distance" jsonschema:"total distance summed across the activity's sets, in distance_unit"`
 	DistanceUnit         string     `json:"distance_unit,omitempty"`
 	DurationSeconds      Seconds    `json:"duration_seconds" jsonschema:"total elapsed time summed across the activity's sets, in seconds"`

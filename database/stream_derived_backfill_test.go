@@ -148,6 +148,80 @@ func TestBackfillStreamDerivedData(t *testing.T) {
 	}
 }
 
+// treadmillStreams is a 1 Hz stream without GPS at a steady speed: seconds × speedMps metres.
+func treadmillStreams(seconds int, speedMps float64) models.StravaActivityStreams {
+	times := make([]int, seconds+1)
+	velocity := make([]float64, seconds+1)
+	for i := range times {
+		times[i] = i
+		velocity[i] = speedMps
+	}
+	return models.StravaActivityStreams{
+		Time:           &models.StravaStream[int]{Data: times},
+		VelocitySmooth: &models.StravaStream[float64]{Data: velocity},
+	}
+}
+
+// TestBackfillCalibratesTreadmillBestEfforts: an operation processed before calibration
+// (version 1) is reprocessed, and its best efforts follow the recorded distance (10 km in
+// 50 minutes, stored in the operation's own unit) rather than the watch's 8.82 km stream.
+func TestBackfillCalibratesTreadmillBestEfforts(t *testing.T) {
+	newTestDB(t)
+	user := makeTestUser(t, "treadmill@test.dev", nil)
+	runID := seedRunAction(t)
+
+	cases := []struct {
+		unit     string
+		distance float64
+	}{
+		{"km", 10},
+		{"miles", 10 / 1.609344},
+	}
+	ops := map[uuid.UUID]string{}
+	for _, tc := range cases {
+		op := seedStreamOperation(t, user.ID, &runID, treadmillStreams(3000, 2.94))
+		distance := tc.distance
+		if err := Instance.Model(&models.OperationSet{}).Where("operation_id = ?", op).Update("distance", &distance).Error; err != nil {
+			t.Fatalf("set distance: %v", err)
+		}
+		if err := Instance.Model(&models.Operation{}).Where("id = ?", op).Updates(map[string]interface{}{"distance_unit": tc.unit, "stream_derived_version": 1}).Error; err != nil {
+			t.Fatalf("set unit and version: %v", err)
+		}
+		ops[op] = tc.unit
+	}
+
+	backfillStreamDerivedData()
+
+	efforts, err := GetBestEffortRowsForUser(user.ID)
+	if err != nil {
+		t.Fatalf("GetBestEffortRowsForUser: %v", err)
+	}
+	fiveK := map[uuid.UUID]int{}
+	tenK := map[uuid.UUID]bool{}
+	for _, effort := range efforts {
+		switch effort.DistanceM {
+		case 5000:
+			fiveK[effort.OperationID] = int(effort.ElapsedSeconds)
+		case 10000:
+			tenK[effort.OperationID] = true
+		}
+	}
+	for op, unit := range ops {
+		if got := fiveK[op]; got < 1499 || got > 1501 {
+			t.Errorf("%s: 5 km effort = %d s, want ~1500 (calibrated to 10 km)", unit, got)
+		}
+		if !tenK[op] {
+			t.Errorf("%s: the calibrated run should have a 10 km effort", unit)
+		}
+		if version := loadOperation(t, op).StreamDerivedVersion; version != models.StreamDerivedVersion {
+			t.Errorf("%s: version = %d, want %d", unit, version, models.StreamDerivedVersion)
+		}
+		if _, _, distanceKm, err := GetOperationStreamsForUser(op, user.ID); err != nil || distanceKm == nil || *distanceKm < 9.999 || *distanceKm > 10.001 {
+			t.Errorf("%s: GetOperationStreamsForUser distance = %v (%v), want 10 km", unit, distanceKm, err)
+		}
+	}
+}
+
 func TestBestEffortRowsSkipHiddenWorkouts(t *testing.T) {
 	newTestDB(t)
 	user := makeTestUser(t, "hidden@test.dev", nil)
@@ -189,11 +263,11 @@ func TestReplaceBestEffortsForOperation(t *testing.T) {
 		t.Errorf("rows = %+v, want only the replacement", rows)
 	}
 
-	streams, sport, err := GetOperationStreamsForUser(run, user.ID)
+	streams, sport, _, err := GetOperationStreamsForUser(run, user.ID)
 	if err != nil || streams == nil || sport != "Run" {
 		t.Errorf("GetOperationStreamsForUser = %v, %q, %v; want the run's stream", streams != nil, sport, err)
 	}
-	if streams, _, _ := GetOperationStreamsForUser(run, uuid.New()); streams != nil {
+	if streams, _, _, _ := GetOperationStreamsForUser(run, uuid.New()); streams != nil {
 		t.Errorf("another user read the stream")
 	}
 }

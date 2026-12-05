@@ -66,13 +66,26 @@ const (
 // so the hourly weekly sync only re-fetches it when missing or older than this.
 const stravaDetailRefreshInterval = 7 * 24 * time.Hour
 
-// stravaDerivedTags maps the Strava attributes Treningheten can read (commute +
-// workout_type) onto tag slugs. Strava's public API exposes nothing for the other
-// tags (for-a-cause, recovery, with-pet, with-kid), so those stay user-managed.
+// stravaDerivedTags maps the Strava attributes Treningheten can read (commute,
+// workout_type, and trainer on a foot sport) onto tag slugs. Strava's public API exposes
+// nothing for the other tags (for-a-cause, recovery, with-pet, with-kid), so those stay
+// user-managed. trainer is one flag for every sport — Strava labels it "Treadmill" on a run
+// and "Indoor trainer" on a ride — so it becomes the treadmill tag on a foot sport and the
+// indoor-trainer tag on a ride. A sport-type variant (a virtual ride, a trail run, see
+// models.StravaSportVariants) adds its tag.
 func stravaDerivedTags(activity models.StravaGetActivitiesRequestReply) []string {
 	tags := []string{}
 	if activity.Commute {
 		tags = append(tags, models.TagCommute)
+	}
+	if activity.Trainer && isFootSport(activity.SportType) {
+		tags = append(tags, models.TagTreadmill)
+	}
+	if activity.Trainer && models.IsRideSport(activity.SportType) {
+		tags = append(tags, models.TagIndoorTrainer)
+	}
+	if variant, ok := models.StravaSportVariants[activity.SportType]; ok {
+		tags = append(tags, variant.Tag)
 	}
 	if activity.WorkoutType != nil {
 		switch *activity.WorkoutType {
@@ -90,7 +103,8 @@ func stravaDerivedTags(activity models.StravaGetActivitiesRequestReply) []string
 // mergeStravaTags refreshes the Strava-managed tags from a sync while preserving
 // any user-managed tags already on the operation. Strava is the source of truth
 // for its subset, so a user removing e.g. "commute" sees it re-added on the next
-// sync if Strava still reports it.
+// sync if Strava still reports it. The treadmill tag is derived but not Strava-managed, so
+// it is added when Strava flags the run and kept when it doesn't.
 func mergeStravaTags(existing []string, derived []string) models.TagList {
 	merged := []string{}
 	// Keep still-valid user-managed tags.
@@ -837,20 +851,70 @@ func StravaSyncActivityForUser(activity models.StravaGetActivitiesRequestReply, 
 	return nil
 }
 
+// stravaSyncKeepsUserAction reports whether a Strava sync should keep the activity type an
+// existing operation already has instead of applying mappedID, the type Strava's sport_type
+// maps to. It does when the user picked another type (the stored one differs from the mapping)
+// and the sport type hasn't changed on Strava since the last sync. An empty stored sport type
+// is a row synced before the column existed: the sync always wrote the mapped type until then,
+// so a different type there can only be the user's choice. Once the sport type changes on
+// Strava, Strava's new type wins. The generic Workout type (workoutID) is the fallback for
+// sport types Treningheten doesn't know, so a stored Workout is never taken for the user's
+// choice: an activity that landed there before its sport type got a mapping (a Zwift ride
+// before the variants) is fixed on its next sync.
+func stravaSyncKeepsUserAction(old *models.Operation, mappedID uuid.UUID, workoutID *uuid.UUID, sportType string) bool {
+	if old == nil || old.ActionID == nil || *old.ActionID == mappedID {
+		return false
+	}
+	if workoutID != nil && *old.ActionID == *workoutID {
+		return false
+	}
+	return old.StravaSportType == "" || old.StravaSportType == sportType
+}
+
+// workoutActionID is the id of the generic Workout type, or nil when it isn't there.
+func workoutActionID(workout *models.Action) *uuid.UUID {
+	if workout == nil {
+		return nil
+	}
+	return &workout.ID
+}
+
+// stravaActionForSport resolves the activity type for a Strava sport type: the type whose
+// StravaName matches, else the parent of a sport-type variant (a virtual ride is a ride, see
+// models.StravaSportVariants), else the Hevy catalog type for the same activity
+// (models.StravaHevyCatalogSports; only there when the catalog is seeded), else the generic
+// Workout type.
+func stravaActionForSport(sportType string) (*models.Action, error) {
+	action, err := database.GetActionByStravaName(sportType)
+	if err != nil || action != nil {
+		return action, err
+	}
+	if variant, ok := models.StravaSportVariants[sportType]; ok {
+		action, err = database.GetActionByStravaName(variant.Parent)
+		if err != nil || action != nil {
+			return action, err
+		}
+	}
+	if templateID, ok := models.StravaHevyCatalogSports[sportType]; ok {
+		action, err = database.GetActionByHevyTemplateID(templateID)
+		if err != nil || action != nil {
+			return action, err
+		}
+	}
+	return database.GetActionByStravaName("Workout")
+}
+
 func StravaSyncOperationForActivity(activity models.StravaGetActivitiesRequestReply, user models.User, exercise models.Exercise, streams *models.StravaActivityStreams, detailRetrieved bool, token string) (finalOperation *models.Operation, err error) {
 	err = nil
 	finalOperation = nil
 
-	// Get action by Strava activity
-	action, err := database.GetActionByStravaName(activity.SportType)
+	action, err := stravaActionForSport(activity.SportType)
 	if err != nil {
 		return finalOperation, err
-	} else if action == nil {
-		// not known Strava exercise, get general action
-		action, err = database.GetActionByStravaName("Workout")
-		if err != nil {
-			return finalOperation, err
-		}
+	}
+	workout, err := database.GetActionByStravaName("Workout")
+	if err != nil {
+		return finalOperation, err
 	}
 
 	// Get or create operation
@@ -873,8 +937,19 @@ func StravaSyncOperationForActivity(activity models.StravaGetActivitiesRequestRe
 	}
 
 	operation.ExerciseID = exercise.ID
-	operation.ActionID = &action.ID
-	operation.Type = action.Type
+	// The activity type follows Strava's sport type, unless the user picked another one since
+	// and the sport type hasn't changed on Strava (see stravaSyncKeepsUserAction).
+	if stravaSyncKeepsUserAction(oldOperation, action.ID, workoutActionID(workout), activity.SportType) {
+		if kept, err := database.GetActionByID(*oldOperation.ActionID); err != nil {
+			logger.Log.Warn("Failed to load the kept activity type for best efforts; using Strava's. Error: " + err.Error())
+		} else {
+			action = &kept
+		}
+	} else {
+		operation.ActionID = &action.ID
+		operation.Type = action.Type
+	}
+	operation.StravaSportType = activity.SportType
 
 	// Map the activity's Strava gear onto a local gear row. Only re-link when the
 	// activity actually carries a gear id, so a user-set gear on an activity with
@@ -988,7 +1063,7 @@ func StravaSyncOperationForActivity(activity models.StravaGetActivitiesRequestRe
 
 	// Best efforts come from the same stream, so they are rewritten whenever it is.
 	if streams != nil {
-		if err := database.ReplaceBestEffortsForOperation(operation.ID, user.ID, models.ComputeBestEfforts(streams, action.StravaName)); err != nil {
+		if err := database.ReplaceBestEffortsForOperation(operation.ID, user.ID, models.ComputeBestEfforts(streams, action.StravaName, models.RecordedDistanceKm(operationSet.Distance, operation.DistanceUnit))); err != nil {
 			logger.Log.Warn("Failed to store best efforts for operation " + operation.ID.String() + ". Error: " + err.Error())
 		}
 	}

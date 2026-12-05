@@ -46,7 +46,7 @@ reliable and avoids them getting the wheel mechanics backwards.
 
 Built by `buildLatestWorkout`. It picks the most recent day with an enabled, active
 exercise, drops it if older than 3 days, then rolls the day up via the MCP flattening
-helpers (`flattenActivities` → `distanceToKm`, `durationToSeconds`) so units stay
+helpers (`flattenActivities` → `models.DistanceToKm`, `durationToSeconds`) so units stay
 consistent with the rest of the app:
 
 - `date`, `day_of_week`, `days_ago`

@@ -12,7 +12,10 @@ import (
 // records which version an operation was last processed with; the Migrate backfill
 // reprocesses any stream-bearing operation below it. Bump it when a derivation changes so
 // existing activities are recomputed once on the next boot.
-const StreamDerivedVersion = 1
+//
+// Version 2: best efforts on activities without GPS use the stream calibrated to the recorded
+// distance (CalibratedStreams).
+const StreamDerivedVersion = 2
 
 // BestEffort is an activity's fastest time over one target distance (its 5 km inside a
 // 12 km run), found by a sliding window over the stream. One row per (operation, distance).
@@ -106,12 +109,15 @@ type BestEffortResult struct {
 // is interpolated between samples so it covers exactly the target distance. Windows faster
 // than the sport's cap are skipped, and a single step faster than 1.5× the cap adds no
 // distance, so a GPS jump can't hide inside a longer window. Pure; shared by the sync and
-// the backfill.
-func ComputeBestEfforts(streams *StravaActivityStreams, stravaName string) []BestEffortResult {
+// the backfill. activityDistanceKm is the activity's recorded distance: a stream without GPS
+// is calibrated to it first (see CalibratedStreams), so a calibrated treadmill run's efforts
+// match its corrected total. nil leaves the stream as recorded.
+func ComputeBestEfforts(streams *StravaActivityStreams, stravaName string, activityDistanceKm *float64) []BestEffortResult {
 	targets, maxSpeed := BestEffortTargets(stravaName)
 	if streams == nil || len(targets) == 0 {
 		return nil
 	}
+	streams, _ = CalibratedStreams(streams, activityDistanceKm)
 
 	n := StreamLength(streams)
 	if n < 2 {

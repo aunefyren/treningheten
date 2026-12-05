@@ -286,7 +286,7 @@ func buildLatestWorkout(exerciseDayObjects []models.ExerciseDayObject, pointInTi
 		}
 		for _, s := range a.Sets {
 			if s.Distance != nil {
-				totalDistanceKm += distanceToKm(*s.Distance, s.DistanceUnit)
+				totalDistanceKm += models.DistanceToKm(*s.Distance, s.DistanceUnit)
 			}
 		}
 		// Count time once per activity (activity duration, else summed set times),

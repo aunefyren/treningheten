@@ -41,6 +41,12 @@ type Operation struct {
 	// above were computed with; 0 means never. The stream backfill reprocesses rows below
 	// the current version.
 	StreamDerivedVersion int `json:"-" gorm:"not null; default: 0"`
+	// StravaSportType is the Strava sport_type this activity had at its last sync; empty for
+	// activities that aren't from Strava and for rows synced before the column existed. The
+	// sync keeps an activity type the user picked while this is unchanged, and applies
+	// Strava's mapping again once the sport type changes on Strava (see
+	// controllers.stravaSyncKeepsUserAction).
+	StravaSportType string `json:"-" gorm:"not null; default: ''"`
 }
 
 type OperationCreationRequest struct {

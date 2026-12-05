@@ -135,6 +135,12 @@ sync. `database/data/hevy_templates.json` (exported from the Hevy API; refresh s
   their own Action.
 - **New Actions get deterministic UUIDs** (`uuid.NewSHA1(hevyActionNamespace, templateID)`)
   so fresh installs are stable and re-seeds never duplicate.
+- **Hevy's "Treadmill" is retired as an activity type** (`models.HevyTreadmillTemplateID`,
+  `243710DE`). A treadmill is where you ran, not what you did, so the seeder skips the
+  template, and the import (below) turns it into the curated **Run** tagged **treadmill**,
+  even for a slow session. The old seeded Treadmill action is disabled and its activities
+  moved over by `retireTreadmillAction` (see [exercises.md](exercises.md#equipment)).
+  Hevy's own Walking and Running exercises map to Walking and Run as before.
 
 Data integrity (override ids exist in the catalog, deterministic ids are unique and don't
 collide with override targets) is covered by `database/seed_hevy_test.go`.
@@ -154,6 +160,11 @@ tree, idempotent by `Exercise.HevyWorkoutID`:
   a global namesake or the user's private action (see `getOrCreateHevyAction` above).
   Only a template missing from the template map keeps `ActionID=nil`, with the title in
   `Operation.Note` (the frontend uses the note as the title fallback).
+  Hevy's **Treadmill** exercise is resolved first: it becomes the curated Run with
+  `Tags = [treadmill]`, never its own action (see the catalog seed above).
+- The catalog is shared with Strava: a Strava HIIT, stair-stepper, climbing or skating activity
+  lands on the catalog's HIIT, Stair Machine (Steps), Climbing or Skating type
+  ([strava.md](strava.md#data-conversion)).
 - **Older custom imports:** before private actions, a custom exercise with no namesake was
   stored as `ActionID=nil` with its title in `Operation.Note`. `backfillHevyCustomActions`
   (run from `Migrate()`) fixes those once, per user and title (ignoring case):

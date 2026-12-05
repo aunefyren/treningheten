@@ -128,6 +128,7 @@ func feedItemToSummary(item models.ActivityFeedItem) models.MCPActivitySummary {
 
 	summary := models.MCPActivitySummary{
 		ID:                   item.OperationID.String(),
+		Tags:                 item.Tags,
 		Date:                 item.Date,
 		Time:                 item.Time,
 		Action:               item.ActionName,
@@ -163,7 +164,7 @@ func feedItemToSummary(item models.ActivityFeedItem) models.MCPActivitySummary {
 	}
 	// Derive average pace from moving time when present (more accurate), else elapsed time.
 	// Only meaningful for distance activities, so it stays 0 for strength/timed work.
-	if distKm := distanceToKm(item.Distance, item.DistanceUnit); distKm > 0 {
+	if distKm := models.DistanceToKm(item.Distance, item.DistanceUnit); distKm > 0 {
 		secs := item.MovingSeconds
 		if secs <= 0 {
 			secs = item.DurationSeconds
@@ -372,24 +373,6 @@ func copySecondsPtr(v *models.Seconds) *models.Seconds {
 	}
 	seconds := *v
 	return &seconds
-}
-
-// distanceToKm normalizes a distance value to kilometres based on its unit. Units
-// are free-form strings (default "km"); unrecognized units are treated as km, which
-// is the overwhelmingly common case (Strava import and the model default).
-func distanceToKm(value float64, unit string) float64 {
-	switch strings.ToLower(strings.TrimSpace(unit)) {
-	case "mi", "mile", "miles":
-		return value * 1.609344
-	case "m", "meter", "meters", "metre", "metres":
-		return value / 1000.0
-	case "yd", "yard", "yards":
-		return value * 0.0009144
-	case "ft", "foot", "feet":
-		return value * 0.0003048
-	default:
-		return value
-	}
 }
 
 // includes reports whether an include list names a token (any case, surrounding spaces ignored).

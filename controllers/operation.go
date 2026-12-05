@@ -578,6 +578,7 @@ func APIUpdateOperation(context *gin.Context) {
 
 	previousActionID := operation.ActionID
 	previousType := operation.Type
+	previousDistanceUnit := operation.DistanceUnit
 
 	if operationUpdateRequest.Action != "" {
 		action, err := database.GetVisibleActionByName(operationUpdateRequest.Action, userID)
@@ -695,8 +696,9 @@ func APIUpdateOperation(context *gin.Context) {
 	}
 
 	// A new activity type tracks different best-effort distances (a run's 5 km, a ride's
-	// 40 km), so recompute them from the stored stream.
-	if !sameUUIDPointer(previousActionID, operation.ActionID) {
+	// 40 km), and a new distance unit changes the recorded distance a stream without GPS is
+	// calibrated to (models.CalibratedStreams), so recompute them from the stored stream.
+	if !sameUUIDPointer(previousActionID, operation.ActionID) || previousDistanceUnit != operation.DistanceUnit {
 		if err := refreshBestEfforts(operation.ID, userID); err != nil {
 			logger.Log.Warn("Failed to refresh best efforts for operation " + operation.ID.String() + ". Error: " + err.Error())
 		}
@@ -750,6 +752,7 @@ func APIUpdateOperationSet(context *gin.Context) {
 		return
 	}
 
+	distanceChanged := !sameFloatPointer(operationSet.Distance, operationSetUpdateRequest.Distance)
 	operationSet.Distance = operationSetUpdateRequest.Distance
 	operationSet.Repetitions = operationSetUpdateRequest.Repetitions
 	operationSet.MovingTime = operationSetUpdateRequest.MovingTime
@@ -763,6 +766,14 @@ func APIUpdateOperationSet(context *gin.Context) {
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update operation set."})
 		context.Abort()
 		return
+	}
+
+	// A stream without GPS is calibrated to the recorded distance (models.CalibratedStreams),
+	// so its best efforts follow a corrected distance.
+	if distanceChanged && operationSet.StravaStreams != nil {
+		if err := refreshBestEfforts(operationSet.OperationID, userID); err != nil {
+			logger.Log.Warn("Failed to refresh best efforts for operation " + operationSet.OperationID.String() + ". Error: " + err.Error())
+		}
 	}
 
 	operationSetObject, err := ConvertOperationSetToOperationSetObject(operationSet)

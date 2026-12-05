@@ -185,6 +185,8 @@ Strava and media features read.
   Also carries the **stream rollups** (average/max heart rate, cadence, temperature,
   elevation gain, average power) and `StreamDerivedVersion`, the version they were computed
   with; see [statistics.md](statistics.md#stream-derived-data-and-its-version).
+  `StravaSportType` is the Strava `sport_type` at the last sync, which lets a type the user
+  picked survive later syncs (see [strava.md](strava.md)).
 - **BestEffort** (`models/best_effort.go`) — an activity's fastest time over one target
   distance (its 5 km inside a 12 km run). Derived from the stream, one row per (operation,
   distance), replaced as a set; read through the usual enabled/on joins. See

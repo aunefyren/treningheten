@@ -55,6 +55,21 @@ var defaultActions = []models.Action{
 		HasLogo:       true,
 	},
 	{
+		// Its own type rather than a Bicycling variant: assisted speeds would distort the
+		// cycling statistics and best efforts. EMountainBikeRide maps here too, tagged mtb
+		// (models.StravaSportVariants).
+		GormModel:     models.GormModel{ID: uuid.MustParse("8151822b-1820-4717-9683-d82887ee437a"), CreatedAt: time.Now()},
+		Enabled:       true,
+		Name:          "E-Bike Ride",
+		NorwegianName: "Elsykling",
+		Description:   "Cycling on a pedal-assisted electric bike, on the road or off it.",
+		Type:          "moving",
+		BodyPart:      "cardio",
+		StravaName:    "EBikeRide",
+		PastTenseVerb: ptr("went for an e-bike ride"),
+		Category:      models.ActionCategoryCardio,
+	},
+	{
 		GormModel:     models.GormModel{ID: uuid.MustParse("1ec8f181-475a-4544-8902-676c9dbb3bfc"), CreatedAt: time.Now()},
 		Enabled:       true,
 		Name:          "Hike",

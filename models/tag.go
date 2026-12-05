@@ -4,17 +4,33 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 )
 
-// Activity tag slugs. Treningheten owns this vocabulary. Strava's public API can
-// only supply the StravaManaged subset (derived from `commute` + `workout_type`);
-// the remaining tags exist only in Strava's internal app and are therefore set
-// manually by the user inside Treningheten.
+// Activity tag slugs. Treningheten owns this vocabulary, and tags come in three kinds:
+//   - Strava-managed (StravaManagedTags): derived from `commute`, `workout_type` and the
+//     sport-type variants (see StravaSportVariants) and owned by Strava, so every sync adds
+//     or removes them.
+//   - Strava-added (TagTreadmill, TagIndoorTrainer): the sync adds them from `trainer` (on a
+//     foot sport, on a ride) but never removes them, so a user can also set one on an
+//     activity Strava doesn't flag.
+//   - User-only: the rest exist only in Strava's internal app, so the user sets them inside
+//     Treningheten.
 const (
 	TagRace      = "race"
 	TagLongRun   = "long-run"
 	TagWorkout   = "workout"
 	TagCommute   = "commute"
+	TagTreadmill = "treadmill"
+	// TagIndoorTrainer is `trainer` on a ride: a bike on a smart trainer or rollers.
+	TagIndoorTrainer = "indoor-trainer"
+	// The sport-type variants: the activity keeps its parent type (Run, Bicycling) and the
+	// variant becomes a tag (see StravaSportVariants).
+	TagVirtual   = "virtual"
+	TagTrail     = "trail"
+	TagGravel    = "gravel"
+	TagMTB       = "mtb"
 	TagForACause = "for-a-cause"
 	TagRecovery  = "recovery"
 	TagWithPet   = "with-pet"
@@ -23,13 +39,26 @@ const (
 
 // ValidTags is the full controlled vocabulary, in display order.
 var ValidTags = []string{
-	TagRace, TagLongRun, TagWorkout, TagCommute,
+	TagRace, TagLongRun, TagWorkout, TagCommute, TagTreadmill, TagIndoorTrainer,
+	TagVirtual, TagTrail, TagGravel, TagMTB,
 	TagForACause, TagRecovery, TagWithPet, TagWithKid,
 }
 
 // StravaManagedTags are the tags Strava can derive and therefore owns on each
-// sync. Tags outside this set are user-controlled and preserved across syncs.
-var StravaManagedTags = []string{TagRace, TagLongRun, TagWorkout, TagCommute}
+// sync. Tags outside this set are user-controlled and preserved across syncs; TagTreadmill
+// and TagIndoorTrainer are deliberately outside it (Strava adds them, only the user removes
+// them).
+var StravaManagedTags = []string{TagRace, TagLongRun, TagWorkout, TagCommute, TagVirtual, TagTrail, TagGravel, TagMTB}
+
+// WithTag returns tags with tag appended, unless it is already there.
+func WithTag(tags TagList, tag string) TagList {
+	for _, existing := range tags {
+		if existing == tag {
+			return tags
+		}
+	}
+	return append(append(TagList{}, tags...), tag)
+}
 
 // IsValidTag reports whether tag is part of the controlled vocabulary.
 func IsValidTag(tag string) bool {
@@ -91,4 +120,14 @@ func (t *TagList) Scan(value interface{}) error {
 	}
 
 	return json.Unmarshal(b, t)
+}
+
+// ParseTagFilter validates a tag filter from a query string or a tool argument: trimmed and
+// lowercased, "" for no filter, and an error naming the vocabulary for an unknown slug.
+func ParseTagFilter(value string) (string, error) {
+	tag := strings.ToLower(strings.TrimSpace(value))
+	if tag == "" || IsValidTag(tag) {
+		return tag, nil
+	}
+	return "", fmt.Errorf("unknown tag %q; valid tags: %s", value, strings.Join(ValidTags, ", "))
 }

@@ -70,9 +70,10 @@ is hidden for `all`, where they are the same records). A workout with no activit
 
 ## Personal records
 
-`GET /api/auth/records[?action_id=][&start=][&end=]` → `APIGetPersonalRecords`, and
-`GET /api/auth/records/history?action_id=&key=` → `APIGetPersonalRecordHistory`
-(`controllers/records.go`).
+`GET /api/auth/records[?action_id=][&start=][&end=][&tag=]` → `APIGetPersonalRecords`, and
+`GET /api/auth/records/history?action_id=&key=[&tag=]` → `APIGetPersonalRecordHistory`
+(`controllers/records.go`). A `tag` limits every candidate, the all-time comparison included,
+to activities carrying it: the fastest **treadmill** 5 km. An unknown tag is a `400`.
 
 Records are computed on read. Each one is a series of candidates (one per activity or set);
 `recordProgression` sorts them by date and keeps each one that beat everything before it. The
@@ -133,7 +134,10 @@ A best effort is the fastest stretch of an activity over a fixed distance — th
 
 - **Distance** is the same cumulative distance the splits use (`models.CumulativeDistanceMeters`:
   haversine over GPS, else integrated `velocity_smooth`), so a treadmill run with a speed stream
-  gets best efforts too.
+  gets best efforts too. Without GPS that stream is first **calibrated to the recorded
+  distance** (`models.CalibratedStreams`, see
+  [mcp.md](mcp.md#activity-streams-get_activity_streams)), so a treadmill run corrected from
+  8.8 to 10 km gets the 5 km effort of a 10 km run.
 - **Time is the recorded clock.** A pause inside the window counts, as on a stopwatch.
 - **The window covers exactly the distance**: its start is interpolated between samples.
 - **GPS jumps are removed first.** A step between two samples faster than 1.5× the sport's cap
@@ -149,7 +153,9 @@ data, always replaced as a set (`database.ReplaceBestEffortsForOperation`):
 
 - **Strava sync** writes them with the stream (`StravaSyncOperationForActivity`).
 - **Changing an activity's type** in the builder recomputes them from the stored stream
-  (`refreshBestEfforts`), since the sport decides the distances and the cap.
+  (`refreshBestEfforts`), since the sport decides the distances and the cap. **Editing the
+  distance** of a set with a stream, or the activity's distance unit, does too, because a stream
+  without GPS is calibrated to that distance.
 - **The stream backfill** (`backfillStreamDerivedData` in `database/client.go`) computes them for
   existing activities, together with the rollups (below).
 
@@ -166,10 +172,15 @@ when a derivation changes** and every stored stream is reprocessed once on the n
 replaced the earlier all-NULL rollup backfill, which couldn't pick up a new column such as
 `avg_watts`.
 
+| Version | Change |
+|---|---|
+| 1 | Rollups and best efforts |
+| 2 | Best efforts on activities without GPS are calibrated to the recorded distance |
+
 ## Activity types
 
-`GET /api/auth/actions/:action_id/statistics?start=&end=` → `APIGetActionStatistics`, and
-`GET /api/auth/actions/:action_id/heatmap?start=&end=` → `APIGetActionHeatmap`. Both take whole
+`GET /api/auth/actions/:action_id/statistics?start=&end=[&tag=]` → `APIGetActionStatistics`, and
+`GET /api/auth/actions/:action_id/heatmap?start=&end=[&tag=]` → `APIGetActionHeatmap`. Both take whole
 days (`YYYY-MM-DD`; an RFC 3339 timestamp is still accepted from older clients). The
 statistics endpoint resolves the action with `GetVisibleActionByID`, so another user's
 [private activity type](exercises.md#private-activity-types) is unknown (400). The numbers
@@ -177,6 +188,16 @@ are always the caller's own activities.
 
 The type dropdown groups the types the user has logged with `<optgroup>`s: one per category,
 strength split by muscle group ("Strength: Legs"), alphabetical inside each.
+
+**Tag filter.** Next to the type, a **Tag** selector narrows the page to that type's activities
+carrying one tag (Run → Treadmill, Bicycling → Virtual). It applies to the statistics, the
+heatmap, the period's bests and a record's history opened from them, and is kept in the URL as
+`?tag=`. The statistics response lists the tags used on the type in `available_tags` (any
+period), and the selector is hidden when there are none. Choosing another type clears it. The
+filter lives in `database.StatisticsFilter.Tag`: a workout counts when one of its activities of
+the type carries the tag. The overview, the Records tab and Wrapped stay unfiltered; virtual
+and trail activities count there under their parent type
+([strava.md](strava.md#data-conversion)).
 
 `buildActionStatistics` returns:
 
@@ -200,7 +221,7 @@ period (`/records?action_id=&start=&end=`), every key including best efforts and
 max. A tile that is also the all-time record says so; otherwise it shows the record to compare
 with. With **All time** selected every tile is the all-time record, so the badges and the
 comparison line are left out, and so is the **All-time records** header button (it would lead
-to the same numbers); every other period, Custom included, keeps both. A tile opens the record's all-time history. The page links to `/exercises?action=<id>`. The heatmap
+to the same numbers); every other period, Custom included, keeps both. A tile opens the record's all-time history. The page links to `/exercises?action=<id>` (plus `&tag=` when one is chosen). The heatmap
 endpoint returns only GPS tracks, so the statistics response never carries raw streams; see
 [heatmap.md](heatmap.md).
 

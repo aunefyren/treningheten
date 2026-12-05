@@ -291,6 +291,54 @@ func TestHevyImportCustomActionIsPerUser(t *testing.T) {
 	}
 }
 
+// TestHevyImportTreadmillIsATaggedRun covers the retired Treadmill type: Hevy's "Treadmill"
+// exercise imports as the curated Run tagged treadmill, and no Treadmill action is created,
+// not even when the retired one is already there, disabled.
+func TestHevyImportTreadmillIsATaggedRun(t *testing.T) {
+	newControllerTestDB(t)
+	database.SeedActions()
+	templateID := models.HevyTreadmillTemplateID
+	retired := models.Action{Name: "Treadmill", Type: "moving", HevyTemplateID: &templateID}
+	retired.ID = uuid.New()
+	if err := database.Instance.Create(&retired).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Instance.Model(&models.Action{}).Where("actions.id = ?", retired.ID).Update("enabled", false).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	distance, duration := 5000.0, models.FloatSeconds(1800)
+	templates := map[string]models.HevyExerciseTemplate{
+		templateID: {ID: templateID, Title: "Treadmill", Type: "distance_duration", PrimaryMuscleGroup: "cardio"},
+	}
+	workout := hevyWorkout("hevy-treadmill", todayAt(60), "Gym")
+	workout.Exercises = []models.HevyWorkoutExercise{
+		{Index: 0, Title: "Treadmill", ExerciseTemplateID: templateID, Sets: []models.HevyWorkoutSet{
+			{Index: 0, Type: "normal", DistanceMeters: &distance, DurationSeconds: &duration},
+		}},
+	}
+
+	operations := importHevyWorkout(t, workout, templates)
+	if len(operations) != 1 {
+		t.Fatalf("got %d activities, want 1", len(operations))
+	}
+	run := operations[0]
+	if run.Action == nil || run.Action.StravaName != "Run" || run.Type != "moving" {
+		t.Errorf("treadmill imported as %v (type %q), want the curated Run", run.Action, run.Type)
+	}
+	if len(run.Tags) != 1 || run.Tags[0] != models.TagTreadmill {
+		t.Errorf("tags = %v, want [treadmill]", run.Tags)
+	}
+	if sets := operationSetObjects(t, run); len(sets) != 1 || sets[0].Distance == nil || *sets[0].Distance != 5 {
+		t.Errorf("sets = %v, want one 5 km set", sets)
+	}
+	var count int64
+	database.Instance.Model(&models.Action{}).Where("actions.hevy_template_id = ?", templateID).Count(&count)
+	if count != 1 {
+		t.Errorf("%d Treadmill actions, want only the retired one", count)
+	}
+}
+
 func equalFloatPtr(a, b *float64) bool {
 	if a == nil || b == nil {
 		return a == b

@@ -380,7 +380,16 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 	for _, hevyExercise := range workout.Exercises {
 		template := templates[hevyExercise.ExerciseTemplateID]
 
-		action, err := getOrCreateHevyAction(user.ID, template, hevyExercise.Title)
+		// Hevy's "Treadmill" is retired as an activity type: it imports as a Run tagged
+		// treadmill (see models.HevyTreadmillTemplateID). Resolved before getOrCreateHevyAction,
+		// which would otherwise create the template's action again once it is disabled.
+		treadmill := strings.TrimSpace(hevyExercise.ExerciseTemplateID) == models.HevyTreadmillTemplateID
+		var action *models.Action
+		if treadmill {
+			action, err = database.GetActionByStravaName("Run")
+		} else {
+			action, err = getOrCreateHevyAction(user.ID, template, hevyExercise.Title)
+		}
 		if err != nil {
 			return errors.New("failed to resolve Hevy action: " + err.Error())
 		}
@@ -398,6 +407,9 @@ func HevySyncWorkoutForUser(user models.User, workout models.HevyWorkout, templa
 		operation.ExerciseID = finalExercise.ID
 		operation.WeightUnit = "kg"
 		operation.DistanceUnit = "km"
+		if treadmill {
+			operation.Tags = models.TagList{models.TagTreadmill}
+		}
 
 		notes := strings.TrimSpace(hevyExercise.Notes)
 		if action != nil {

@@ -38,13 +38,13 @@ registered clients never receive the `admin` scope (see [oauth.md](oauth.md)).
 | `whoami` | — | Profile: name, email, admin, member-since |
 | `list_weights` | `limit?` | Body-weight entries, newest first |
 | `get_latest_weight` | — | Most recent weight entry |
-| `list_workouts` | `action?`, `query?`, `from?`, `to?`, `has_distance?`, `sort?`, `order?`, `limit?`, `offset?` | **Search** the user's workouts → a slim, ranked list of **sessions**. Each result carries id, date, `source`, `note`, metrics summed across the session (distance, duration, `moving_seconds`, reps, `top_weight`, `set_count`), `has_streams`, `counts_toward_goal`, `private`, `activity_count`, and the `activities` it was made of (each with its own id and the per-activity metrics + stream scalars). Response includes `total` and `has_more`, both counted in workouts. See below |
+| `list_workouts` | `action?`, `tag?`, `query?`, `from?`, `to?`, `has_distance?`, `sort?`, `order?`, `limit?`, `offset?` | **Search** the user's workouts → a slim, ranked list of **sessions**. Each result carries id, date, `source`, `note`, metrics summed across the session (distance, duration, `moving_seconds`, reps, `top_weight`, `set_count`), `has_streams`, `counts_toward_goal`, `private`, `activity_count`, and the `activities` it was made of (each with its own id, `tags` and the per-activity metrics + stream scalars). `tag` keeps workouts with an activity carrying it (with `action`, on the same activity). Response includes `total` and `has_more`, both counted in workouts. See below |
 | `get_activity` | `activity_id`, `include?` | The **rich** flat detail of one activity by id (per-set distance/time/moving-time/reps/weight, `tags`, `description`, `has_soundtrack`, `counts_toward_goal`, `private`) — drill in with an id from a workout's `activities`. Pass `include` (any of `segments`, `zones`, `elevation`, `route`, `profile`, `analysis`) to attach the processed stream blocks under `stream_summary` without pulling the raw series, and `efforts` for the activity's `best_efforts` (fastest 1 km, 5 km, … inside it, each flagged `is_personal_record`). See below |
 | `get_activity_streams` | `activity_id`, `from_seconds?`, `to_seconds?`, `resolution?`, `max_points?` | Processed Strava sensor data for one activity: a summary header, per-distance **segments**, a GPS **route** overview, **HR zones**, an **analysis** block (decoupling, split-halves, pace consistency, breaks, HR-by-gradient), and a downsampled time-series. See below |
 | `get_activity_soundtrack` | `activity_id` | Listening history (music/podcast/audiobook) matched to one workout, fetched on demand. Takes **either** a workout id or any of its activity ids. See below |
 | `get_statistics` | `period?` | Per-window totals (`workouts`, `activities`, km distance, seconds time) over three **rolling** windows: trailing ~1 month, trailing 12 months, all-time. Plus **personal** day/week streaks (current + best). With `period` (`4w`, `12w`, `year`, `all`) also the `/statistics` **overview**: totals against the previous period, weekly (monthly for `all`) buckets, the activity mix and records set in the period. See below |
-| `get_personal_records` | `action?`, `key?`, `from?`, `to?` | Personal records per activity type: best efforts (fastest 1 km … marathon on foot, 10–100 km on a bike), longest distance/duration, most climbing, and for strength heaviest set, estimated one-rep max, most reps, most volume. Each with `set_at`, `activity_id`, what it beat and how often it improved; `key` (with `action`) adds the `history`. `from`/`to` give the **bests inside a period** instead (this year's fastest 5 km), each flagged `all_time_record` or carrying the `all_time_best` to compare with. See below |
-| `get_activity_type_statistics` | `action`, `from?`, `to?` | One activity type over a range (default the last 365 days): totals per unit, averages, the range's bests, sensor averages and a **trend** with one point per activity (pace/speed, heart rate, top set, one-rep max). See below |
+| `get_personal_records` | `action?`, `key?`, `from?`, `to?`, `tag?` | Personal records per activity type: best efforts (fastest 1 km … marathon on foot, 10–100 km on a bike), longest distance/duration, most climbing, and for strength heaviest set, estimated one-rep max, most reps, most volume. Each with `set_at`, `activity_id`, what it beat and how often it improved; `key` (with `action`) adds the `history`. `from`/`to` give the **bests inside a period** instead (this year's fastest 5 km), each flagged `all_time_record` or carrying the `all_time_best` to compare with. `tag` limits everything to activities carrying it (the fastest treadmill 5 km). See below |
+| `get_activity_type_statistics` | `action`, `from?`, `to?`, `tag?` | One activity type over a range (default the last 365 days), optionally only its activities carrying `tag`: totals per unit, averages, the range's bests, sensor averages and a **trend** with one point per activity (pace/speed, heart rate, top set, one-rep max). See below |
 | `list_seasons` | `active_only?` | The seasons the user has joined, newest first, with the user's weekly goal / competing / sickleave-left and, in a season with saved workouts, the saved-workouts fields; `active_only` limits to ongoing seasons |
 | `get_season` | `season_id` | One season + the user's personal goal data (`joined=false` with no goal fields if not joined) |
 | `list_achievements` | — | The achievement catalog with the user's earned state (earned, times, last); hidden achievements read `"Hidden"` until earned |
@@ -184,7 +184,7 @@ and the page can't disagree:
   which is also far cheaper.
 - **Workouts vs activities.** Each window reports both: `workouts` is the unit the app counts
   (a "+" workout with no activities included), `activities` the older count of activity rows.
-  Distance stays normalised to km in the windows (`distanceToKm`); the overview and the type
+  Distance stays normalised to km in the windows (`models.DistanceToKm`); the overview and the type
   statistics keep distances **per unit**.
 - **`period`** adds the Overview tab (`buildStatisticsOverview`) as `MCPOverview`.
 - **Activity types are named in plain text.** `action` takes a name in any case, a fragment
@@ -262,6 +262,27 @@ A **flat altitude channel** (every sample the same value) is likewise ignored by
 indoor activities without GPS (treadmill runs, padel), so there is no `elevation` block,
 `elevation_profile`, biggest climb, HR-by-gradient view or per-split gain, and the detail page
 draws no flat "0 m" chart. `available` still lists `altitude`, and the raw `series` keeps it.
+**Distance calibration.** On an activity **without GPS** the distance behind every split, half,
+pace and speed is the integral of `velocity_smooth`, which is the device's own per-second
+estimate. When the total was corrected after recording, that estimate disagrees with the
+recorded distance (`OperationSet.Distance`, in the operation's `distance_unit`). Examples: a
+Garmin treadmill run calibrated from 8.8 to 10 km before saving, a distance edited on Strava or
+in Treningheten, or a trainer wheel sensor with the wrong circumference. Left alone, a 10 km /
+5:00 per km run would show splits that add up to 8.8 km at 5:40 per km.
+`models.CalibratedStreams` therefore scales the speed channel by recorded ÷ stream distance
+before anything is derived. The summary reports the factor as `distance_calibration`, and
+the MCP `series` uses the same scaled speed. The web card's per-song speed (soundtrack)
+multiplies by it too. Calibration applies only when:
+- the activity has no `latlng` but has `velocity_smooth`
+- a positive distance was recorded
+- the two differ by more than 0.5% (smaller gaps are rounding)
+- the ratio is within 0.5×–2× (outside that band a unit mix-up or a bad edit is more likely
+  than a calibration, so the stream is used as recorded)
+
+GPS activities are never calibrated: their haversine distance normally differs from Strava's
+total by a percent or two, and the trace stays the reference. The stored stream is never
+changed; calibration works on a copy at read time. Best efforts use the same calibration (see
+[statistics.md](statistics.md#best-efforts)).
 HR-zone anchoring is resolved from the user's settings by `resolveUserHR`, per activity, in
 precedence order: the explicit **max heart rate for the activity's sport** (see
 [exercises.md](exercises.md#per-sport-max-heart-rate)), then the explicit global **max heart
@@ -278,7 +299,8 @@ clears a field; not password-gated). The password-gated account update no longer
 can change. Everything derived from the recorded stream — header stats, **segments**,
 **elevation** (incl. profile and biggest climb), **route** and the **analysis** metrics
 (except HR-dependent ones, which follow the zone anchoring below) — is a pure function of the
-immutable stored stream, so it is **identical whenever the activity is viewed**. Only the
+immutable stored stream (and, without GPS, the recorded distance it is calibrated to), so it is
+**identical whenever the activity is viewed**. Only the
 **HR zones** depend on the athlete's settings, and even there the **age-based anchor is
 frozen to the activity's own date** (not "now"): an old activity's age-based zones stay
 historically accurate and don't drift as the athlete ages. The max (global and per sport)/observed/resting inputs

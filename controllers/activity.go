@@ -87,6 +87,12 @@ func parseActivityFeedFilter(context *gin.Context) (models.ActivityFeedFilter, e
 		filter.HasDistance = true
 	}
 
+	tag, err := models.ParseTagFilter(context.Query("tag"))
+	if err != nil {
+		return filter, err
+	}
+	filter.Tag = tag
+
 	if value := strings.ToLower(strings.TrimSpace(context.Query("sort"))); value != "" {
 		if !activityFeedSorts[value] {
 			return filter, errors.New("Invalid sort.")
@@ -150,6 +156,14 @@ func APIGetActivityFeed(context *gin.Context) {
 		context.Abort()
 		return
 	}
+	// The tag filter offers the tags used on the filtered type (all types without one).
+	availableTags, err := database.GetUsedTagsForUser(userID, filter.ActionID)
+	if err != nil {
+		logger.Log.Info("Failed to get used tags. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get activities."})
+		context.Abort()
+		return
+	}
 
 	if sessions == nil {
 		sessions = []models.SessionFeedItem{}
@@ -160,10 +174,11 @@ func APIGetActivityFeed(context *gin.Context) {
 	hasMore := int64(filter.Offset+len(sessions)) < total
 
 	context.JSON(http.StatusOK, gin.H{
-		"message":  "Activities retrieved.",
-		"sessions": sessions,
-		"total":    total,
-		"has_more": hasMore,
+		"message":        "Activities retrieved.",
+		"sessions":       sessions,
+		"total":          total,
+		"has_more":       hasMore,
+		"available_tags": availableTags,
 	})
 }
 

@@ -40,12 +40,12 @@ func steadyRun(seconds int, speedMps float64, hr int) *models.StravaActivityStre
 }
 
 func TestSummarizeStreams_NilAndEmpty(t *testing.T) {
-	if SummarizeStreams(nil, "km", hrAnchor{}) != nil {
+	if SummarizeStreams(nil, "km", hrAnchor{}, nil) != nil {
 		t.Fatal("nil streams should summarize to nil")
 	}
 	// Streams present but every channel empty: header stats nil, no segments/route/zones.
 	empty := &models.StravaActivityStreams{Heartrate: intStream([]int{})}
-	s := SummarizeStreams(empty, "km", hrAnchor{})
+	s := SummarizeStreams(empty, "km", hrAnchor{}, nil)
 	if s == nil {
 		t.Fatal("empty (non-nil) streams should still return a summary")
 	}
@@ -71,7 +71,7 @@ func TestSummarizeStreams_Header(t *testing.T) {
 		return d
 	}())
 
-	s := SummarizeStreams(streams, "km", hrAnchor{MaxBpm: 200, Basis: "age"})
+	s := SummarizeStreams(streams, "km", hrAnchor{MaxBpm: 200, Basis: "age"}, nil)
 	if s.Heartrate == nil || s.Heartrate.Avg != 150 {
 		t.Fatalf("avg HR = %+v, want 150", s.Heartrate)
 	}
@@ -95,7 +95,7 @@ func TestSummarizeStreams_Header(t *testing.T) {
 func TestSummarizeStreams_Segments(t *testing.T) {
 	// 1000 s at 3 m/s = ~3000 m -> three full km splits plus a small trailing split.
 	streams := steadyRun(1000, 3.0, 150)
-	s := SummarizeStreams(streams, "km", hrAnchor{})
+	s := SummarizeStreams(streams, "km", hrAnchor{}, nil)
 	if len(s.Segments) < 3 {
 		t.Fatalf("got %d segments, want >= 3", len(s.Segments))
 	}
@@ -127,8 +127,8 @@ func TestSummarizeStreams_Segments(t *testing.T) {
 func TestSummarizeStreams_SegmentsMileUnit(t *testing.T) {
 	// Same distance measured in miles yields fewer (longer) splits than in km.
 	streams := steadyRun(1000, 3.0, 150)
-	km := SummarizeStreams(streams, "km", hrAnchor{})
-	mi := SummarizeStreams(steadyRun(1000, 3.0, 150), "mi", hrAnchor{})
+	km := SummarizeStreams(streams, "km", hrAnchor{}, nil)
+	mi := SummarizeStreams(steadyRun(1000, 3.0, 150), "mi", hrAnchor{}, nil)
 	if !(len(mi.Segments) < len(km.Segments)) {
 		t.Fatalf("mile splits (%d) should be fewer than km splits (%d)", len(mi.Segments), len(km.Segments))
 	}
@@ -143,7 +143,7 @@ func TestSummarizeStreams_NoDistanceNoSegments(t *testing.T) {
 		Time:      intStream([]int{0, 1, 2, 3}),
 		Heartrate: intStream([]int{120, 130, 140, 150}),
 	}
-	s := SummarizeStreams(streams, "km", hrAnchor{MaxBpm: 190, Basis: "age"})
+	s := SummarizeStreams(streams, "km", hrAnchor{MaxBpm: 190, Basis: "age"}, nil)
 	if len(s.Segments) != 0 {
 		t.Fatalf("expected no segments without distance, got %d", len(s.Segments))
 	}
@@ -161,7 +161,7 @@ func TestSummarizeStreams_Route(t *testing.T) {
 		Time:   intStream([]int{0, 10, 20}),
 		LatLng: llStream(pts),
 	}
-	s := SummarizeStreams(streams, "km", hrAnchor{})
+	s := SummarizeStreams(streams, "km", hrAnchor{}, nil)
 	if !s.HasGPS || s.Route == nil {
 		t.Fatal("expected a route with GPS")
 	}
@@ -191,7 +191,7 @@ func TestSummarizeStreams_RouteDownsample(t *testing.T) {
 		pts[i] = []float64{59.9 + float64(i)*1e-5, 10.7}
 	}
 	streams := &models.StravaActivityStreams{LatLng: llStream(pts)}
-	s := SummarizeStreams(streams, "km", hrAnchor{})
+	s := SummarizeStreams(streams, "km", hrAnchor{}, nil)
 	if len(s.Route.Polyline) > routeOverviewMaxPoints+1 {
 		t.Fatalf("polyline has %d points, want <= %d", len(s.Route.Polyline), routeOverviewMaxPoints+1)
 	}
@@ -222,7 +222,7 @@ func TestSummarizeStreams_Elevation(t *testing.T) {
 		VelocitySmooth: f64Stream(vel),
 		Altitude:       f64Stream(alt),
 	}
-	s := SummarizeStreams(streams, "km", hrAnchor{})
+	s := SummarizeStreams(streams, "km", hrAnchor{}, nil)
 
 	if s.Elevation == nil {
 		t.Fatal("expected elevation stats")
@@ -260,7 +260,7 @@ func TestSummarizeStreams_FlatNoClimb(t *testing.T) {
 		flat[i] = 12
 	}
 	streams.Altitude = f64Stream(flat)
-	s := SummarizeStreams(streams, "km", hrAnchor{})
+	s := SummarizeStreams(streams, "km", hrAnchor{}, nil)
 	if s.Elevation != nil && s.Elevation.BiggestClimb != nil {
 		t.Fatalf("flat course should have no biggest climb, got %+v", s.Elevation.BiggestClimb)
 	}
@@ -424,7 +424,7 @@ func TestSummarizeStreams_FlatAltitude(t *testing.T) {
 			streams := steadyRun(100, 3.0, 150)
 			streams.Altitude = f64Stream(tc.altitude)
 
-			summary := SummarizeStreams(streams, "km", hrAnchor{})
+			summary := SummarizeStreams(streams, "km", hrAnchor{}, nil)
 			hasElevation := summary.Elevation != nil && len(summary.ElevationProfile) > 0
 			if hasElevation != tc.wantElevation {
 				t.Fatalf("elevation present = %v (block %v, profile %d points), want %v",
@@ -440,6 +440,93 @@ func TestSummarizeStreams_FlatAltitude(t *testing.T) {
 				t.Error("the caller's altitude stream was modified")
 			}
 		})
+	}
+}
+
+// TestSummarizeStreams_CalibratedTreadmillRun is the reported case: a treadmill run without GPS
+// whose watch estimated ~8.82 km over 50 minutes, corrected to 10.00 km before saving. The
+// splits, halves and speed must agree with the corrected total (5:00/km), not the watch's
+// per-second estimate (5:40/km).
+func TestSummarizeStreams_CalibratedTreadmillRun(t *testing.T) {
+	stream := steadyRun(3000, 2.94, 150)
+
+	s := SummarizeStreams(stream, "km", hrAnchor{}, floatPtr(10.0))
+	if s == nil {
+		t.Fatal("summary is nil")
+	}
+
+	total := 0.0
+	for _, seg := range s.Segments {
+		total += seg.Distance
+		if seg.Distance >= 0.95 && math.Abs(seg.AvgPaceMinKm-5.0) > 0.02 {
+			t.Errorf("split %d pace = %v min/km, want 5:00", seg.Index, seg.AvgPaceMinKm)
+		}
+	}
+	if math.Abs(total-10.0) > 0.02 {
+		t.Errorf("splits total %.2f km, want 10.00", total)
+	}
+	if last := s.Segments[len(s.Segments)-1]; last.Distance < 0.95 && last.Distance > 0.02 {
+		t.Errorf("trailing split %.2f km: the splits should cover 10 whole km", last.Distance)
+	}
+	if full := len(s.Segments); full < 10 || full > 11 {
+		t.Errorf("%d splits, want 10 full km", full)
+	}
+
+	if s.Speed == nil || s.Speed.AvgKmh != 12.0 || s.Speed.AvgPaceMinKm != 5.0 {
+		t.Errorf("speed = %+v, want 12.0 km/h at 5:00/km", s.Speed)
+	}
+	if s.Analysis == nil || s.Analysis.SplitHalves == nil {
+		t.Fatal("split halves missing")
+	}
+	for name, half := range map[string]models.StreamHalf{"first": s.Analysis.SplitHalves.First, "second": s.Analysis.SplitHalves.Second} {
+		if math.Abs(half.DistanceKm-5.0) > 0.01 || math.Abs(half.AvgPaceMinKm-5.0) > 0.01 {
+			t.Errorf("%s half = %.2f km at %.2f min/km, want 5.00 km at 5:00", name, half.DistanceKm, half.AvgPaceMinKm)
+		}
+	}
+	if s.DistanceCalibration == nil || math.Abs(*s.DistanceCalibration-10000.0/8820.0) > 1e-4 {
+		t.Errorf("distance_calibration = %v, want ~1.1338", s.DistanceCalibration)
+	}
+	if stream.VelocitySmooth.Data[0] != 2.94 {
+		t.Error("the stored stream was modified")
+	}
+
+	// Without a recorded distance the stream is summarized as recorded.
+	raw := SummarizeStreams(stream, "km", hrAnchor{}, nil)
+	rawTotal := 0.0
+	for _, seg := range raw.Segments {
+		rawTotal += seg.Distance
+	}
+	if math.Abs(rawTotal-8.82) > 0.02 || raw.Speed.AvgKmh != 10.6 || raw.DistanceCalibration != nil {
+		t.Errorf("uncalibrated: splits %.2f km, speed %v km/h, calibration %v; want 8.82 km, 10.6, nil", rawTotal, raw.Speed.AvgKmh, raw.DistanceCalibration)
+	}
+}
+
+// TestAttachStreamSummaries_CalibratesToSetDistance covers the /exercises read path: the
+// recorded distance comes from the set carrying the stream, in the operation's own unit.
+func TestAttachStreamSummaries_CalibratesToSetDistance(t *testing.T) {
+	treadmillOp := func(unit string, distance float64) models.OperationObject {
+		return models.OperationObject{
+			Type:         "distance",
+			DistanceUnit: unit,
+			OperationSets: []models.OperationSetObject{
+				{Distance: floatPtr(distance), StravaStreams: &models.StravaStreamsJSON{StravaActivityStreams: *steadyRun(3000, 2.94, 150)}},
+			},
+		}
+	}
+	day := &models.ExerciseDayObject{
+		Date: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+		Exercises: []models.ExerciseObject{{Operations: []models.OperationObject{
+			treadmillOp("km", 10),
+			treadmillOp("miles", 10/1.609344),
+		}}},
+	}
+	attachStreamSummaries(day, models.User{}, nil)
+
+	for i, op := range day.Exercises[0].Operations {
+		s := op.StreamSummary
+		if s == nil || s.Speed == nil || s.Speed.AvgKmh != 12.0 || s.DistanceCalibration == nil {
+			t.Errorf("operation %d (%s): summary %+v, want calibrated to 10 km (12.0 km/h)", i, op.DistanceUnit, s)
+		}
 	}
 }
 
